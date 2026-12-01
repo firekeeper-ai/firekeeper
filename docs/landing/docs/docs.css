@@ -98,3 +98,33 @@ li { margin: 6px 0; }
   .layout { display: block; padding: 0; }
   :root { --bg: #fff; --text: #000; --muted: #333; --accent: #000; }
 }
+.start { padding: 22px; margin: 20px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.start h3 { margin: 0 0 12px; }
+.start pre { margin: 0 0 12px; }
+.start p { margin: 0 0 16px; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-quiet { background: var(--soft); color: var(--text); border: 1px solid var(--border); }
+.doc-list { list-style: none; padding: 0; margin: 20px 0 32px; display: grid; gap: 10px; }
+.doc-list li { margin: 0; }
+.doc-list a { display: block; padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
+.doc-list a:hover { border-color: var(--accent); }
+.doc-list strong { display: block; font-size: 17px; }
+.doc-list strong::after { content: " \2192"; color: var(--accent); }
+.doc-list span { display: block; color: var(--muted); font-size: 15px; }
+.download { max-width: 1040px; margin: auto; padding: 56px 24px 64px; }
+.download-head { text-align: center; margin-bottom: 40px; }
+.download-head h1 { margin: 16px 0 8px; }
+.download-head p { margin: 0; color: var(--muted); }
+.platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.platform { display: flex; flex-direction: column; padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.platform h2 { margin: 0 0 8px; font-size: 24px; }
+.platform p { margin: 0 0 16px; color: var(--muted); }
+.platform pre { margin: 0 0 16px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.platform .actions { margin-top: auto; }
+.download-foot { text-align: center; margin-top: 32px; }
+.actions-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.actions-split .btn { text-align: center; }
+@media (max-width: 800px) {
+  .platforms { grid-template-columns: 1fr; }
+  .download { padding: 32px 20px 48px; }
+}

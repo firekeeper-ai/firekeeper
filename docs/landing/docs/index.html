@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentation | Firekeeper</title>
-<meta name="description" content="Learn to use Firekeeper: install the free terminal dashboard, monitor coding agents, read conversations, and understand usage. Firekeeper Menu Bar and the web dashboard are licensed, opt-in.">
+<meta name="description" content="Firekeeper documentation: install the CLI, monitor your coding agents from the terminal, the macOS menu bar, or the web, and understand usage.">
 <link rel="canonical" href="https://firekeeper.ai/docs/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/docs/docs.css">
@@ -14,7 +14,7 @@
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
-    <nav class="header-links" aria-label="Main"><a href="/docs/" aria-current="page">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></nav>
+    <nav class="header-links" aria-label="Main"><a href="/docs/" aria-current="page">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
   </div>
 </header>
 <div class="layout">
@@ -46,46 +46,30 @@
     </ul>
   </nav>
   <main id="main">
-    <p class="eyebrow">Firekeeper documentation</p>
-    <h1>One terminal dashboard for your coding agents.</h1>
-    <p class="lede">See which agents are working or need attention, read their latest replies, and check token usage. The terminal dashboard is free and open source: launch your agents as usual, then run <code>firekeeper</code> in another terminal.</p>
-    <p>Works with Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, and Cursor CLI. No Firekeeper account, server, or wrappers required for the terminal dashboard.</p>
-    <p>Firekeeper Menu Bar on macOS and the web dashboard are licensed, opt-in offerings. Use the web dashboard in free local mode, self-host Firekeeper Server, or use the Hosted dashboard we operate. <a href="/docs/menu-bar/">Firekeeper Menu Bar</a> &middot; <a href="/docs/hosted/">Hosted dashboard</a> &middot; <a href="/docs/server/">Firekeeper Server</a>.</p>
-    <h2 id="offerings">Three ways to use Firekeeper</h2>
-    <!-- TODO(#115): the Firekeeper Menu Bar install path is unconfirmed; see /docs/menu-bar/. -->
-    <div class="cards cards-3">
-      <section class="card"><h3>Terminal dashboard</h3><p>The keyboard-driven dashboard from the free, open-source Firekeeper CLI (<code>firekeeper</code>) for macOS, Windows, and Linux.</p><a href="/docs/products/#cli">About the CLI &rarr;</a></section>
-      <section class="card"><h3>Firekeeper Menu Bar</h3><p>A licensed macOS menu bar app. See which agents are working or need attention and jump to their terminals.</p><a href="/docs/menu-bar/">About Firekeeper Menu Bar &rarr;</a></section>
-      <section class="card"><h3>Web dashboard</h3><p>Licensed. Browse, search, and chart reported history: free local mode, self-hosted Firekeeper Server, or the Hosted dashboard.</p><a href="/docs/products/#web-dashboard">About the web dashboard &rarr;</a></section>
-    </div>
-    <div class="cards">
-      <section class="card">
-        <h2>First time here?</h2>
-        <p>Install Firekeeper, find your first session, and learn the few keys you need to get started.</p>
-        <a href="/docs/quick-start/">Install and find your first session &rarr;</a>
-      </section>
-      <section class="card">
-        <h2>Already running agents?</h2>
-        <p>See who needs attention, read the latest reply, and jump back to the terminal where the work is happening.</p>
-        <a href="/docs/how-to-work/">Learn the everyday workflow &rarr;</a>
-      </section>
-    </div>
-    <figure>
-      <img class="shot" src="/firekeeper-tui.jpg" alt="Firekeeper Processes view showing agent sessions, token summaries, and selected session details">
-      <figcaption>The Processes view groups running agents with their child processes.</figcaption>
-    </figure>
-    <h2 id="what-it-does">A dashboard, not a new way to launch agents</h2>
-    <p>Firekeeper discovers Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, and Cursor CLI. Start them in their own terminals as usual. You do not need wrappers, a background service, or a dashboard account.</p>
-    <p>The terminal dashboard reads local process information and provider session files without modifying them. Quitting Firekeeper leaves your agents running. It does not host terminal panes, keep remote sessions alive, or send messages to agents for you.</p>
-    <div class="callout"><p><strong>No transcript uploads from the terminal dashboard.</strong> Usage and update checks can contact provider services or GitHub. Sending transcripts to a server is a separate, explicit opt-in workflow. See <a href="/docs/usage/#network">what contacts the network</a>.</p></div>
-    <h2 id="guides">Find your next step</h2>
-    <div class="cards">
-      <section class="card"><h3>Understand usage</h3><p>Tell local token history apart from account limits, and browse past sessions.</p><a href="/docs/usage/">Read the usage guide &rarr;</a></section>
-      <section class="card"><h3>Keyboard shortcuts</h3><p>Navigation, chat history, terminal switching, and refresh controls in one place.</p><a href="/docs/keyboard/">Find a shortcut &rarr;</a></section>
-      <section class="card"><h3>Something missing?</h3><p>Check session discovery, terminal permissions, provider paths, and incomplete totals.</p><a href="/docs/troubleshooting/">Troubleshoot Firekeeper &rarr;</a></section>
-      <section class="card"><h3>Go beyond the terminal</h3><p>Add Firekeeper Menu Bar, or a web dashboard (free local mode, self-hosted Firekeeper Server, or the Hosted dashboard). All are licensed, opt-in, and optional.</p><a href="/docs/products/">Compare the three &rarr;</a></section>
-      <section class="card"><h3>Hosted dashboard</h3><p>Buy a license, open the emailed signup link, sign in, then run <code>firekeeper login</code>.</p><a href="/docs/hosted/">How the Hosted dashboard works &rarr;</a></section>
-    </div>
+    <h1>Firekeeper Docs</h1>
+    <p class="lede">Firekeeper shows which of your coding agents are working, waiting, or need you, from the terminal, the macOS menu bar, or the web. It works with Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, and Cursor CLI.</p>
+
+    <h2 id="get-started">Get started</h2>
+    <p>Install the CLI, start your agents as usual, and run <code>firekeeper</code> in another terminal. You need no account, no wrappers, and no setup.</p>
+    <section class="start">
+      <h3>Installation instructions</h3>
+      <p>Ready-to-run binaries for macOS, Linux, and Windows. Homebrew, install scripts, or build from source.</p>
+      <div class="actions-split">
+        <a class="btn" href="/download/">Download</a>
+        <a class="btn btn-quiet" href="/docs/quick-start/">Quick start</a>
+      </div>
+    </section>
+
+    <h2 id="featured">Featured documentation</h2>
+    <ul class="doc-list">
+      <li><a href="/docs/how-to-work/"><strong>Everyday workflow</strong><span>Watch several agents, read the latest reply, and jump to the terminal that needs you.</span></a></li>
+      <li><a href="/docs/menu-bar/"><strong>Firekeeper Menu Bar</strong><span>Agent states and usage limits in the macOS menu bar, one click from the right terminal.</span></a></li>
+      <li><a href="/docs/products/#web-dashboard"><strong>Web dashboard</strong><span>Browse, search, and chart session history from all your machines, locally or hosted.</span></a></li>
+      <li><a href="/docs/usage/"><strong>Usage and limits</strong><span>Token history, model breakdowns, and the account limits each provider reports.</span></a></li>
+      <li><a href="/docs/keyboard/"><strong>Keyboard shortcuts</strong><span>Every key in the terminal dashboard on one page.</span></a></li>
+    </ul>
+
+    <p class="fine">Transcripts stay on your machine unless you turn on reporting. See <a href="/docs/usage/#network">what contacts the network</a>.</p>
     <nav class="page-nav" aria-label="Next page"><a href="/docs/products/"><small>Next</small>Ways to use Firekeeper &rarr;</a></nav>
     <footer class="page-footer">The Firekeeper CLI is open source. Firekeeper Menu Bar, Firekeeper Server, and the Hosted dashboard are separate, optional, licensed offerings. <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/index.html">Edit this page on GitHub</a>.</footer>
   </main>

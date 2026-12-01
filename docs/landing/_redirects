@@ -18,3 +18,6 @@
 # without leaving the page. Bump the version here on each Mac app release
 # (https://github.com/firekeeper-ai/firekeeper-releases/releases).
 /download/mac       https://github.com/firekeeper-ai/firekeeper-releases/releases/download/v0.3.1/Firekeeper-0.3.1.dmg  302
+
+# Ghostty-style alias for the download page.
+/downloads          /download/  301
