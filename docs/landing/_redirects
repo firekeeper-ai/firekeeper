@@ -13,7 +13,8 @@
 /buy/personal       https://buy.stripe.com/14A5kw7b0cxQ1yodHM4ow01  302
 /buy/team-annual    https://buy.stripe.com/fZu9AM3YO69s0uk0V04ow02  302
 
-# The Download for macOS button on /docs/products/ points at /download/mac.
+# The Download for macOS buttons on /docs/about/ and /download/ point at
+# /download/mac.
 # GitHub serves the asset as an attachment, so the browser downloads the DMG
 # without leaving the page. Bump the version here on each Mac app release
 # (https://github.com/firekeeper-ai/firekeeper-releases/releases).
@@ -21,3 +22,6 @@
 
 # Ghostty-style alias for the download page.
 /downloads          /download/  301
+
+# Old URL of the About Firekeeper page.
+/docs/products/     /docs/about/  301

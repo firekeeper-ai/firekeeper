@@ -7,8 +7,8 @@ Installation, update, and uninstall instructions live on the website:
   verification on Windows, and supported platforms
 - [Build from source](https://firekeeper.ai/docs/install/source/)
 - [Update and uninstall](https://firekeeper.ai/docs/install/update/)
-- [Quick start](https://firekeeper.ai/docs/quick-start/): install and find your
-  first session
+- [Quick start](https://firekeeper.ai/docs/quick-start/): find your first
+  session after installing
 
 The pages are built from
 [docs/landing/docs/install/](landing/docs/install/) in this repository.

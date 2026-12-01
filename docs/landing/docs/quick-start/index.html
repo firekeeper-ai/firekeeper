@@ -22,12 +22,11 @@
   <nav class="sidebar" aria-label="Documentation">
     <ul class="nav-top">
       <li><a href="/docs/">Firekeeper Docs</a></li>
-      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+      <li><a href="/docs/about/">About Firekeeper</a></li>
     </ul>
-    <details class="nav-group" open>
+    <details class="nav-group">
       <summary>Install</summary>
       <ul>
-        <li><a href="/docs/quick-start/" aria-current="page">Quick start</a></li>
         <li><a href="/docs/install/">Install the CLI</a></li>
         <li><a href="/docs/install/source/">Build from source</a></li>
         <li><a href="/docs/install/update/">Update and uninstall</a></li>
@@ -41,9 +40,10 @@
         <li><a href="/docs/config/providers/">Providers and data</a></li>
       </ul>
     </details>
-    <details class="nav-group">
+    <details class="nav-group" open>
       <summary>Using Firekeeper</summary>
       <ul>
+        <li><a href="/docs/quick-start/" aria-current="page">Quick start</a></li>
         <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
         <li><a href="/docs/usage/">Understand usage</a></li>
         <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
@@ -72,24 +72,15 @@
     </ul>
   </nav>
   <main id="main">
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/quick-start/" aria-current="page">Quick start</a></li></ol></nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li>Using Firekeeper</li><li><a href="/docs/quick-start/" aria-current="page">Quick start</a></li></ol></nav>
     <h1>Quick start</h1>
     <p class="lede">Install once. Launch your agents normally. Run <code>firekeeper</code> in another terminal.</p>
     <p><strong>Before you start:</strong> have at least one supported agent installed and signed in on this machine: Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, or Cursor CLI. Firekeeper monitors agents; it does not install or launch them.</p>
     <nav class="on-page" aria-label="On this page"><a href="#install">Install</a><a href="#first-session">First session</a><a href="#controls">First controls</a></nav>
     <h2 id="install">1. Install Firekeeper</h2>
-    <p>Choose one installation method. These install a prebuilt binary of the free Firekeeper CLI; you do not need Go.</p>
-    <h3>macOS with Homebrew</h3>
-    <pre><code>brew install firekeeper-ai/tap/firekeeper</code></pre>
-    <p>Requires <a href="https://brew.sh/">Homebrew</a>. If you do not use Homebrew, choose the script below instead.</p>
-    <h3>macOS or Linux with the install script</h3>
-    <pre><code>curl -fsSL https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.sh | sh</code></pre>
-    <p>The script installs to <code>~/.local/bin</code> without <code>sudo</code>. Follow its PATH hint if your shell cannot find <code>firekeeper</code>, or see <a href="/docs/troubleshooting/#command-not-found">command not found</a>.</p>
-    <h3>Windows with PowerShell</h3>
-    <pre><code>irm https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.ps1 | iex</code></pre>
-    <p>The script installs to <code>%LOCALAPPDATA%\Programs\firekeeper</code> and adds it to your user PATH. Administrator rights are not required.</p>
-    <p>These one-liners execute a downloaded script. Prefer to inspect it or install a release manually? See <a href="/docs/install/">installation, checksum verification, version pinning, and uninstall instructions</a>.</p>
-    <p>macOS is the main target. Linux is best effort. Windows 10 1809+ and Windows 11 are supported on amd64 and arm64, with <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#windows">platform-specific limitations</a>.</p>
+    <p>Install the Firekeeper CLI with any method on <a href="/docs/install/">Install the CLI</a>, or grab a binary from <a href="/download/">Download</a>. Check that it worked:</p>
+    <pre><code>firekeeper --version</code></pre>
+    <p>If your shell cannot find <code>firekeeper</code>, see <a href="/docs/install/#if-your-shell-says-firekeeper-command-not-found">command not found</a>.</p>
     <h2 id="first-session">2. Find your first session</h2>
     <p>Open your project and start a supported agent using your normal command, for example <code>claude</code> or <code>codex</code>. If one is already running on this machine, leave it running. Use the same operating-system user for Firekeeper and the agent.</p>
     <p>In a second terminal window, tab, or pane, run:</p>
@@ -97,7 +88,6 @@
     <p>On first interactive launch, Firekeeper opens <strong>Machine settings</strong>. Press <kbd>Esc</kbd> to continue with the current settings. If you made edits, choose whether to save them. Later launches open <strong>Processes</strong> directly. Run <code>firekeeper setup</code> anytime to revisit settings.</p>
     <p>Within a couple of seconds, you should see the agent's runtime, project, and the session details it can read. Firekeeper can run from any directory; it does not have to be inside the agent's project.</p>
     <div class="callout"><p><strong>No setup service required.</strong> You do not need <code>login</code>, <code>serve</code>, or <code>daemon install</code> for this workflow. Your agent keeps its normal launch command and sign-in.</p></div>
-    <!-- TODO(#115, open question 1): confirm the tap and install-script URL after the org move; the commands above already use firekeeper-ai. -->
     <p>An empty list does not mean installation failed: Processes shows running agents, not all saved conversations. If your running agent is missing, follow <a href="/docs/troubleshooting/#missing-session">the missing-session checklist</a>. For agents inside WSL, install and run the Linux build of Firekeeper inside WSL too.</p>
     <h2 id="controls">3. Try the everyday controls</h2>
     <ol>
@@ -109,7 +99,7 @@
     </ol>
     <p>Quitting Firekeeper does not stop your agents. Reopen it whenever you want another look.</p>
     <p>You do not need <code>login</code>, <code>serve</code>, or <code>daemon install</code> for the terminal dashboard. Installing the Firekeeper CLI does not install <a href="/docs/menu-bar/">Firekeeper Menu Bar</a> or grant access to the <a href="/docs/hosted/">Hosted dashboard</a>; both are licensed, opt-in offerings.</p>
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/products/"><small>Previous</small>&larr; Ways to use Firekeeper</a><a href="/docs/install/"><small>Next</small>Install the CLI &rarr;</a></nav>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/config/providers/"><small>Previous</small>&larr; Providers and data</a><a href="/docs/how-to-work/"><small>Next</small>How to work with Firekeeper &rarr;</a></nav>
     <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/quick-start/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>

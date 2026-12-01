@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ways to use Firekeeper | Firekeeper docs</title>
-<meta name="description" content="Firekeeper comes three ways: the free, open-source terminal dashboard, the licensed Firekeeper Menu Bar for macOS, and the licensed web dashboard.">
-<link rel="canonical" href="https://firekeeper.ai/docs/products/">
+<title>About Firekeeper | Firekeeper docs</title>
+<meta name="description" content="What Firekeeper is, the principles behind it, and its three views: the free, open-source terminal dashboard, the licensed Firekeeper Menu Bar for macOS, and the licensed web dashboard.">
+<link rel="canonical" href="https://firekeeper.ai/docs/about/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/docs/docs.css">
 <script src="/docs/search.js" defer></script>
@@ -22,12 +22,11 @@
   <nav class="sidebar" aria-label="Documentation">
     <ul class="nav-top">
       <li><a href="/docs/">Firekeeper Docs</a></li>
-      <li><a href="/docs/products/" aria-current="page">Ways to use Firekeeper</a></li>
+      <li><a href="/docs/about/" aria-current="page">About Firekeeper</a></li>
     </ul>
     <details class="nav-group">
       <summary>Install</summary>
       <ul>
-        <li><a href="/docs/quick-start/">Quick start</a></li>
         <li><a href="/docs/install/">Install the CLI</a></li>
         <li><a href="/docs/install/source/">Build from source</a></li>
         <li><a href="/docs/install/update/">Update and uninstall</a></li>
@@ -44,6 +43,7 @@
     <details class="nav-group">
       <summary>Using Firekeeper</summary>
       <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
         <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
         <li><a href="/docs/usage/">Understand usage</a></li>
         <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
@@ -72,18 +72,25 @@
     </ul>
   </nav>
   <main id="main">
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li><a href="/docs/products/" aria-current="page">Ways to use Firekeeper</a></li></ol></nav>
-    <h1>Ways to use Firekeeper</h1>
-    <p class="lede">One view of your coding agents, in three places: your terminal, your Mac's menu bar, and your browser. The terminal dashboard is free and open source. Firekeeper Menu Bar and the web dashboard are licensed, opt-in offerings; add them when they help.</p>
-    <nav class="on-page" aria-label="On this page"><a href="#cli">Terminal dashboard (CLI)</a><a href="#mac-app">Firekeeper Menu Bar</a><a href="#web-dashboard">Web dashboard</a><a href="#compare">Which one?</a></nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li><a href="/docs/about/" aria-current="page">About Firekeeper</a></li></ol></nav>
+    <h1>About Firekeeper</h1>
+    <p class="lede">Firekeeper is a set of tools to monitor and analyze your coding agents wherever you work.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#why">Why Firekeeper</a><a href="#principles">Principles</a><a href="#cli">Terminal dashboard</a><a href="#mac-app">Menu Bar</a><a href="#web-dashboard">Web dashboard</a><a href="#compare">Which one?</a></nav>
 
-    <div class="cards cards-3">
-      <section class="card"><h2>Terminal dashboard</h2><p>Free and open source. Watch agents, read replies, check usage from a terminal.</p><a href="#cli">About the CLI &darr;</a></section>
-      <section class="card"><h2>Firekeeper Menu Bar</h2><p>Licensed, macOS. Agents, states, and limits one click away in the menu bar.</p><a href="#mac-app">About Firekeeper Menu Bar &darr;</a></section>
-      <section class="card"><h2>Web dashboard</h2><p>Licensed. Session history, search, and usage across your machines.</p><a href="#web-dashboard">About the web dashboard &darr;</a></section>
-    </div>
+    <h2 id="why">Why Firekeeper</h2>
+    <p>Coding agents now run side by side: a few Claude Code sessions in one project, Codex in another, Copilot CLI in a third. Each lives in its own terminal, and it is easy to miss the one that stopped to wait for you while you hunt through tabs.</p>
+    <p>Firekeeper gathers them into one view. It shows which agents are working, waiting, or need you, lets you read what they said, and jumps you to the right terminal. Over time it shows where your tokens and limits went.</p>
+    <p>It works with Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, and Cursor CLI.</p>
 
-    <h2 id="cli">Terminal dashboard (CLI)</h2>
+    <h2 id="principles">Principles</h2>
+    <ul>
+      <li><strong>Your agents stay as they are.</strong> Firekeeper does not launch, wrap, or proxy them. You start them with the same commands and sign-ins as before, and Firekeeper finds them on its own.</li>
+      <li><strong>Local and read-only.</strong> It reads your agents' own files and never changes their databases, logs, or launch commands. The terminal dashboard uploads nothing.</li>
+      <li><strong>Uploads are opt-in.</strong> Nothing leaves your machine until you link it to a server and choose which agents to send. Redaction runs first, and it is best effort. See <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a>.</li>
+      <li><strong>The core is free.</strong> The CLI and its terminal dashboard are open source under Apache 2.0 and are never license-gated. Firekeeper Menu Bar and the web dashboard are licensed add-ons.</li>
+    </ul>
+
+    <h2 id="cli">Terminal dashboard</h2>
     <p>The Firekeeper CLI (the <code>firekeeper</code> command) is the core of Firekeeper. It is free, open source under Apache 2.0, and developed in the public <a href="https://github.com/firekeeper-ai/firekeeper">firekeeper-ai/firekeeper</a> repository. It runs on macOS, Windows 10 1809+ and 11, and Linux (best effort).</p>
     <p>Launch your agents the way you always do, then run <code>firekeeper</code> in another terminal. It finds Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, and Cursor CLI on its own. You need no account, server, wrapper, or background service.</p>
     <h3>What it does</h3>
@@ -94,9 +101,7 @@
       <li><strong>Scripting:</strong> <code>firekeeper snapshot --json</code> prints every discovered session, and <code>firekeeper window</code> breaks the current 5-hour or weekly window down by session.</li>
       <li><strong>Read-only:</strong> it never changes your agents' databases, logs, or launch commands, and the dashboard uploads no conversations.</li>
     </ul>
-    <h3>Install</h3>
-    <pre><code>brew install firekeeper-ai/tap/firekeeper</code></pre>
-    <p>These commands install only the Firekeeper CLI. They do not install Firekeeper Menu Bar or sign you up for the Hosted dashboard. The <a href="/docs/quick-start/#install">quick start</a> has the install script for macOS and Linux, the PowerShell command for Windows, and your first session. The CLI is also what connects a machine to the web dashboard, described <a href="#web-dashboard">below</a>.</p>
+    <p>See <a href="/docs/install/">Install the CLI</a>, then the <a href="/docs/quick-start/">Quick start</a>. Installing the CLI does not install Firekeeper Menu Bar or sign you up for the Hosted dashboard. The CLI is also what connects a machine to the web dashboard, described <a href="#web-dashboard">below</a>.</p>
 
     <h2 id="mac-app">Firekeeper Menu Bar</h2>
     <p>Firekeeper Menu Bar is a licensed macOS app. It is not part of the open-source CLI, and the terminal dashboard does not need it. <a href="/docs/menu-bar/">More about Firekeeper Menu Bar</a>.</p>
@@ -167,8 +172,8 @@ firekeeper daemon install             # keep sending new sessions in the backgro
       </table>
     </div>
 
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/"><small>Previous</small>&larr; Firekeeper Docs</a><a href="/docs/quick-start/"><small>Next</small>Quick start &rarr;</a></nav>
-    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/products/index.html">Edit this page on GitHub</a>.</footer>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/"><small>Previous</small>&larr; Firekeeper Docs</a><a href="/docs/install/"><small>Next</small>Install the CLI &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/about/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>
 </body>

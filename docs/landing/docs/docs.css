@@ -59,6 +59,9 @@ h2 { font-size: 26px; margin-top: 44px; }
 h3 { font-size: 19px; margin-top: 28px; }
 [id] { scroll-margin-top: 24px; }
 .lede { font-size: 19px; color: var(--muted); margin-bottom: 28px; }
+.soon { position: relative; text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
+.soon::after { content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.4; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.soon:hover::after, .soon:focus::after { opacity: 1; }
 code, kbd { font-family: var(--mono); font-size: .88em; background: var(--soft); border-radius: 4px; padding: 2px 5px; overflow-wrap: anywhere; }
 kbd { border: 1px solid var(--border); white-space: nowrap; }
 pre { padding: 18px 20px; background: #1b1815; color: #f3ece4; border-radius: 8px; overflow-x: auto; font-size: 15px; }

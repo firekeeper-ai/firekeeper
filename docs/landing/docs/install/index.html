@@ -22,12 +22,11 @@
   <nav class="sidebar" aria-label="Documentation">
     <ul class="nav-top">
       <li><a href="/docs/">Firekeeper Docs</a></li>
-      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+      <li><a href="/docs/about/">About Firekeeper</a></li>
     </ul>
     <details class="nav-group" open>
       <summary>Install</summary>
       <ul>
-        <li><a href="/docs/quick-start/">Quick start</a></li>
         <li><a href="/docs/install/" aria-current="page">Install the CLI</a></li>
         <li><a href="/docs/install/source/">Build from source</a></li>
         <li><a href="/docs/install/update/">Update and uninstall</a></li>
@@ -44,6 +43,7 @@
     <details class="nav-group">
       <summary>Using Firekeeper</summary>
       <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
         <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
         <li><a href="/docs/usage/">Understand usage</a></li>
         <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
@@ -129,7 +129,7 @@ Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:LOCALAPPDATA &
 <p>The release assets are <code>firekeeper_&lt;version&gt;_windows_amd64.zip</code>, <code>firekeeper_&lt;version&gt;_windows_arm64.zip</code>, and <code>checksums.txt</code> (for example <code>firekeeper_0.8.0_windows_amd64.zip</code>). The zip holds <code>firekeeper.exe</code> with its license files. Add <code>%LOCALAPPDATA%\Programs\firekeeper</code> to your user <code>PATH</code> yourself (Settings, "Edit environment variables for your account"). A zip downloaded in a browser is marked as from the internet, so Windows may show a SmartScreen prompt for the unsigned binary.</p>
 <h2 id="supported-platforms">Supported platforms</h2>
 <p>Releases cover macOS (Apple Silicon and Intel), Linux (amd64 and arm64), and Windows 10 1809+ and 11 (amd64 and arm64, as <code>.zip</code> archives). macOS is the main target; Linux is best effort; Windows is supported with the differences listed under <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#windows">Windows</a>. Release tags with a suffix, such as <code>v0.1.0-rc1</code>, are prereleases: the install scripts can fetch them with <code>--version</code> or <code>-Version</code>, and Homebrew does not.</p>
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/quick-start/"><small>Previous</small>&larr; Quick start</a><a href="/docs/install/source/"><small>Next</small>Build from source &rarr;</a></nav>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/about/"><small>Previous</small>&larr; About Firekeeper</a><a href="/docs/install/source/"><small>Next</small>Build from source &rarr;</a></nav>
     <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/install/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>
