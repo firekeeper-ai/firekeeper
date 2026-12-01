@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
 	"github.com/firekeeper-ai/firekeeper/internal/config"
 	"github.com/firekeeper-ai/firekeeper/internal/daemon"
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
@@ -121,20 +122,24 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 			"redact_paths": append([]string{}, c.RedactPaths...), "telemetry_enabled": c.TelemetryEnabled,
 			"telemetry_port": c.TelemetryPort, "claude_limits_enabled": c.ClaudeLimits,
 			"claude_cloud_enabled": c.ClaudeCloud,
+			"tui":                  c.TUI,
 		}
 		if err := json.NewEncoder(stdout).Encode(values); err != nil {
 			fmt.Fprintf(stderr, "%s: write JSON: %v\n", name, err)
 			return 1
 		}
 	} else {
-		writeConfig(stdout, c)
+		if err := writeConfig(stdout, c); err != nil {
+			fmt.Fprintf(stderr, "%s: write configuration: %v\n", name, err)
+			return 1
+		}
 	}
 	return 0
 }
 
 // writeConfig prints c as TOML-like text. The token is masked, and each
 // setting with a layered source notes where it came from.
-func writeConfig(w io.Writer, c config.Config) {
+func writeConfig(w io.Writer, c config.Config) error {
 	if c.Path != "" {
 		fmt.Fprintf(w, "# file: %s\n", c.Path)
 	} else {
@@ -165,6 +170,9 @@ func writeConfig(w io.Writer, c config.Config) {
 		cloudInterval = claudecloud.DefaultPollInterval
 	}
 	fmt.Fprintf(w, "\n[claude_cloud]\nenabled = %t%s\ninterval = %q\n", c.ClaudeCloud, src("claude_cloud"), cloudInterval.String())
+	return toml.NewEncoder(w).Encode(struct {
+		TUI config.TUI `toml:"tui"`
+	}{TUI: c.TUI})
 }
 
 func tomlList(items []string) string {

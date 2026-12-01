@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/firekeeper-ai/firekeeper/internal/config"
 	"github.com/firekeeper-ai/firekeeper/internal/otelrecv"
 	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/winterm"
@@ -114,6 +115,11 @@ type terminalSwitchResultMsg struct {
 }
 
 type model struct {
+	tuiPreferences         *config.TUI
+	preferencesPath        string
+	preferencesLoaded      bool
+	preferredUsagePending  bool
+	settings               settingsState
 	width, height          int
 	activeTab              tab
 	processGroups          []processGroup
@@ -152,6 +158,7 @@ type model struct {
 	claudeUsageRefreshedAt  time.Time
 	claudeHistoryCursor     int
 	helpOpen                bool
+	helpScroll              int
 	iconSetupOpen           bool
 	iconSetupNote           string
 	metadataMisses          map[int]int
@@ -175,7 +182,7 @@ func NewModel() model {
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(pollProcesses(), refreshProcesses(), checkIconSetup(), tickMarquee())
+	return tea.Batch(loadPreferences, pollProcesses(), refreshProcesses(), checkIconSetup(), tickMarquee())
 }
 
 func pollProcesses() tea.Cmd {
@@ -219,9 +226,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case preferencesLoadedMsg:
+		return m.updatePreferencesLoaded(msg)
+
+	case preferencesSavedMsg:
+		m.settings.busy = false
+		if msg.err != nil {
+			m.settings.status = sanitizeProcessCommand(msg.err.Error())
+			return m, nil
+		}
+		cmd := m.applyPreferences(m.settings.draft, false)
+		m.settings.open = false
+		m.settings.confirm = false
+		m.notice = "Settings saved"
+		return m, cmd
+
 	case tea.MouseMsg:
 		if m.iconSetupOpen {
 			return m, nil
+		}
+		if m.settings.open {
+			return m.updateSettingsMouse(msg)
 		}
 		return m.updateMouse(msg)
 
@@ -240,6 +265,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clearSelection()
 		if m.iconSetupOpen {
 			return m.updateIconSetup(msg)
+		}
+		if m.settings.open {
+			return m.updateSettingsKey(msg)
+		}
+		if msg.String() == "," && !m.usageFilterEditing {
+			m.helpOpen = false
+			m.openSettings()
+			return m, nil
 		}
 		if m.menu != nil {
 			return m.updateMenuKey(msg)
@@ -266,12 +299,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "?":
 			m.helpOpen = true
+			m.helpScroll = 0
 		case "c":
 			if m.activeTab == processesTab {
 				return m, m.openChat()
 			}
 		case "tab", "shift+tab":
-			return m, m.switchTab((m.activeTab + 1) % tabCount)
+			delta := 1
+			if msg.String() == "shift+tab" {
+				delta = -1
+			}
+			return m, m.cycleTab(delta)
 		case "left", "h":
 			if m.activeTab == usageTab {
 				return m, m.cycleUsageProvider(-1)
@@ -539,6 +577,7 @@ func (m *model) cycleUsageProvider(delta int) tea.Cmd {
 
 // selectUsageProvider shows provider and refreshes it unless it is fresh.
 func (m *model) selectUsageProvider(provider usageProvider) tea.Cmd {
+	m.preferredUsagePending = false
 	m.usageProvider = provider
 	if m.usageProvider == codexProvider && !m.codexUsageRefreshedAt.IsZero() && m.codexUsageErr == "" {
 		return nil
@@ -597,6 +636,9 @@ func (m model) screen() string {
 	contentRows := m.height - chromeRows
 	if m.iconSetupOpen {
 		return strings.Join([]string{m.dashHeaderLine(), m.viewIconSetup(contentRows), m.iconSetupFooter()}, "\n")
+	}
+	if m.settings.open {
+		return strings.Join([]string{m.dashHeaderLine(), m.viewSettings(contentRows), m.settingsFooter()}, "\n")
 	}
 	if m.helpOpen {
 		help := m.helpFooter()

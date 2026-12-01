@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -134,6 +135,37 @@ scan_lookback = "6h"
 	}
 	if code := runConfig(nil, &stdout, &stderr); code != 2 {
 		t.Fatalf("bare config: code %d", code)
+	}
+}
+
+func TestConfigShowTUIDefaultsAndOverrides(t *testing.T) {
+	withConfigFile(t, "[tui]\nstartup_tab = \"usage\"\nusage_days = false\n")
+	for _, asJSON := range []bool{false, true} {
+		var stdout, stderr bytes.Buffer
+		args := []string{"show"}
+		if asJSON {
+			args = append(args, "--json")
+		}
+		if code := runConfig(args, &stdout, &stderr); code != 0 {
+			t.Fatalf("config show failed: %s", stderr.String())
+		}
+		if asJSON {
+			var result struct {
+				TUI config.TUI `json:"tui"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.TUI.StartupTab != config.TabUsage || result.TUI.UsageDays || !result.TUI.UsageCards {
+				t.Fatal("JSON does not expose merged TUI settings")
+			}
+		} else {
+			for _, want := range []string{"[tui]", `startup_tab = "usage"`, "usage_days = false", "usage_cards = true"} {
+				if !strings.Contains(stdout.String(), want) {
+					t.Fatalf("text output missing %s", want)
+				}
+			}
+		}
 	}
 }
 

@@ -1,4 +1,4 @@
-// Package config reads Firekeeper's reporting configuration from
+// Package config reads Firekeeper's configuration from
 // ~/.firekeeper/config.toml (or the file FIREKEEPER_CONFIG names) and merges
 // it with environment variables and command-line flags.
 //
@@ -38,6 +38,7 @@ const (
 
 // Config is the merged configuration.
 type Config struct {
+	TUI       TUI
 	Server    string
 	Token     string
 	Providers []transcript.Provider
@@ -93,6 +94,7 @@ var serverOnly = map[string]bool{
 
 // file is the TOML layout.
 type file struct {
+	TUI          TUI                      `toml:"tui"`
 	Server       *string                  `toml:"server"`
 	Token        *string                  `toml:"token"`
 	Providers    []string                 `toml:"providers"`
@@ -168,6 +170,7 @@ func Load(opts Options) (Config, error) {
 		home = h
 	}
 	c := opts.Defaults
+	c.TUI = DefaultTUI()
 	c.Providers = append([]transcript.Provider(nil), c.Providers...)
 	if c.TelemetryPort == 0 {
 		c.TelemetryPort = DefaultTelemetryPort
@@ -215,7 +218,7 @@ func Load(opts Options) (Config, error) {
 }
 
 func (c *Config) readFile(path, home string) error {
-	var f file
+	f := file{TUI: DefaultTUI()}
 	md, err := toml.DecodeFile(path, &f)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -240,6 +243,10 @@ func (c *Config) readFile(path, home string) error {
 		return fmt.Errorf("config: %s: unknown keys: %s", path, strings.Join(keys, ", "))
 	}
 	c.Path = path
+	if err := f.TUI.Validate(); err != nil {
+		return err
+	}
+	c.TUI = f.TUI
 	if f.Server != nil {
 		c.Server, c.Sources["server"] = strings.TrimSpace(*f.Server), "file"
 	}

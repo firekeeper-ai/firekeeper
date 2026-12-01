@@ -14,6 +14,7 @@ For everyday use, start with these guides:
 - [Ways to use Firekeeper](https://firekeeper.ai/docs/products/): the CLI, Firekeeper Menu Bar, and the web dashboard
 - [Quick start](https://firekeeper.ai/docs/quick-start/)
 - [How to work with Firekeeper](https://firekeeper.ai/docs/how-to-work/)
+- [Configuration](https://firekeeper.ai/docs/configuration/): dashboard preferences, sensible defaults, and the local config file
 - [Understand usage](https://firekeeper.ai/docs/usage/)
 - [Keyboard shortcuts](https://firekeeper.ai/docs/keyboard/)
 - [Troubleshooting](https://firekeeper.ai/docs/troubleshooting/)

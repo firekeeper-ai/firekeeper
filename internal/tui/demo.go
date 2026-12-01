@@ -73,6 +73,18 @@ func (d demoModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
+	case d.model.settings.open:
+		switch d.model.settingsKeyAction(key.String()) {
+		case "save":
+			_ = d.model.applyPreferences(d.model.settings.draft, false)
+			d.model.settings.open = false
+			d.model.settings.confirm = false
+			d.model.notice = "Demo settings applied in memory only"
+			return d, nil
+		case "reload":
+			d.model.settings.status = "No config file in the browser demo."
+			return d, nil
+		}
 	case d.model.helpOpen:
 		// Help consumes its own next key.
 	case d.model.activeTab == usageTab && d.model.usageFilterEditing:
@@ -99,11 +111,11 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return d, nil
 		case "tab", "shift+tab":
+			delta := 1
 			if key.String() == "shift+tab" {
-				d.model.activeTab = (d.model.activeTab + tabCount - 1) % tabCount
-			} else {
-				d.model.activeTab = (d.model.activeTab + 1) % tabCount
+				delta = -1
 			}
+			_ = d.model.cycleTab(delta)
 			d.model.terminalStatus = ""
 			return d, nil
 		case "left", "h", "right", "l":
@@ -129,7 +141,7 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 	}
-	overlay := d.model.helpOpen || d.model.chat.open
+	overlay := d.model.helpOpen || d.model.chat.open || d.model.settings.open
 	updated, cmd := d.model.Update(key)
 	d.model = updated.(model)
 	if key.String() == "ctrl+c" || (key.String() == "q" && !overlay) {

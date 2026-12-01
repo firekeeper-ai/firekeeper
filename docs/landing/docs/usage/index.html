@@ -26,6 +26,7 @@
     </ul>
     <p class="nav-label">Using Firekeeper</p>
     <ul>
+      <li><a href="/docs/configuration/">Configuration</a></li>
       <li><a href="/docs/usage/" aria-current="page">Understand usage</a></li>
       <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
       <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
@@ -49,7 +50,8 @@
     <p class="lede">Use local history to understand your work. Use provider limits, where available, to understand your allowance. They are not the same measurement.</p>
     <nav class="on-page" aria-label="On this page"><a href="#overview">Overview</a><a href="#history">History</a><a href="#limits">Limits</a><a href="#network">Network access</a></nav>
     <h2 id="overview">Get a quick overview</h2>
-    <p>From Processes, press <kbd>Tab</kbd> to open the terminal dashboard's <strong>Overview</strong>. Provider panels summarize tokens today, over the last seven days, and lifetime in the available local history, alongside limits and reset countdowns when those can be fetched.</p>
+    <p>Use the tabs to open the terminal dashboard's <strong>Overview</strong> (one <kbd>Tab</kbd> from Processes with the default order). Provider panels summarize tokens today, over the last seven days, and lifetime in the available local history, alongside limits and reset countdowns when those can be fetched.</p>
+    <p><a href="/docs/configuration/">Settings</a> lets you choose the default Usage provider, Overview provider cards, and optional Usage panels. Only providers with data appear. Hidden panels release space to the remaining panels; the session list stays available. Hiding cards does not disable provider lookups.</p>
     <p>Press <kbd>r</kbd> to refresh every provider. Missing data does not mean zero usage, and a missing quota panel does not mean unlimited access.</p>
     <p>The licensed <a href="/docs/products/#web-dashboard">web dashboard</a> also charts usage, from sessions you have chosen to report.</p>
     <h2 id="history">Explore models and past sessions</h2>
@@ -84,7 +86,7 @@
     <pre><code>firekeeper claude-limits disable</code></pre>
     <p>Use <code>firekeeper claude-limits enable</code> to turn it back on, or <code>firekeeper claude-limits status</code> to inspect its status. On macOS, the first lookup may ask for Keychain access.</p>
     <p>For exact data sources and configuration, see the <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#usage">usage reference</a> and <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">privacy documentation</a>. Transcript reporting remains a <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">separate opt-in workflow</a>, with best-effort redaction.</p>
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/how-to-work/"><small>Previous</small>&larr; How to work with Firekeeper</a><a href="/docs/keyboard/"><small>Next</small>Keyboard shortcuts &rarr;</a></nav>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/configuration/"><small>Previous</small>&larr; Configuration</a><a href="/docs/keyboard/"><small>Next</small>Keyboard shortcuts &rarr;</a></nav>
     <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/usage/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>

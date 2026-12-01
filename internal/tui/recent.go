@@ -155,6 +155,9 @@ func loadRecentSessionsCmd() tea.Cmd {
 
 // maybeLoadRecent starts a load when the idle view needs fresh data.
 func (m *model) maybeLoadRecent() tea.Cmd {
+	if !m.preferences().ProcessesRecent {
+		return nil
+	}
 	if len(m.processGroups) != 0 || m.processErr != "" || m.recentLoading {
 		return nil
 	}
@@ -184,7 +187,7 @@ func (m *model) applyRecentSessions(msg recentSessionsMsg) {
 
 // idleListActive reports whether the idle recent list takes the cursor keys.
 func (m model) idleListActive() bool {
-	return m.activeTab == processesTab && len(m.processGroups) == 0 && len(m.recentSessions) > 0
+	return m.preferences().ProcessesRecent && m.activeTab == processesTab && len(m.processGroups) == 0 && len(m.recentSessions) > 0
 }
 
 func (m *model) moveRecentCursor(delta int) {
@@ -215,6 +218,9 @@ func (m *model) openRecentChat() tea.Cmd {
 // recentLines renders the list as one block centered in width, windowed
 // around the cursor to capacity rows (one of which is the heading).
 func (m model) recentLines(capacity int) []string {
+	if !m.preferences().ProcessesRecent {
+		return nil
+	}
 	if len(m.recentSessions) == 0 || capacity < 2 {
 		return nil
 	}

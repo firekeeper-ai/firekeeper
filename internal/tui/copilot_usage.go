@@ -512,6 +512,15 @@ func (m model) anyUsageLoading() bool {
 // normalizeUsageProvider moves the selection to the first available provider
 // when the selected one has nothing to show.
 func (m *model) normalizeUsageProvider() {
+	if m.preferredUsagePending {
+		if m.usageProviderHasData(m.usageProvider) {
+			m.preferredUsagePending = false
+		} else if m.anyUsageLoading() {
+			return
+		} else {
+			m.preferredUsagePending = false
+		}
+	}
 	available := m.availableUsageProviders()
 	if len(available) == 0 || m.usageProviderHasData(m.usageProvider) {
 		return

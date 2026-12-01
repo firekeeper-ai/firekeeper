@@ -189,7 +189,7 @@ func (m model) viewUsagePage(contentRows int) string {
 		return m.usageMessageBox("Unavailable", page.Err, contentRows)
 	}
 
-	geometry := usageGeometryFor(page, contentRows)
+	geometry := m.usageGeometry(page, contentRows)
 	var lines []string
 	if geometry.notice != "" {
 		lines = append(lines, dashFit(dashPaint(" "+sanitizeProcessCommand(geometry.notice), dashRed, false), m.width, usagePanelColor))
@@ -201,9 +201,9 @@ func (m model) viewUsagePage(contentRows int) string {
 	}
 	if geometry.days > 0 {
 		lines = append(lines, m.usageDaysPanel(page, geometry.days)...)
-		if geometry.sessions > 0 {
-			lines = append(lines, m.usageSessionRow(page, geometry.sessions, now)...)
-		}
+	}
+	if geometry.sessions > 0 {
+		lines = append(lines, m.usageSessionRow(page, geometry.sessions, now)...)
 	}
 	for len(lines) < contentRows {
 		lines = append(lines, dashFit("", m.width, usagePanelColor))
@@ -228,22 +228,38 @@ func (g usageGeometry) usageSessionsTop() int {
 	return top
 }
 
-func usageGeometryFor(page usagePage, contentRows int) usageGeometry {
+func (m model) usageGeometry(page usagePage, contentRows int) usageGeometry {
 	var g usageGeometry
+	c := m.preferences()
+	sessionsMin := 3
+	if c.UsageDays {
+		sessionsMin = usageDaysMinRows + usageSessionMinRows
+	}
+	if c.UsageCards {
+		sessionsMin += usageCardRows
+	}
 	switch {
 	case page.Err != "":
 		g.notice = "Usage refresh failed: " + page.Err
 	case page.HistoryErr != "" && len(page.Sessions) > 0:
 		g.notice = "Session history refresh failed: " + page.HistoryErr
 	// An empty session panel reports its own error when there is room for it.
-	case page.HistoryErr != "" && contentRows < usageCardRows+usageDaysMinRows+usageSessionMinRows:
+	case page.HistoryErr != "" && contentRows < sessionsMin:
 		g.notice = "Session history unavailable: " + page.HistoryErr
 	}
 	used := 0
 	if g.notice != "" {
 		used = 1
 	}
-	g.cards = max(min(usageCardRows, contentRows-used), 0)
+	if m.preferences().UsageCards {
+		g.cards = max(min(usageCardRows, contentRows-used), 0)
+	}
+	if !m.preferences().UsageDays {
+		if rest := contentRows - used - g.cards; rest >= 3 {
+			g.sessions = rest
+		}
+		return g
+	}
 	if rest := contentRows - used - g.cards; rest >= 4 {
 		// The session list is interactive, so it keeps its minimum height
 		// and the chart gives up rows first.
@@ -306,7 +322,7 @@ func (m model) usageSessionRow(page usagePage, height int, now time.Time) []stri
 	history := page.ProjectSessions
 	body := height - 2
 	title := usageSessionsTitle(page)
-	if m.width < 80 {
+	if !m.usageHasRightColumn() {
 		return dashBox(title, usageSessionLines(page, m.width-4, body, now), m.width, height, dashBlue)
 	}
 	rightWidth := usageRightWidth(m.width)
@@ -314,7 +330,7 @@ func (m model) usageSessionRow(page usagePage, height int, now time.Time) []stri
 	left := dashBox(title, usageSessionLines(page, leftWidth-4, body, now), leftWidth, height, dashBlue)
 
 	projects := fmt.Sprintf("Projects · last %d", len(history))
-	detail, _, projectsHeight := usageRightPanels(height)
+	detail, _, projectsHeight := m.usageRightPanels(height)
 	var right []string
 	if detail > 0 {
 		right = dashBox("Session", usageSessionDetailLines(page), rightWidth, detail, dashTeal)
@@ -327,6 +343,11 @@ func (m model) usageSessionRow(page usagePage, height int, now time.Time) []stri
 		rows[row] = left[row] + right[row]
 	}
 	return rows
+}
+
+func (m model) usageHasRightColumn() bool {
+	c := m.preferences()
+	return m.width >= 80 && (c.UsageDetails || c.UsageProjects)
 }
 
 // usageRightWidth is the width of the detail and projects column beside the

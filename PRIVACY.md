@@ -50,11 +50,16 @@ described in section 1.3.
   `exclude` in the config, are never read.
 - **Writes**, under `~/.firekeeper/`: `setup-complete` (an empty file that
   records dismissal or completion of interactive setup), `config.toml`
-  (reporting preferences, server address and, after
+  (dashboard display preferences saved explicitly from Settings,
+  reporting preferences, server address and, after
   `firekeeper login`, an access token, stored with mode `0600`), `machine-id`
   (a random identifier for this machine), `state.json` (how far each
   transcript has been uploaded), and the daemon's lock and log files. The log
   does not contain transcript text.
+- Dashboard Settings reads the same config file (`FIREKEEPER_CONFIG` can
+  select another path). Saving changes only `[tui]`; it never enables
+  uploads, modifies provider data, or starts a service. Hiding usage panels
+  does not disable the usage lookups described in section 1.3.
 - On macOS, switching to a session's terminal uses AppleScript to ask
   Ghostty, Terminal.app, or iTerm2 which window holds it.
 - **Opt-in `telemetry`**, only after `firekeeper telemetry enable`: the

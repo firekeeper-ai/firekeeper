@@ -176,7 +176,17 @@ func usageProjectLines(history []usageSession, rows int, active []string) []stri
 // usageRightPanels splits the right column of a sessions row of height
 // rows: the session detail panel's height, then the projects panel's top
 // and height (zero when it is not drawn).
-func usageRightPanels(height int) (detail, projectsTop, projectsHeight int) {
+func (m model) usageRightPanels(height int) (detail, projectsTop, projectsHeight int) {
+	c := m.preferences()
+	if !c.UsageDetails {
+		if c.UsageProjects {
+			return 0, 0, height
+		}
+		return 0, 0, 0
+	}
+	if !c.UsageProjects {
+		return height, 0, 0
+	}
 	if height < usageDetailMinRows {
 		return 0, 0, height
 	}
@@ -197,7 +207,7 @@ func (m model) usageProjectAt(x, pageRow, pageRows int) (int, bool) {
 	if (page.Loading && !page.HasData) || (page.Err != "" && !page.HasData) || m.width < 80 {
 		return 0, false
 	}
-	geometry := usageGeometryFor(page, pageRows)
+	geometry := m.usageGeometry(page, pageRows)
 	if geometry.sessions == 0 {
 		return 0, false
 	}
@@ -205,7 +215,7 @@ func (m model) usageProjectAt(x, pageRow, pageRows int) (int, bool) {
 	if x <= leftWidth || x >= m.width-1 {
 		return 0, false
 	}
-	_, top, height := usageRightPanels(geometry.sessions)
+	_, top, height := m.usageRightPanels(geometry.sessions)
 	if height == 0 {
 		return 0, false
 	}

@@ -101,7 +101,16 @@ Linux (amd64 and arm64) is best effort.
 4. The **Processes** view should show your running agents within a couple of
    seconds. Select a row to see its project, state, model (with the reasoning effort for Codex, Claude Code and Copilot CLI, when the session records one), and available tokens. The Usage tab's session panel shows the effort too.
 
-Reopen Machine settings with `firekeeper setup`, or use `fk setup --status`
+For display preferences, press **`,`** or click **Settings** in the dashboard.
+Choose your startup tab, visible tabs and their order, default Usage provider,
+and panels. Select a visible tab and press **1**, **2**, or **3** to set its
+position. Unsaved changes are highlighted and marked **`*`**. Save with **s**,
+or press **Esc** to review the changes and choose **Y** to save or **N** to
+discard (**Esc** again returns to editing). Settings also live in
+`~/.firekeeper/config.toml`; no configuration is required.
+See [Dashboard configuration](docs/reference.md#dashboard-configuration).
+
+Reopen Machine settings (reporting and services) with `firekeeper setup`, or use `fk setup --status`
 for a text summary. In setup, press **p** or click the underlined prompt to
 copy a seven-day usage review request for your coding agent.
 See [Machine settings](docs/reference.md#machine-settings) for reporting and service controls.
@@ -111,7 +120,8 @@ See [Machine settings](docs/reference.md#machine-settings) for reporting and ser
 | Up / Down | Select an agent runtime |
 | `c`, then Esc | Read its conversation, then return |
 | `s` | Jump to its terminal on macOS or Windows |
-| Tab | Switch between Processes, Overview, and Usage |
+| Tab / Shift+Tab | Next / previous visible tab (Processes, Overview, Usage by default) |
+| `,` | Open dashboard Settings |
 | `?` | Show all keyboard shortcuts |
 | `q` | Quit from a main view; your agents keep running |
 
@@ -148,7 +158,8 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
 - **Understand usage.** Overview summarizes local tokens and available
   provider limits in cards with agent logos, paired on wide terminals;
   Usage breaks history down by model and lets you open past
-  conversations. Both list only providers with local usage data, so agents
+  conversations. Both list only providers with local usage data, and Overview
+  also respects your chosen panels, so agents
   you don't use stay out of the way. See [what each provider reports](https://firekeeper.ai/docs/usage/).
   In Usage's session list, `/` filters by title (sessions whose project or
   branch match follow); add `project:NAME` to show one project, as in
