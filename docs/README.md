@@ -28,9 +28,13 @@ For everyday use, start with these guides:
 ## Editing and previewing the website
 
 The usage guides live in [landing/docs/](landing/docs/). Each guide is a
-static `index.html` with shared styles in `docs.css`. No JavaScript or build
-step is required. Keep the sidebar and previous/next links consistent on every page when
-adding one, and add its URL to [landing/sitemap.xml](landing/sitemap.xml).
+static `index.html` with shared styles in `docs.css`. No build step is
+required. Pages read without JavaScript; `search.js` only adds the search box,
+and it indexes the pages linked from the `/docs/` sidebar (plus `/download/`)
+when a reader first opens it, so there is no index to rebuild. Keep the sidebar,
+header, and previous/next links consistent on every page when adding one,
+include the `search.js` script tag, and add its URL to
+[landing/sitemap.xml](landing/sitemap.xml).
 The Markdown references above remain the detailed technical documentation;
 link to them rather than duplicating the full command and configuration reference.
 
