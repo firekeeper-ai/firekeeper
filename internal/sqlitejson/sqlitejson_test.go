@@ -178,3 +178,95 @@ func TestRunReadsWALDatabaseInReadOnlyDirectory(t *testing.T) {
 		t.Fatalf("unexpected output %q", out)
 	}
 }
+
+func TestTrailingCode(t *testing.T) {
+	tests := []struct {
+		stderr string
+		code   int
+		ok     bool
+	}{
+		{"Parse error in 4th command line argument: attempt to write a readonly database (8)\n", 8, true},
+		{"Error: unable to open database file (14)", 14, true},
+		{"  near \"SELEC\": syntax error (1)  \nsecond line (14)\n", 1, true},
+		{"", 0, false},
+		{"Error: unable to open database file", 0, false},
+		{"first line\nsecond line (8)", 0, false},
+		{"error (8) and more", 0, false},
+		{"error ()", 0, false},
+		{"error (-8)", 0, false},
+		{"error (8a)", 0, false},
+		{"error (123456789)", 0, false},
+	}
+	for _, tt := range tests {
+		code, ok := trailingCode([]byte(tt.stderr))
+		if code != tt.code || ok != tt.ok {
+			t.Errorf("trailingCode(%q) = %d, %v; want %d, %v", tt.stderr, code, ok, tt.code, tt.ok)
+		}
+	}
+}
+
+func FuzzTrailingCode(f *testing.F) {
+	f.Add([]byte("attempt to write a readonly database (8)"))
+	f.Add([]byte("(14)\n(8)"))
+	f.Add([]byte("()"))
+	f.Fuzz(func(t *testing.T, stderr []byte) {
+		code, ok := trailingCode(stderr)
+		if !ok && code != 0 {
+			t.Fatalf("code %d without ok", code)
+		}
+		if code < 0 || code > 9999 {
+			t.Fatalf("code %d out of range", code)
+		}
+	})
+}
+
+// TestHelperProcess stands in for sqlite3 in the tests below: it writes
+// SQLITEJSON_HELPER_STDERR to stderr and exits with SQLITEJSON_HELPER_EXIT.
+func TestHelperProcess(t *testing.T) {
+	exit := os.Getenv("SQLITEJSON_HELPER_EXIT")
+	if exit == "" {
+		return
+	}
+	os.Stderr.WriteString(os.Getenv("SQLITEJSON_HELPER_STDERR"))
+	code := 1
+	if exit != "1" {
+		code = 8
+	}
+	os.Exit(code)
+}
+
+func helperError(t *testing.T, exit, stderr string) error {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
+	cmd.Env = append(os.Environ(), "SQLITEJSON_HELPER_EXIT="+exit, "SQLITEJSON_HELPER_STDERR="+stderr)
+	_, err := cmd.Output()
+	if err == nil {
+		t.Fatal("helper process succeeded")
+	}
+	return err
+}
+
+// sqlite3 3.53 exits with 1 and names the result code in its message;
+// earlier versions exit with the code itself. Both mean the read-only WAL
+// open failed.
+func TestCantOpenWAL(t *testing.T) {
+	tests := []struct {
+		name, exit, stderr string
+		want               bool
+	}{
+		{"code in message", "1", "Parse error in 4th command line argument: attempt to write a readonly database (8)\n", true},
+		{"code as exit status", "8", "Error: attempt to write a readonly database\n", true},
+		{"other error in message", "1", "Parse error: no such table: x (1)\n", false},
+		{"exit 1 without code", "1", "Error: in prepare, no such table: x\n", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := cantOpenWAL(helperError(t, tt.exit, tt.stderr)); got != tt.want {
+				t.Errorf("cantOpenWAL = %v, want %v", got, tt.want)
+			}
+		})
+	}
+	if cantOpenWAL(errors.New("not an exit error")) {
+		t.Error("cantOpenWAL accepted an error that is not from sqlite3")
+	}
+}
