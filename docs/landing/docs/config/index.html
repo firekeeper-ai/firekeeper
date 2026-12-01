@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Config file | Firekeeper docs</title>
+<meta name="description" content="The Firekeeper config.toml file: keys, precedence, exclusions, and the files Firekeeper writes.">
+<link rel="canonical" href="https://firekeeper.ai/docs/config/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/about/">About Firekeeper</a></li>
+    </ul>
+    <details class="nav-group">
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group" open>
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/" aria-current="page">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li>Configuration</li><li><a href="/docs/config/" aria-current="page">Config file</a></li></ol></nav>
+    <h1>Config file</h1>
+    <p class="lede">Reporting settings live in one optional TOML file. The terminal dashboard needs none of them.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#where-the-file-lives">Where the file lives</a><a href="#example">Example</a><a href="#excluding-directories-and-repositories">Exclusions</a><a href="#check-the-merged-configuration">Check the result</a><a href="#files-firekeeper-writes">Files Firekeeper writes</a></nav>
+<h2 id="where-the-file-lives">Where the file lives</h2>
+<p><code>report</code>, <code>backfill</code>, <code>daemon</code>, <code>login</code>, <code>whoami</code>, <code>logout</code>, <code>setup</code>, and <code>config show</code> read <code>~/.firekeeper/config.toml</code>, or the file <code>$FIREKEEPER_CONFIG</code> names (a missing file named that way is an error). Precedence is flags, then environment (<code>FIREKEEPER_SERVER</code>, <code>FIREKEEPER_TOKEN</code>, <code>FIREKEEPER_PROVIDERS</code> as a comma list, <code>FIREKEEPER_INTERVAL</code>), then the file, then defaults. The file is optional; unknown keys are an error, so a typo cannot silently drop an exclusion. It holds a token, so keep it private (<code>chmod 600</code>).</p>
+<h2 id="example">Example</h2>
+<pre><code>server = &quot;https://dash.example.com&quot;
+token = &quot;fk_...&quot;                 # ingest token
+providers = [&quot;codex&quot;, &quot;claude&quot;]  # upload allowlist; empty uploads nothing
+interval = &quot;30s&quot;                 # daemon only
+scan_ended = true                # report and daemon: also upload ended sessions found on disk
+scan_lookback = &quot;24h&quot;            # how far back that first looks
+exclude = [
+  &quot;~/clients&quot;,                   # this directory and everything below it
+  &quot;~/work/*-secret&quot;,             # globs: * stays within one path segment
+  &quot;github.com/acme&quot;,             # every repository with an acme remote
+  &quot;gitlab.example.com/team/*-private&quot;,
+]
+
+[redact]
+paths = [&quot;~/clients&quot;]            # also scrubbed to [REDACTED:path] in uploads
+
+[claude_cloud]
+enabled = false                  # daemon: import Claude Code on the web sessions (off by default)
+interval = &quot;15m&quot;                 # time between cloud passes, at least 10m</code></pre>
+<h2 id="excluding-directories-and-repositories">Excluding directories and repositories</h2>
+<p><code>exclude</code> entries that start with <code>/</code> or <code>~</code> are directory globs, matched against a session's working directory and its Git root and their parents. Anything else is a Git remote pattern, matched against every <code>url</code> in the repository's <code>.git/config</code> after both are reduced to <code>host/owner/repo</code>, so <code>git@github.com:acme/api.git</code> and <code>https://github.com/acme/api</code> both read as <code>github.com/acme/api</code>. <code>.firekeeper-ignore</code> still works as before. Keys that only the separate dashboard server reads (<code>prices</code>, <code>repo_url_template</code>, <code>trusted_proxies</code>, and the <code>[github]</code> table) are accepted and ignored here, so one file can serve both programs.</p>
+<h2 id="check-the-merged-configuration">Check the merged configuration</h2>
+<p><code>firekeeper config show</code> prints the merged configuration with the token masked and notes where each layered setting came from. <code>login</code> and <code>logout</code> edit only the top-level <code>server</code> and <code>token</code> keys, keep the rest of the file as it is, and leave it mode <code>0600</code>.</p>
+<h2 id="files-firekeeper-writes">Files Firekeeper writes</h2>
+<p>Files Firekeeper reads and writes outside the provider data it only reads:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Written by</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/.firekeeper/setup-complete</code></td>
+<td>interactive setup</td>
+<td>completed first-run setup for this user</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/machine-id</code></td>
+<td>any command that identifies the machine</td>
+<td>this machine's id</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/state.json</code>, <code>state.lock</code></td>
+<td><code>report</code>, <code>backfill</code>, <code>daemon</code></td>
+<td>per-file read offsets and their lock</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/cloud/claude/</code></td>
+<td><code>backfill --claude-cloud</code>, <code>daemon</code> with <code>[claude_cloud]</code></td>
+<td>cached Claude Code on the web sessions (Unix files <code>0600</code>, directory <code>0700</code>; Windows inherits parent ACL)</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/claude-cloud-status.json</code></td>
+<td><code>daemon</code> with <code>[claude_cloud]</code></td>
+<td>time and warning of the last cloud pass, no secrets (mode <code>0600</code>)</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/config.toml</code></td>
+<td>you; <code>login</code> and <code>logout</code> edit <code>server</code> and <code>token</code></td>
+<td>reporting configuration</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/daemon.log</code>, <code>daemon.lock</code></td>
+<td><code>daemon</code></td>
+<td>log and single-instance lock</td>
+</tr>
+</tbody>
+</table></div>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/config/setup/"><small>Previous</small>&larr; Machine settings</a><a href="/docs/config/providers/"><small>Next</small>Providers and data &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/config/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

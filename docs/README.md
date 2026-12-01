@@ -8,10 +8,10 @@ dashboard ([free local mode, Firekeeper Server](https://firekeeper.ai/docs/serve
 or the [Hosted dashboard](https://firekeeper.ai/docs/hosted/)) are separate,
 licensed, opt-in offerings.
 
-**New here? [Install and find your first session](https://firekeeper.ai/docs/quick-start/).**
+**New here? [Install the CLI](https://firekeeper.ai/docs/install/), then follow the [Quick start](https://firekeeper.ai/docs/quick-start/).**
 For everyday use, start with these guides:
 
-- [Ways to use Firekeeper](https://firekeeper.ai/docs/products/): the CLI, Firekeeper Menu Bar, and the web dashboard
+- [About Firekeeper](https://firekeeper.ai/docs/about/): what it is, its principles, and its three views
 - [Quick start](https://firekeeper.ai/docs/quick-start/)
 - [How to work with Firekeeper](https://firekeeper.ai/docs/how-to-work/)
 - [Understand usage](https://firekeeper.ai/docs/usage/)
@@ -20,7 +20,8 @@ For everyday use, start with these guides:
 
 ## Reference
 
-- [Install and uninstall](install.md), including manual verification and source builds
+- [Install the CLI](https://firekeeper.ai/docs/install/), [Build from source](https://firekeeper.ai/docs/install/source/), and [Update and uninstall](https://firekeeper.ai/docs/install/update/)
+- [Machine settings](https://firekeeper.ai/docs/config/setup/), [Config file](https://firekeeper.ai/docs/config/), and [Providers and data](https://firekeeper.ai/docs/config/providers/)
 - [Full reference](reference.md): providers, dashboard, reporting, and configuration
 - [HTTP API](api.md) and [event schema](event.schema.json)
 - [Privacy](../PRIVACY.md)
@@ -28,11 +29,17 @@ For everyday use, start with these guides:
 ## Editing and previewing the website
 
 The usage guides live in [landing/docs/](landing/docs/). Each guide is a
-static `index.html` with shared styles in `docs.css`. No JavaScript or build
-step is required. Keep the sidebar and previous/next links consistent on every page when
-adding one, and add its URL to [landing/sitemap.xml](landing/sitemap.xml).
-The Markdown references above remain the detailed technical documentation;
-link to them rather than duplicating the full command and configuration reference.
+static `index.html` with shared styles in `docs.css`. No build step is
+required. Pages read without JavaScript; `search.js` only adds the search box,
+and it indexes the pages linked from the `/docs/` sidebar (plus `/download/`)
+when a reader first opens it, so there is no index to rebuild. Keep the sidebar,
+header, and previous/next links consistent on every page when adding one,
+include the `search.js` script tag, and add its URL to
+[landing/sitemap.xml](landing/sitemap.xml).
+Installation and configuration are documented only on the website, under
+`landing/docs/install/` and `landing/docs/config/`. The Markdown references
+above remain the detailed technical documentation for everything else; link
+to them rather than duplicating the full command reference.
 
 Serve `docs/landing` as the site root so absolute links and assets resolve.
 For example, from the repository root with Python 3 installed:

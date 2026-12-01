@@ -4,33 +4,15 @@ The full reference for the terminal dashboard, session reporting, the daemon and
 
 ## Supported providers
 
-| Provider | Process discovery | Session state and metadata | Usage tab | Transcript upload |
-| --- | --- | --- | --- | --- |
-| Codex | Yes | Yes, from rollout events and `state_5.sqlite` | Limits and history | Yes |
-| GitHub Copilot CLI | Yes | Yes, from `events.jsonl`, `workspace.yaml`, and `session-store.db` | Local history and plan details | Yes |
-| Claude Code | Yes | Yes, from `~/.claude/projects` transcripts | Limits and token history | Yes |
-| Kimi Code | Yes | Metadata from session `state.json`; the state is shown as `ACTIVE` whenever a session matches | Token history | Yes, from the main agent's `wire.jsonl` |
-| OpenCode | Yes | Yes, from `session_v2` and `session_message` in `opencode.db` | No | Yes |
-| Gemini CLI | Yes | Yes, from session logs under `~/.gemini/tmp`; `NEEDS INPUT` is never shown | No | Yes, from the main session log |
-| Cursor CLI | Yes | Yes, from agent transcripts under `~/.cursor/projects` and chat titles in `~/.cursor/chats`; `NEEDS INPUT` is never shown | No | Yes, from the main agent transcript, without timestamps or token counts |
-
-States describe the latest event Firekeeper can see, not ground truth.
-Kimi Code support reads the session layout under `~/.kimi-code` (wire protocol
-1.5 and the sessions it migrates); the older Python Kimi CLI's `~/.kimi` data
-is not read. OpenCode support reads the database layout
-OpenCode has used since August 2026; older releases need an OpenCode update
-first. Gemini CLI support reads the JSONL session logs Gemini CLI has written
-since April 2026, and the whole-file `.json` sessions of earlier releases.
-Cursor CLI support reads the agent transcripts `cursor-agent` writes; Cursor
-does not document that format, so it may change without notice. Cursor's
-transcripts record no timestamps or token counts, so Cursor sessions show
-neither.
+What each provider supports, the limits of each, and the provider data folder
+overrides are on the website, in
+[Providers and data](https://firekeeper.ai/docs/config/providers/).
 
 ## Windows
 
 Windows 10 (1809 or newer) and Windows 11 are supported, on amd64 and arm64,
 from Windows PowerShell 5.1, PowerShell 7, Windows Terminal, or a classic
-console. Setup is the same as elsewhere: [install](install.md) with
+console. Setup is the same as elsewhere: [install](https://firekeeper.ai/docs/install/) with
 `install.ps1`, then run `firekeeper`; `firekeeper daemon install`,
 `firekeeper login`, and `firekeeper serve` work as described below. Nothing
 needs administrator rights, Git Bash, or WSL, and `sqlite3` does not have to be
@@ -492,27 +474,8 @@ linked only to sessions they hold open themselves.
   Nothing is modified. Approval prompts are not recorded, so a tool call
   waiting for approval shows as `ACTIVE`, and `NEEDS INPUT` is never reported.
 
-`CODEX_HOME`, `KIMI_CODE_HOME`, `COPILOT_HOME`, `CLAUDE_CONFIG_DIR`,
-`OPENCODE_DB`, `XDG_DATA_HOME` (for OpenCode's
-`~/.local/share/opencode/opencode.db`), `GEMINI_CLI_HOME` (for Gemini
-CLI's `~/.gemini`), and `CURSOR_CONFIG_DIR` (for Cursor CLI's `~/.cursor`)
-overrides are honored. Provider events
-supply best-effort `ACTIVE`, `WAITING`, and `NEEDS INPUT` states.
-
-Each override is read the way its agent reads it: exactly as set, with an
-empty value meaning unset (spaces are not trimmed). **Overrides must be
-absolute paths.** An agent resolves a relative one against its own working
-directory, which Firekeeper cannot know, so a relative value (including
-`./x`, `x`, and `~/x`) is an error that names the variable, never its value,
-for example `CODEX_HOME must be an absolute path`. The error affects only
-that provider: the dashboard shows it, the daemon logs it once and keeps
-uploading the other providers, and `report` and `backfill` skip that
-provider and exit non-zero only when no requested provider is left. The one
-exception is `OPENCODE_DB`, which may be a file name relative to OpenCode's
-data folder, as OpenCode itself allows. An absolute `OPENCODE_DB` or
-`:memory:` takes precedence over `XDG_DATA_HOME`. Kimi Code reads only
-`KIMI_CODE_HOME`; `KIMI_SHARE_DIR` belongs to the older `kimi-cli` and is
-ignored.
+Provider data folder overrides, such as `CODEX_HOME`, are described in
+[Providers and data](https://firekeeper.ai/docs/config/providers/#provider-data-folders).
 
 Discovery is also callable without the TUI through
 `internal/session.Discover(ctx, opts)` and, from the shell, through
@@ -1146,102 +1109,11 @@ service file. The daemon reads the ingest token from the config file, where
 
 ### Machine settings
 
-Run `fk setup` to open Machine settings. Provider switches and the shared
-reporting interval appear beside the destination and daemon details. In narrow
-terminals the details appear below the controls. Scroll with the mouse or
-PgUp/PgDn. Click a control or use ↑/↓ or Tab to move focus. Space toggles
-a provider. Enter edits the interval and applies the typed duration.
-
-The footer offers Save when the provider selection or interval changes.
-Press **s** to save, or **Ctrl+S** to apply a valid interval and save while
-typing. **Esc** cancels the current interval edit first. From the main screen,
-**Esc** exits immediately when settings match their saved values. With pending
-edits, it previews each change. Choose **Yes** to save and exit, **No** to
-discard and exit, or **Esc** to return to editing.
-
-Under **Ask your coding agent**, click any line of the underlined prompt or
-press **p** to copy it. A footer message confirms the copy. Paste it into
-your agent to review local usage with `fk stats --since 7d --json`.
-
-Environment-controlled preferences are read-only. The provider selection applies
-to manual and background reporting. The interval controls the daemon. For an older service with
-startup overrides, setup uses the saved config selection if present, otherwise
-it preselects the installed providers. Save migrates the service to the shared
-settings. A running service restarts. A stopped service picks them up on its
-next start. Clearing all providers and choosing **Save & disable service**
-removes the login service and keeps reporting history. If local telemetry is
-enabled, the service continues with transcript reporting disabled.
-
-Click **Install daemon** or press **d** to review the checked providers,
-destination and interval, then confirm with **y** to save and start reporting
-now and at login. **Start daemon** starts a stopped service.
-Setup checks status every two seconds while open. After a start request it
-shows **Starting…** until the daemon is observed running, or reports an
-unconfirmed start after 15 seconds. Press **r** for an immediate check. Installation requires a persistent executable (use the installed
-`fk` or `firekeeper` binary).
-
-The first interactive dashboard launch opens the same editor as `fk setup`.
-Saving or exiting completes onboarding for that user. Later launches open the
-dashboard directly, and `fk setup` reopens the editor anytime.
-`fk setup --status` prints a read-only summary. Redirected streams, `CI`,
-and `FIREKEEPER_NO_PROMPT` suppress the editor. Set `NO_COLOR=1` to disable color.
+`fk setup` is described on the website, in
+[Machine settings](https://firekeeper.ai/docs/config/setup/).
 
 ### Configuration
 
-`report`, `backfill`, `daemon`, `login`, `whoami`, `logout`,
-`setup`, and `config show` read `~/.firekeeper/config.toml`, or the file
-`$FIREKEEPER_CONFIG` names (a missing file named that way is an error).
-Precedence is flags, then environment (`FIREKEEPER_SERVER`,
-`FIREKEEPER_TOKEN`, `FIREKEEPER_PROVIDERS` as a comma list,
-`FIREKEEPER_INTERVAL`), then the file, then defaults. The file is optional;
-unknown keys are an error, so a typo cannot silently drop an exclusion. It
-holds a token, so keep it private (`chmod 600`).
-
-```toml
-server = "https://dash.example.com"
-token = "fk_..."                 # ingest token
-providers = ["codex", "claude"]  # upload allowlist; empty uploads nothing
-interval = "30s"                 # daemon only
-scan_ended = true                # report and daemon: also upload ended sessions found on disk
-scan_lookback = "24h"            # how far back that first looks
-exclude = [
-  "~/clients",                   # this directory and everything below it
-  "~/work/*-secret",             # globs: * stays within one path segment
-  "github.com/acme",             # every repository with an acme remote
-  "gitlab.example.com/team/*-private",
-]
-
-[redact]
-paths = ["~/clients"]            # also scrubbed to [REDACTED:path] in uploads
-
-[claude_cloud]
-enabled = false                  # daemon: import Claude Code on the web sessions (off by default)
-interval = "15m"                 # time between cloud passes, at least 10m
-```
-
-`exclude` entries that start with `/` or `~` are directory globs, matched
-against a session's working directory and its Git root and their parents.
-Anything else is a Git remote pattern, matched against every `url` in the
-repository's `.git/config` after both are reduced to `host/owner/repo`, so
-`git@github.com:acme/api.git` and `https://github.com/acme/api` both read as
-`github.com/acme/api`. `.firekeeper-ignore` still works as before. Keys that
-only the separate dashboard server reads (`prices`, `repo_url_template`,
-`trusted_proxies`, and the `[github]` table) are accepted and ignored here, so
-one file can serve both programs.
-
-`firekeeper config show` prints the merged configuration with the token
-masked and notes where each layered setting came from. `login` and `logout`
-edit only the top-level `server` and `token` keys, keep the rest of the file
-as it is, and leave it mode `0600`.
-
-Files Firekeeper reads and writes outside the provider data it only reads:
-
-| Path | Written by | Holds |
-| --- | --- | --- |
-| `~/.firekeeper/setup-complete` | interactive setup | completed first-run setup for this user |
-| `~/.firekeeper/machine-id` | any command that identifies the machine | this machine's id |
-| `~/.firekeeper/state.json`, `state.lock` | `report`, `backfill`, `daemon` | per-file read offsets and their lock |
-| `~/.firekeeper/cloud/claude/` | `backfill --claude-cloud`, `daemon` with `[claude_cloud]` | cached Claude Code on the web sessions (Unix files `0600`, directory `0700`; Windows inherits parent ACL) |
-| `~/.firekeeper/claude-cloud-status.json` | `daemon` with `[claude_cloud]` | time and warning of the last cloud pass, no secrets (mode `0600`) |
-| `~/.firekeeper/config.toml` | you; `login` and `logout` edit `server` and `token` | reporting configuration |
-| `~/.firekeeper/daemon.log`, `daemon.lock` | `daemon` | log and single-instance lock |
+`config.toml`, its keys and precedence, exclusions, and the files Firekeeper
+writes are described on the website, in
+[Config file](https://firekeeper.ai/docs/config/).

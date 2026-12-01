@@ -8,43 +8,71 @@
 <link rel="canonical" href="https://firekeeper.ai/docs/server/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
 <header class="site-header"><div class="header-inner">
   <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
-  <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></nav>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
 </div></header>
 <div class="layout">
   <nav class="sidebar" aria-label="Documentation">
-    <p class="nav-label">Start here</p>
-    <ul>
-      <li><a href="/docs/">Introduction</a></li>
-      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
-      <li><a href="/docs/quick-start/">Quick start</a></li>
-      <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/about/">About Firekeeper</a></li>
     </ul>
-    <p class="nav-label">Using Firekeeper</p>
-    <ul>
-      <li><a href="/docs/usage/">Understand usage</a></li>
-      <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
-      <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
-    </ul>
-    <p class="nav-label">Licensed, opt-in</p>
-    <ul>
-      <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
-      <li><a href="/docs/hosted/">Hosted dashboard</a></li>
-      <li><a href="/docs/server/" aria-current="page">Firekeeper Server</a></li>
-    </ul>
-    <p class="nav-label">Reference on GitHub</p>
-    <ul>
-      <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
-      <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
-      <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+    <details class="nav-group">
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group" open>
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/" aria-current="page">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
     </ul>
   </nav>
   <main id="main">
-    <p class="eyebrow">Licensed, opt-in</p>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li>Licensed, opt-in</li><li><a href="/docs/server/" aria-current="page">Firekeeper Server</a></li></ol></nav>
     <h1>Firekeeper Server</h1>
     <p class="lede">The commercial <code>firekeeper-server</code> binary that serves the web dashboard: browse, search, and chart sessions reported to it.</p>
     <p>Firekeeper Server is a separate product from the Firekeeper CLI. Its source is not in the open-source repository, and it is not covered by the CLI's Apache 2.0 license. The terminal dashboard does not need it.</p>
@@ -65,7 +93,7 @@
       <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Reporting reference</a> and the <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/api.md">HTTP API</a></li>
       <li>Session HTML export: with <code>firekeeper-server</code> installed locally, press <kbd>e</kbd> in the terminal dashboard's chat view to save a standalone HTML page. It needs no license key and uploads nothing.</li>
     </ul>
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/hosted/"><small>Previous</small>&larr; Hosted dashboard</a><a href="/docs/"><small>Back to</small>Documentation home &rarr;</a></nav>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/hosted/"><small>Previous</small>&larr; Hosted dashboard</a></nav>
     <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/server/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>

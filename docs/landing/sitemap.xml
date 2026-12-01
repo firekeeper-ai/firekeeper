@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://firekeeper.ai/</loc></url>
+  <url><loc>https://firekeeper.ai/download/</loc></url>
   <url><loc>https://firekeeper.ai/docs/</loc></url>
-  <url><loc>https://firekeeper.ai/docs/products/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/about/</loc></url>
   <url><loc>https://firekeeper.ai/docs/quick-start/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/install/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/install/source/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/install/update/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/config/setup/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/config/</loc></url>
+  <url><loc>https://firekeeper.ai/docs/config/providers/</loc></url>
   <url><loc>https://firekeeper.ai/docs/how-to-work/</loc></url>
   <url><loc>https://firekeeper.ai/docs/usage/</loc></url>
   <url><loc>https://firekeeper.ai/docs/keyboard/</loc></url>
