@@ -63,7 +63,26 @@
       <li class="opt"><a href="/docs/">Docs</a></li>
       <li class="gh"><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
       <li><button class="theme" type="button" aria-label="Toggle color theme" data-theme-toggle><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button></li>
-      <li><a class="btn btn-primary" href="#install">Install free</a></li>
+      <li><a class="btn btn-primary" href="/download/">Download</a></li>
+      <!-- Narrow screens hide the .opt links above; this menu lists every
+           destination so none are lost. Plain <details>, no script needed. -->
+      <li class="menu">
+        <details>
+          <summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+          <nav class="menu-panel" aria-label="Site">
+            <a href="/download/">Download</a>
+            <a href="/docs/">Documentation</a>
+            <a href="/docs/quick-start/">Quick start</a>
+            <a href="#features">Features</a>
+            <a href="#providers">Agents</a>
+            <a href="#hosted">Hosted</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#privacy">Privacy</a>
+            <a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a>
+            <a href="https://dashboard.firekeeper.ai">Sign in</a>
+          </nav>
+        </details>
+      </li>
     </ul>
   </div>
 </header>
@@ -77,8 +96,8 @@
     <h1 class="reveal d1">Your coding agents. <span data-rotate="menu bar|terminal|browser">In your menu bar, terminal, and browser.</span></h1>
     <p class="lede reveal d2">See which coding agents are working or need attention, read their latest replies, and check token usage. The terminal dashboard is free and open source: keep launching your agents as usual, then run <code>firekeeper</code> beside them. No account, server, or wrappers required. Firekeeper Menu Bar on macOS and the web dashboard are licensed, opt-in offerings. Use the web dashboard in free local mode, self-host Firekeeper Server, or use the Hosted dashboard we operate.</p>
     <div class="cta reveal d3">
-      <a class="btn btn-ember" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Install free</a>
-      <a class="btn btn-outline" href="#pricing">See pricing</a>
+      <a class="btn btn-ember" href="/download/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Download</a>
+      <a class="btn btn-outline" href="/docs/">Documentation</a>
       <!-- TODO(#115): confirm whether the canonical tap is now firekeeper-ai/homebrew-tap
            (this command already uses firekeeper-ai/tap) or DanBradbury/tap. -->
       <div class="cmd"><span class="p">$</span><code>brew install firekeeper-ai/tap/firekeeper</code><button class="copy" type="button" aria-label="Copy the Homebrew command" data-copy="brew install firekeeper-ai/tap/firekeeper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>
@@ -607,7 +626,7 @@
   <section class="section closing">
     <h2>Keep the fire going.<br>Watch every agent from one place.</h2>
     <p>The terminal dashboard is free, open source, and running in a minute. Add Firekeeper Menu Bar, a self-hosted web dashboard, or the Hosted dashboard when you want them.</p>
-    <div class="cta"><a class="btn btn-ember" href="#install">Install free</a><a class="btn btn-outline" href="#pricing">Buy a license</a><a class="btn btn-outline" href="https://dashboard.firekeeper.ai">Sign in (existing Hosted customers)</a><a class="btn btn-outline" href="https://github.com/firekeeper-ai/firekeeper">Star on GitHub</a></div>
+    <div class="cta"><a class="btn btn-ember" href="/download/">Download</a><a class="btn btn-outline" href="/docs/">Documentation</a><a class="btn btn-outline" href="#pricing">Buy a license</a><a class="btn btn-outline" href="https://dashboard.firekeeper.ai">Sign in (existing Hosted customers)</a><a class="btn btn-outline" href="https://github.com/firekeeper-ai/firekeeper">Star on GitHub</a></div>
   </section>
 
   <footer class="section">
@@ -615,8 +634,10 @@
       <a class="brand" href="#top"><img src="/favicon.svg" alt="" width="20" height="20">Firekeeper</a>
       <ul>
         <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+        <li><a href="/download/">Download</a></li>
         <li><a href="https://github.com/firekeeper-ai/firekeeper/releases">Releases</a></li>
         <li><a href="/docs/">Docs</a></li>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
         <li><a href="/docs/hosted/">Hosted dashboard</a></li>
         <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/api.md">API</a></li>
         <li><a href="/terms">Terms</a></li>
@@ -693,6 +714,17 @@
         word.classList.remove('out');
       }, 260);
     }, 2600);
+  }
+  // Mobile menu: close after choosing a link (in-page anchors keep the page)
+  // or tapping anywhere outside it.
+  var menu = document.querySelector('.nav .menu details');
+  if (menu) {
+    menu.addEventListener('click', function (e) {
+      if (e.target.closest('a')) menu.open = false;
+    });
+    document.addEventListener('click', function (e) {
+      if (menu.open && !menu.contains(e.target)) menu.open = false;
+    });
   }
   var t = document.querySelector('[data-theme-toggle]');
   var r = document.documentElement;

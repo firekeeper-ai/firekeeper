@@ -110,7 +110,14 @@ h1, h2, h3 { font-weight: 500; margin: 0; text-wrap: balance; }
 .theme { display: grid; place-items: center; width: 34px; height: 34px; border: 0; background: none; color: var(--muted); border-radius: var(--r-sm); cursor: pointer; }
 .theme:hover { color: var(--fg); background: var(--surface-2); }
 .theme svg { width: 16px; height: 16px; }
-@media (max-width: 760px) { .nav .opt { display: none; } }
+.nav .menu { display: none; position: relative; }
+.nav .menu summary { display: grid; place-items: center; width: 34px; height: 34px; color: var(--muted); border-radius: var(--r-sm); cursor: pointer; list-style: none; }
+.nav .menu summary::-webkit-details-marker { display: none; }
+.nav .menu summary:hover, .nav .menu details[open] summary { color: var(--fg); background: var(--surface-2); }
+.nav .menu summary svg { width: 18px; height: 18px; }
+.menu-panel { position: absolute; right: 0; top: calc(100% + 10px); display: flex; flex-direction: column; min-width: 200px; padding: 6px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
+.nav .menu-panel a { padding: 10px 12px; font-size: 15px; color: var(--fg); }
+@media (max-width: 760px) { .nav .opt { display: none; } .nav .menu { display: block; } }
 @media (max-width: 420px) { .nav ul { gap: 0; } .nav .gh { display: none; } }
 
 /* Buttons and command pills */
@@ -163,8 +170,11 @@ h1, h2, h3 { font-weight: 500; margin: 0; text-wrap: balance; }
 .agents li:first-child { border: 0; padding-left: 0; color: var(--faint); }
 @media (max-width: 480px) { .eyebrow b { display: none; } }
 @media (max-width: 560px) {
-  .cta { flex-direction: column; align-items: stretch; }
-  .cta .btn, .cta .cmd { width: 100%; flex: none; }
+  /* Download and Documentation side by side, everything else full width. */
+  .cta { display: grid; grid-template-columns: 1fr 1fr; }
+  .cta > * { grid-column: 1 / -1; }
+  .cta > .btn:nth-child(-n+2) { grid-column: auto; }
+  .cta .btn, .cta .cmd { width: 100%; min-width: 0; }
 }
 
 /* Media frames: rounded media card (no fake OS window chrome). */
