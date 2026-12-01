@@ -24,16 +24,27 @@
       <li><a href="/docs/">Firekeeper Docs</a></li>
       <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
     </ul>
-    <details class="nav-group" open>
-      <summary>Get started</summary>
+    <details class="nav-group">
+      <summary>Install</summary>
       <ul>
         <li><a href="/docs/quick-start/">Quick start</a></li>
-        <li><a href="/docs/how-to-work/" aria-current="page">How to work with Firekeeper</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
       </ul>
     </details>
     <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group" open>
       <summary>Using Firekeeper</summary>
       <ul>
+        <li><a href="/docs/how-to-work/" aria-current="page">How to work with Firekeeper</a></li>
         <li><a href="/docs/usage/">Understand usage</a></li>
         <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
         <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
@@ -61,7 +72,7 @@
     </ul>
   </nav>
   <main id="main">
-    <p class="eyebrow">Get started</p>
+    <p class="eyebrow">Using Firekeeper</p>
     <h1>How to work with Firekeeper</h1>
     <p class="lede">Keep Firekeeper beside your agent terminals. Use it to decide where to look next, then do the work in the agent itself.</p>
     <nav class="on-page" aria-label="On this page"><a href="#watch">Watch</a><a href="#read">Read</a><a href="#switch">Switch</a><a href="#menu-bar">Menu bar</a><a href="#remote">Remote work</a></nav>
@@ -80,7 +91,7 @@
         </tbody>
       </table>
     </div>
-    <p>These are hints from provider events, not guaranteed ground truth. Not every provider exposes every state: Kimi matches are shown as active, and Gemini and Cursor never show needs-input. See <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#supported-providers">provider-specific behavior</a>.</p>
+    <p>These are hints from provider events, not guaranteed ground truth. Not every provider exposes every state: Kimi matches are shown as active, and Gemini and Cursor never show needs-input. See <a href="/docs/config/providers/">provider-specific behavior</a>.</p>
     <h2 id="read">Read the latest reply without switching away</h2>
     <p>On Processes, select a runtime and press <kbd>c</kbd>. The chat view shows the matched session's prompts and assistant replies, read-only. It leaves out tool calls, tool results, and injected harness context.</p>
     <p>New messages appear on the two-second refresh while you follow the bottom of the conversation. Scroll up to read earlier messages; press <kbd>G</kbd> to return to the latest. Press <kbd>Esc</kbd>, <kbd>c</kbd>, or <kbd>q</kbd> to return to the view you came from.</p>
@@ -106,7 +117,7 @@ firekeeper</code></pre>
     <p>SSH is not a multi-machine view. For one browser view of sessions from several machines, use the web dashboard: a self-hosted <a href="/docs/server/">Firekeeper Server</a>, or the <a href="/docs/hosted/">Hosted dashboard</a> (buy a license, open the emailed signup link, sign in, then run <code>firekeeper login</code>).</p>
     <h2 id="finish">Close the dashboard, leave the work running</h2>
     <p>Press <kbd>q</kbd> from a main view to quit, or <kbd>Ctrl+C</kbd> from anywhere. Only Firekeeper exits. Run <code>firekeeper</code> again to rediscover the agents still running.</p>
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/quick-start/"><small>Previous</small>&larr; Quick start</a><a href="/docs/usage/"><small>Next</small>Understand usage &rarr;</a></nav>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/config/providers/"><small>Previous</small>&larr; Providers and data</a><a href="/docs/usage/"><small>Next</small>Understand usage &rarr;</a></nav>
     <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/how-to-work/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>

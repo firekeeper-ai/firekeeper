@@ -506,11 +506,11 @@ Where each kind of change is documented:
 |---|---|
 | Keyboard shortcut, mouse action, tab, or view | `internal/tui/help.go` (the `?` overlay), "Terminal dashboard" in `docs/reference.md`, `docs/landing/docs/keyboard/`, README controls |
 | Subcommand, flag, env var, exit code, or `--json` field | Usage text in `internal/cli`, `docs/reference.md`, README if it lists it |
-| Config key or default | "Configuration" in `docs/reference.md` |
-| Provider added, or provider data location or limitation | "Supported providers" and "How session discovery works" in `docs/reference.md`, README provider list |
+| Config key or default | `docs/landing/docs/config/` (Config file), `docs/landing/docs/config/setup/` for Machine settings |
+| Provider added, or provider data location or limitation | `docs/landing/docs/config/providers/`, "How session discovery works" in `docs/reference.md`, README provider list |
 | What is read, uploaded, redacted, or sent over the network | `PRIVACY.md`, "What is uploaded and what is not caught" in `docs/reference.md` |
 | HTTP request, response, or error | `docs/api.md`, `docs/event.schema.json` for `pkg/event`, and `internal/testenv/fakeapi` |
-| Install, uninstall, platform support, or release layout | `docs/install.md`, "Release layout contract" in `docs/reference.md` |
+| Install, uninstall, platform support, or release layout | `docs/landing/docs/install/` (Install the CLI, Build from source, Update and uninstall), "Release layout contract" in `docs/reference.md` |
 | Usage numbers, stats, or insights | `docs/landing/docs/usage/`, "Local usage insights" in `docs/reference.md` |
 | New error a user can hit | `docs/landing/docs/troubleshooting/` when the fix is not in the message |
 | Package, file, or rule named in this file | `AGENTS.md` (code map and rules) |
@@ -527,8 +527,11 @@ Before handoff:
    "No doc changes:" and give the reason (for example, an internal refactor
    with no visible effect). Leaving it out is not allowed.
 
-Keep each fact in one place. The website guides in `docs/landing/docs/`
-link to `docs/reference.md` instead of copying it (see `docs/README.md`).
+Keep each fact in one place. Installation and configuration live on the
+website pages under `docs/landing/docs/install/` and `docs/landing/docs/config/`;
+`docs/install.md` and the matching `docs/reference.md` sections only link
+there. The other website guides in `docs/landing/docs/` link to
+`docs/reference.md` instead of copying it (see `docs/README.md`).
 Describe current behavior in present tense, not changelog notes like "now
 supports".
 

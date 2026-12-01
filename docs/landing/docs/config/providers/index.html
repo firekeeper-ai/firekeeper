@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Providers and data | Firekeeper docs</title>
+<meta name="description" content="Supported coding agents, what Firekeeper reads from each, and provider data folder overrides.">
+<link rel="canonical" href="https://firekeeper.ai/docs/config/providers/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+    </ul>
+    <details class="nav-group">
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group" open>
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/" aria-current="page">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <p class="eyebrow">Configuration</p>
+    <h1>Providers and data</h1>
+    <p class="lede">What Firekeeper reads from each coding agent, what it shows, and how to point it at a provider's data folder.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#what-each-provider-supports">What each provider supports</a><a href="#limits-by-provider">Limits by provider</a><a href="#provider-data-folders">Provider data folders</a></nav>
+<h2 id="what-each-provider-supports">What each provider supports</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Process discovery</th>
+<th>Session state and metadata</th>
+<th>Usage tab</th>
+<th>Transcript upload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Codex</td>
+<td>Yes</td>
+<td>Yes, from rollout events and <code>state_5.sqlite</code></td>
+<td>Limits and history</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>GitHub Copilot CLI</td>
+<td>Yes</td>
+<td>Yes, from <code>events.jsonl</code>, <code>workspace.yaml</code>, and <code>session-store.db</code></td>
+<td>Local history and plan details</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Claude Code</td>
+<td>Yes</td>
+<td>Yes, from <code>~/.claude/projects</code> transcripts</td>
+<td>Limits and token history</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Kimi Code</td>
+<td>Yes</td>
+<td>Metadata from session <code>state.json</code>; the state is shown as <code>ACTIVE</code> whenever a session matches</td>
+<td>Token history</td>
+<td>Yes, from the main agent's <code>wire.jsonl</code></td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td>Yes</td>
+<td>Yes, from <code>session_v2</code> and <code>session_message</code> in <code>opencode.db</code></td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Gemini CLI</td>
+<td>Yes</td>
+<td>Yes, from session logs under <code>~/.gemini/tmp</code>; <code>NEEDS INPUT</code> is never shown</td>
+<td>No</td>
+<td>Yes, from the main session log</td>
+</tr>
+<tr>
+<td>Cursor CLI</td>
+<td>Yes</td>
+<td>Yes, from agent transcripts under <code>~/.cursor/projects</code> and chat titles in <code>~/.cursor/chats</code>; <code>NEEDS INPUT</code> is never shown</td>
+<td>No</td>
+<td>Yes, from the main agent transcript, without timestamps or token counts</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="limits-by-provider">Limits by provider</h2>
+<p>States describe the latest event Firekeeper can see, not ground truth. Kimi Code support reads the session layout under <code>~/.kimi-code</code> (wire protocol 1.5 and the sessions it migrates); the older Python Kimi CLI's <code>~/.kimi</code> data is not read. OpenCode support reads the database layout OpenCode has used since August 2026; older releases need an OpenCode update first. Gemini CLI support reads the JSONL session logs Gemini CLI has written since April 2026, and the whole-file <code>.json</code> sessions of earlier releases. Cursor CLI support reads the agent transcripts <code>cursor-agent</code> writes; Cursor does not document that format, so it may change without notice. Cursor's transcripts record no timestamps or token counts, so Cursor sessions show neither.</p>
+<h2 id="provider-data-folders">Provider data folders</h2>
+<p><code>CODEX_HOME</code>, <code>KIMI_CODE_HOME</code>, <code>COPILOT_HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, <code>OPENCODE_DB</code>, <code>XDG_DATA_HOME</code> (for OpenCode's <code>~/.local/share/opencode/opencode.db</code>), <code>GEMINI_CLI_HOME</code> (for Gemini CLI's <code>~/.gemini</code>), and <code>CURSOR_CONFIG_DIR</code> (for Cursor CLI's <code>~/.cursor</code>) overrides are honored. Provider events supply best-effort <code>ACTIVE</code>, <code>WAITING</code>, and <code>NEEDS INPUT</code> states.</p>
+<p>Each override is read the way its agent reads it: exactly as set, with an empty value meaning unset (spaces are not trimmed). <strong>Overrides must be absolute paths.</strong> An agent resolves a relative one against its own working directory, which Firekeeper cannot know, so a relative value (including <code>./x</code>, <code>x</code>, and <code>~/x</code>) is an error that names the variable, never its value, for example <code>CODEX_HOME must be an absolute path</code>. The error affects only that provider: the dashboard shows it, the daemon logs it once and keeps uploading the other providers, and <code>report</code> and <code>backfill</code> skip that provider and exit non-zero only when no requested provider is left. The one exception is <code>OPENCODE_DB</code>, which may be a file name relative to OpenCode's data folder, as OpenCode itself allows. An absolute <code>OPENCODE_DB</code> or <code>:memory:</code> takes precedence over <code>XDG_DATA_HOME</code>. Kimi Code reads only <code>KIMI_CODE_HOME</code>; <code>KIMI_SHARE_DIR</code> belongs to the older <code>kimi-cli</code> and is ignored.</p>
+<p>For how processes are matched to sessions, see <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#how-session-discovery-works">How session discovery works</a>.</p>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/config/"><small>Previous</small>&larr; Config file</a><a href="/docs/how-to-work/"><small>Next</small>How to work with Firekeeper &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/config/providers/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

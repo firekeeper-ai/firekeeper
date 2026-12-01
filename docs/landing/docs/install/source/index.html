@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build from source | Firekeeper docs</title>
+<meta name="description" content="Build the Firekeeper CLI from source with Go.">
+<link rel="canonical" href="https://firekeeper.ai/docs/install/source/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+    </ul>
+    <details class="nav-group" open>
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/" aria-current="page">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <p class="eyebrow">Install</p>
+    <h1>Build from source</h1>
+    <p class="lede">Build the CLI with Go from a checkout, or install it with <code>go install</code>.</p>
+<p>Building from source requires Go 1.27.3 or newer. From a repository checkout:</p>
+<pre><code>go build -o firekeeper .</code></pre>
+<p>Or install with Go:</p>
+<pre><code>go install github.com/firekeeper-ai/firekeeper@latest</code></pre>
+<p>Put the binary on your <code>PATH</code>, then run <code>firekeeper</code>. A build made this way reports its version as <code>dev</code>. For development, use <code>go run .</code>. If <a href="https://github.com/casey/just">just</a> is installed, <code>just run</code>, <code>just test</code>, <code>just check</code>, and <code>just --list</code> wrap the common commands.</p>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/install/"><small>Previous</small>&larr; Install the CLI</a><a href="/docs/install/update/"><small>Next</small>Update and uninstall &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/install/source/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

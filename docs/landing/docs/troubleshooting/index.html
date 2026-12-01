@@ -25,15 +25,26 @@
       <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
     </ul>
     <details class="nav-group">
-      <summary>Get started</summary>
+      <summary>Install</summary>
       <ul>
         <li><a href="/docs/quick-start/">Quick start</a></li>
-        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
       </ul>
     </details>
     <details class="nav-group" open>
       <summary>Using Firekeeper</summary>
       <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
         <li><a href="/docs/usage/">Understand usage</a></li>
         <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
         <li><a href="/docs/troubleshooting/" aria-current="page">Troubleshooting</a></li>
@@ -69,7 +80,7 @@
     <p>First check that the installer finished successfully. The macOS/Linux script installs to <code>~/.local/bin</code> by default but does not change your shell configuration. In bash or zsh, add that directory for the current session:</p>
     <pre><code>export PATH="$HOME/.local/bin:$PATH"
 firekeeper --version</code></pre>
-    <p>Use your custom directory instead if you set <code>FIREKEEPER_INSTALL_DIR</code>. For persistent shell configuration, see <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/install.md#if-your-shell-says-firekeeper-command-not-found">the installation guide</a>.</p>
+    <p>Use your custom directory instead if you set <code>FIREKEEPER_INSTALL_DIR</code>. For persistent shell configuration, see <a href="/docs/install/#if-your-shell-says-firekeeper-command-not-found">the installation guide</a>.</p>
     <p>On Windows, the installer updates your user PATH and the terminal running it. Reopen other terminal windows to pick up that change. A manual install, or an install with PATH updates disabled, needs the installation directory added to your user PATH.</p>
     <p>For Homebrew, follow Homebrew's shell setup instructions if <code>brew</code> itself is missing. For a Go install, add <code>GOBIN</code> (or the <code>bin</code> directory under <code>go env GOPATH</code>) to PATH.</p>
     <h2 id="missing-session">My agent is not in Processes</h2>
@@ -91,7 +102,7 @@ firekeeper --version</code></pre>
         <tr><td>Cursor CLI</td><td><code>CURSOR_CONFIG_DIR</code></td></tr>
       </tbody>
     </table></div>
-    <p>Provider formats can change. Check the <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#supported-providers">supported layouts</a>, especially if you run an older Kimi CLI or OpenCode version. Do not copy or modify provider databases to make discovery work.</p>
+    <p>Provider formats can change. Check the <a href="/docs/config/providers/">supported layouts</a>, especially if you run an older Kimi CLI or OpenCode version. Do not copy or modify provider databases to make discovery work.</p>
     <h2 id="wrong-session">The runtime has missing or wrong details</h2>
     <p>Finding a process and finding its conversation are separate steps. A runtime may be visible before Firekeeper can match metadata. Several agents of the same provider in one directory can also make directory-based matching ambiguous.</p>
     <p>Check the session ID, directory, and the agent's own terminal before acting. Separate project worktrees can make directory-based matches less ambiguous, but are not required. On Windows, Codex matches use directory and recency because open-file discovery is unavailable.</p>

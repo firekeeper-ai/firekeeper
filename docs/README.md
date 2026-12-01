@@ -20,7 +20,8 @@ For everyday use, start with these guides:
 
 ## Reference
 
-- [Install and uninstall](install.md), including manual verification and source builds
+- [Install the CLI](https://firekeeper.ai/docs/install/), [Build from source](https://firekeeper.ai/docs/install/source/), and [Update and uninstall](https://firekeeper.ai/docs/install/update/)
+- [Machine settings](https://firekeeper.ai/docs/config/setup/), [Config file](https://firekeeper.ai/docs/config/), and [Providers and data](https://firekeeper.ai/docs/config/providers/)
 - [Full reference](reference.md): providers, dashboard, reporting, and configuration
 - [HTTP API](api.md) and [event schema](event.schema.json)
 - [Privacy](../PRIVACY.md)
@@ -35,8 +36,10 @@ when a reader first opens it, so there is no index to rebuild. Keep the sidebar,
 header, and previous/next links consistent on every page when adding one,
 include the `search.js` script tag, and add its URL to
 [landing/sitemap.xml](landing/sitemap.xml).
-The Markdown references above remain the detailed technical documentation;
-link to them rather than duplicating the full command and configuration reference.
+Installation and configuration are documented only on the website, under
+`landing/docs/install/` and `landing/docs/config/`. The Markdown references
+above remain the detailed technical documentation for everything else; link
+to them rather than duplicating the full command reference.
 
 Serve `docs/landing` as the site root so absolute links and assets resolve.
 For example, from the repository root with Python 3 installed:

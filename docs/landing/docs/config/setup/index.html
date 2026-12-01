@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine settings | Firekeeper docs</title>
+<meta name="description" content="Use fk setup to choose reporting providers, the interval, and the login service.">
+<link rel="canonical" href="https://firekeeper.ai/docs/config/setup/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+    </ul>
+    <details class="nav-group">
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group" open>
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/" aria-current="page">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <p class="eyebrow">Configuration</p>
+    <h1>Machine settings</h1>
+    <p class="lede">Choose which providers report, how often the daemon uploads, and whether it runs at login, from one screen.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#save-or-discard-changes">Save or discard changes</a><a href="#ask-your-coding-agent">Ask your coding agent</a><a href="#providers-and-the-reporting-interval">Providers and the reporting interval</a><a href="#install-or-start-the-daemon">Install or start the daemon</a><a href="#first-launch-and-status">First launch and status</a></nav>
+<p>Run <code>fk setup</code> to open Machine settings. Provider switches and the shared reporting interval appear beside the destination and daemon details. In narrow terminals the details appear below the controls. Scroll with the mouse or PgUp/PgDn. Click a control or use ↑/↓ or Tab to move focus. Space toggles a provider. Enter edits the interval and applies the typed duration.</p>
+<h2 id="save-or-discard-changes">Save or discard changes</h2>
+<p>The footer offers Save when the provider selection or interval changes. Press <strong>s</strong> to save, or <strong>Ctrl+S</strong> to apply a valid interval and save while typing. <strong>Esc</strong> cancels the current interval edit first. From the main screen, <strong>Esc</strong> exits immediately when settings match their saved values. With pending edits, it previews each change. Choose <strong>Yes</strong> to save and exit, <strong>No</strong> to discard and exit, or <strong>Esc</strong> to return to editing.</p>
+<h2 id="ask-your-coding-agent">Ask your coding agent</h2>
+<p>Under <strong>Ask your coding agent</strong>, click any line of the underlined prompt or press <strong>p</strong> to copy it. A footer message confirms the copy. Paste it into your agent to review local usage with <code>fk stats --since 7d --json</code>.</p>
+<h2 id="providers-and-the-reporting-interval">Providers and the reporting interval</h2>
+<p>Environment-controlled preferences are read-only. The provider selection applies to manual and background reporting. The interval controls the daemon. For an older service with startup overrides, setup uses the saved config selection if present, otherwise it preselects the installed providers. Save migrates the service to the shared settings. A running service restarts. A stopped service picks them up on its next start. Clearing all providers and choosing <strong>Save &amp; disable service</strong> removes the login service and keeps reporting history. If local telemetry is enabled, the service continues with transcript reporting disabled.</p>
+<h2 id="install-or-start-the-daemon">Install or start the daemon</h2>
+<p>Click <strong>Install daemon</strong> or press <strong>d</strong> to review the checked providers, destination and interval, then confirm with <strong>y</strong> to save and start reporting now and at login. <strong>Start daemon</strong> starts a stopped service. Setup checks status every two seconds while open. After a start request it shows <strong>Starting…</strong> until the daemon is observed running, or reports an unconfirmed start after 15 seconds. Press <strong>r</strong> for an immediate check. Installation requires a persistent executable (use the installed <code>fk</code> or <code>firekeeper</code> binary).</p>
+<h2 id="first-launch-and-status">First launch and status</h2>
+<p>The first interactive dashboard launch opens the same editor as <code>fk setup</code>. Saving or exiting completes onboarding for that user. Later launches open the dashboard directly, and <code>fk setup</code> reopens the editor anytime. <code>fk setup --status</code> prints a read-only summary. Redirected streams, <code>CI</code>, and <code>FIREKEEPER_NO_PROMPT</code> suppress the editor. Set <code>NO_COLOR=1</code> to disable color.</p>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/install/update/"><small>Previous</small>&larr; Update and uninstall</a><a href="/docs/config/"><small>Next</small>Config file &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/config/setup/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

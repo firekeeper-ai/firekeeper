@@ -77,11 +77,11 @@ Installs to `%LOCALAPPDATA%\Programs\firekeeper` and adds it to your user
 Each method also adds `fk`, a short name for `firekeeper` (`fk login`,
 `fk report`); `firekeeper` keeps working as before. The scripts skip `fk` if
 something by that name is already on your `PATH`
-([details](docs/install.md#the-fk-short-name)).
+([details](https://firekeeper.ai/docs/install/#the-fk-short-name)).
 
 The script commands download and execute code. For manual downloads,
 checksum verification, version pinning, source builds, or uninstalling, see
-[Install and uninstall](docs/install.md).
+[Install and uninstall](https://firekeeper.ai/docs/install/).
 
 macOS (Apple Silicon and Intel) is the main target. Windows 10 1809+ and 11
 (amd64 and arm64) are supported with [platform limitations](docs/reference.md#windows).
@@ -104,7 +104,7 @@ Linux (amd64 and arm64) is best effort.
 Reopen Machine settings with `firekeeper setup`, or use `fk setup --status`
 for a text summary. In setup, press **p** or click the underlined prompt to
 copy a seven-day usage review request for your coding agent.
-See [Machine settings](docs/reference.md#machine-settings) for reporting and service controls.
+See [Machine settings](https://firekeeper.ai/docs/config/setup/) for reporting and service controls.
 
 | Key | What to do |
 | --- | --- |
@@ -232,7 +232,7 @@ please open an issue with its command line (paths and ids scrubbed). See
 
 States describe the latest event Firekeeper can see, not ground truth, and
 agent CLIs can change their on-disk formats between releases. The
-[reference](docs/reference.md#supported-providers) lists exactly what is read
+[Providers and data page](https://firekeeper.ai/docs/config/providers/) lists exactly what is read
 for each one, and what each version needs.
 
 ### Logos in the dashboard
@@ -338,7 +338,7 @@ are the stable, importable pieces of that contract.
   [Firekeeper Menu Bar](https://firekeeper.ai/docs/menu-bar/),
   [Hosted dashboard](https://firekeeper.ai/docs/hosted/), and
   [Firekeeper Server](https://firekeeper.ai/docs/server/)
-- [Install and uninstall](docs/install.md)
+- [Install and uninstall](https://firekeeper.ai/docs/install/)
 - [Reference](docs/reference.md): terminal dashboard, reporting, the daemon,
   and configuration
 - [HTTP API](docs/api.md) and [event schema](docs/event.schema.json)

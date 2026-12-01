@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update and uninstall | Firekeeper docs</title>
+<meta name="description" content="Update the Firekeeper CLI, turn off update checks, and uninstall it.">
+<link rel="canonical" href="https://firekeeper.ai/docs/install/update/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+    </ul>
+    <details class="nav-group" open>
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/" aria-current="page">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <p class="eyebrow">Install</p>
+    <h1>Update and uninstall</h1>
+    <p class="lede">Firekeeper offers updates when it starts. Removing it takes two steps and leaves your settings unless you delete them.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#updates">Updates</a><a href="#uninstall">Uninstall</a></nav>
+<h2 id="updates">Updates</h2>
+<p>When you start <code>firekeeper</code> in a terminal it checks GitHub for a newer release (one unauthenticated request per launch) and asks whether to update. Homebrew installs run <code>brew update</code> and then <code>brew upgrade</code>, and the update counts as done only when Homebrew reports the new version as installed and linked, after which <code>brew cleanup</code> removes the versions it replaced; others re-run the install script (<code>install.ps1</code> on Windows) for that exact version. Choose "Skip this version" to stop asking about it, or set <code>FIREKEEPER_NO_UPDATE_CHECK=1</code> to turn the check off. Builds from source never check.</p>
+<p><code>firekeeper --help</code> lists the subcommands. <code>firekeeper --version</code> (or <code>firekeeper version</code>) prints the version, commit, and build date.</p>
+<h2 id="uninstall">Uninstall</h2>
+<ol type="1">
+<li>If you installed the daemon, remove the service first, while the binary still exists: <code>firekeeper daemon uninstall</code>. This removes the launchd agent, systemd user service, or, on Windows, the "Firekeeper Daemon" Task Scheduler task.</li>
+<li>Remove the binary: <code>brew uninstall firekeeper</code>, or <code>rm ~/.local/bin/firekeeper ~/.local/bin/fk</code> (or wherever you installed it; remove <code>fk</code> only if it is the symlink to <code>firekeeper</code>). On Windows, delete <code>%LOCALAPPDATA%\Programs\firekeeper</code> and remove it from your user <code>PATH</code> (Settings, "Edit environment variables for your account").</li>
+</ol>
+<p>Neither step touches <code>~/.firekeeper</code>. It holds your configuration (<code>config.toml</code>, which may contain a server token), the daemon's read offsets (<code>state.json</code>), the machine id, and logs and lock files. Run <code>firekeeper logout</code> before uninstalling if you want this machine's token revoked on the server. To delete all of it:</p>
+<pre><code>rm -rf ~/.firekeeper</code></pre>
+<p>On Windows, in PowerShell:</p>
+<pre><code>Remove-Item -LiteralPath (Join-Path $HOME &#39;.firekeeper&#39;) -Recurse -Force</code></pre>
+<p><code>-LiteralPath</code> keeps a profile path with <code>[</code> or <code>]</code> from being read as a wildcard pattern, and PowerShell always sets <code>$HOME</code>.</p>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/install/source/"><small>Previous</small>&larr; Build from source</a><a href="/docs/config/setup/"><small>Next</small>Machine settings &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/install/update/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

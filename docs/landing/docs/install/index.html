@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the CLI | Firekeeper docs</title>
+<meta name="description" content="Install the Firekeeper CLI on macOS, Linux, or Windows: Homebrew, install scripts, version pinning, and manual verification.">
+<link rel="canonical" href="https://firekeeper.ai/docs/install/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <ul class="nav-top">
+      <li><a href="/docs/">Firekeeper Docs</a></li>
+      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+    </ul>
+    <details class="nav-group" open>
+      <summary>Install</summary>
+      <ul>
+        <li><a href="/docs/quick-start/">Quick start</a></li>
+        <li><a href="/docs/install/" aria-current="page">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Using Firekeeper</summary>
+      <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/usage/">Understand usage</a></li>
+        <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+        <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Licensed, opt-in</summary>
+      <ul>
+        <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+        <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+        <li><a href="/docs/server/">Firekeeper Server</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+        <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul>
+    </details>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <p class="eyebrow">Install</p>
+    <h1>Install the CLI</h1>
+    <p class="lede">Install the free Firekeeper CLI with Homebrew, the install script, or PowerShell. It runs beside your agents; it does not launch them.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#choose-one-installation-method">Install methods</a><a href="#if-your-shell-says-firekeeper-command-not-found">Command not found</a><a href="#the-fk-short-name">The fk short name</a><a href="#install-locations-and-version-pinning">Locations and pinning</a><a href="#verify-before-you-install-windows">Verify on Windows</a><a href="#supported-platforms">Platforms</a></nav>
+<p>These instructions install the Firekeeper CLI and its terminal dashboard only. They do not install <a href="/docs/menu-bar/">Firekeeper Menu Bar</a> or sign you up for the <a href="/docs/hosted/">Hosted dashboard</a>; both are licensed, opt-in offerings.</p>
+<!-- TODO(#115): confirm the canonical tap and install-script URL after the org
+     move (firekeeper-ai/... below vs DanBradbury/...). Do not add a Firekeeper
+     Menu Bar install command until its install path is confirmed. -->
+
+<h2 id="choose-one-installation-method">Choose one installation method</h2>
+<p>These methods install a prebuilt binary; you do not need Go. To build it yourself, see <a href="/docs/install/source/">Build from source</a>.</p>
+<h3 id="macos--homebrew">macOS — Homebrew</h3>
+<pre><code>brew install firekeeper-ai/tap/firekeeper</code></pre>
+<h3 id="macos-or-linux--install-script">macOS or Linux — install script</h3>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.sh | sh</code></pre>
+<h3 id="windows--powershell-51-or-7">Windows — PowerShell 5.1 or 7</h3>
+<pre><code>irm https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.ps1 | iex</code></pre>
+<p>The script commands download and execute code. You can inspect <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/install.sh">install.sh</a> or <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/install.ps1">install.ps1</a> first, or get a binary from <a href="https://github.com/firekeeper-ai/firekeeper/releases">GitHub Releases</a>. See <a href="#verify-before-you-install-windows">Windows verification</a> for a step-by-step manual download and checksum check.</p>
+<p>Next, <a href="/docs/quick-start/#first-session">find your first session</a>.</p>
+<h2 id="if-your-shell-says-firekeeper-command-not-found">If your shell says <code>firekeeper: command not found</code></h2>
+<p>The macOS/Linux script installs to <code>~/.local/bin</code> by default but does not change your shell configuration. For the current bash or zsh session:</p>
+<pre><code>export PATH=&quot;$HOME/.local/bin:$PATH&quot;
+firekeeper --version</code></pre>
+<p>Add that <code>export</code> line to <code>~/.zshrc</code> for zsh or <code>~/.bashrc</code> for interactive bash to keep it for new sessions. Other shells need their own PATH syntax; follow the installer's hint. If you set <code>FIREKEEPER_INSTALL_DIR</code>, use that directory instead.</p>
+<p>The Windows script updates the current session and your user PATH. Terminals already open elsewhere may need to be reopened. If you installed manually or disabled PATH changes, add the installation directory to your user PATH.</p>
+<h2 id="the-fk-short-name">The <code>fk</code> short name</h2>
+<p>Homebrew and both install scripts also add <code>fk</code>, a short name for <code>firekeeper</code>: <code>fk login</code> is <code>firekeeper login</code>. <code>firekeeper</code> keeps working; <code>fk</code> runs the same binary.</p>
+<ul>
+<li>Homebrew links <code>fk</code> to <code>firekeeper</code> in its <code>bin</code> directory.</li>
+<li><code>install.sh</code> adds a symlink <code>fk -&gt; firekeeper</code> beside the binary.</li>
+<li><code>install.ps1</code> adds <code>fk.cmd</code> beside <code>firekeeper.exe</code>. It runs through <code>cmd.exe</code>, so pressing Ctrl+C in a subcommand that is not the dashboard (such as a foreground <code>fk daemon</code>) may ask "Terminate batch job (Y/N)?". Use <code>firekeeper</code> there if that bothers you.</li>
+</ul>
+<p>The scripts never replace anything else called <code>fk</code>. If the install directory already has one, or <code>fk</code> is already on your <code>PATH</code>, they skip it and say so. To skip it yourself, pass <code>--no-fk</code> to <code>install.sh</code> or <code>-NoFk</code> to <code>install.ps1</code>, or set <code>FIREKEEPER_NO_FK</code> to any value before piping. A shell alias or function named <code>fk</code> in your shell configuration takes precedence over the installed <code>fk</code>.</p>
+<h2 id="install-locations-and-version-pinning">Install locations and version pinning</h2>
+<p>The install script puts the binary in <code>~/.local/bin</code> (set <code>FIREKEEPER_INSTALL_DIR</code> to change that) and prints a <code>PATH</code> hint if that directory is not on your <code>PATH</code>. It never uses <code>sudo</code>. It verifies the download against the release's SHA-256 checksums and installs nothing if they do not match. Pin a release with <code>curl -fsSL https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.sh | sh -s -- --version vX.Y.Z</code>.</p>
+<p>The PowerShell script installs <code>firekeeper.exe</code> to <code>%LOCALAPPDATA%\Programs\firekeeper</code> (set <code>FIREKEEPER_INSTALL_DIR</code> to an absolute path without <code>;</code>, <code>%</code>, or <code>"</code> to change that), adds that directory to your user <code>PATH</code>, and updates the current session's <code>PATH</code> so <code>firekeeper</code> works straight away. It needs no administrator rights, verifies the download against the release's SHA-256 checksums like the shell script, and installs nothing if they do not match. Piping into <code>iex</code> cannot take parameters, so set <code>$env:FIREKEEPER_VERSION = 'vX.Y.Z'</code> first to pin a release, or save the script and run it with <code>-Version vX.Y.Z</code>, <code>-InstallDir DIR</code>, or <code>-NoPathUpdate</code> (or set <code>FIREKEEPER_NO_MODIFY_PATH</code> to any value before piping). Downloads made this way carry no "downloaded from the internet" mark, so SmartScreen does not prompt; the binaries are not code-signed.</p>
+<h2 id="verify-before-you-install-windows">Verify before you install (Windows)</h2>
+<p>The one-liner runs whatever <code>install.ps1</code> is on <code>main</code> at that moment, and its checksum check compares the zip with <code>checksums.txt</code> from the same GitHub release. That catches a corrupted download, not a compromised repository or release: a SHA-256 match proves integrity against the release, not who made it. To read what you run first, pin the script to a release tag. Pick the tag from the <a href="https://github.com/firekeeper-ai/firekeeper/releases">releases page</a>:</p>
+<pre><code>$v = &#39;v0.8.0&#39;
+Invoke-WebRequest &quot;https://raw.githubusercontent.com/firekeeper-ai/firekeeper/$v/install.ps1&quot; -OutFile install.ps1 -UseBasicParsing
+notepad .\install.ps1   # read it before running it
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version $v</code></pre>
+<p>A saved script does not run under Windows' default execution policy, so <code>-ExecutionPolicy Bypass</code> applies to that one <code>powershell</code> process only. Do not change the machine or user policy (<code>Set-ExecutionPolicy Unrestricted</code>) for it.</p>
+<p>Or skip the script: download the zip and <code>checksums.txt</code> yourself, compare the hashes with <code>Get-FileHash</code>, and unzip only if they match.</p>
+<pre><code>$v = &#39;v0.8.0&#39;
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq &#39;ARM64&#39;) { &#39;arm64&#39; } else { &#39;amd64&#39; }
+$zip = &quot;firekeeper_$($v.TrimStart(&#39;v&#39;))_windows_$arch.zip&quot;
+$base = &quot;https://github.com/firekeeper-ai/firekeeper/releases/download/$v&quot;
+Invoke-WebRequest &quot;$base/$zip&quot; -OutFile $zip -UseBasicParsing
+Invoke-WebRequest &quot;$base/checksums.txt&quot; -OutFile checksums.txt -UseBasicParsing
+$want = ((Get-Content checksums.txt) -match &quot;  $([regex]::Escape($zip))$&quot; -split &#39;\s+&#39;)[0]
+$got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+if (-not $want -or $got -ne $want) { throw &quot;SHA-256 mismatch for $zip; do not use it&quot; }
+Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:LOCALAPPDATA &#39;Programs\firekeeper&#39;) -Force</code></pre>
+<p>The release assets are <code>firekeeper_&lt;version&gt;_windows_amd64.zip</code>, <code>firekeeper_&lt;version&gt;_windows_arm64.zip</code>, and <code>checksums.txt</code> (for example <code>firekeeper_0.8.0_windows_amd64.zip</code>). The zip holds <code>firekeeper.exe</code> with its license files. Add <code>%LOCALAPPDATA%\Programs\firekeeper</code> to your user <code>PATH</code> yourself (Settings, "Edit environment variables for your account"). A zip downloaded in a browser is marked as from the internet, so Windows may show a SmartScreen prompt for the unsigned binary.</p>
+<h2 id="supported-platforms">Supported platforms</h2>
+<p>Releases cover macOS (Apple Silicon and Intel), Linux (amd64 and arm64), and Windows 10 1809+ and 11 (amd64 and arm64, as <code>.zip</code> archives). macOS is the main target; Linux is best effort; Windows is supported with the differences listed under <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#windows">Windows</a>. Release tags with a suffix, such as <code>v0.1.0-rc1</code>, are prereleases: the install scripts can fetch them with <code>--version</code> or <code>-Version</code>, and Homebrew does not.</p>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/quick-start/"><small>Previous</small>&larr; Quick start</a><a href="/docs/install/source/"><small>Next</small>Build from source &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/install/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

@@ -25,15 +25,26 @@
       <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
     </ul>
     <details class="nav-group" open>
-      <summary>Get started</summary>
+      <summary>Install</summary>
       <ul>
         <li><a href="/docs/quick-start/" aria-current="page">Quick start</a></li>
-        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+        <li><a href="/docs/install/">Install the CLI</a></li>
+        <li><a href="/docs/install/source/">Build from source</a></li>
+        <li><a href="/docs/install/update/">Update and uninstall</a></li>
+      </ul>
+    </details>
+    <details class="nav-group">
+      <summary>Configuration</summary>
+      <ul>
+        <li><a href="/docs/config/setup/">Machine settings</a></li>
+        <li><a href="/docs/config/">Config file</a></li>
+        <li><a href="/docs/config/providers/">Providers and data</a></li>
       </ul>
     </details>
     <details class="nav-group">
       <summary>Using Firekeeper</summary>
       <ul>
+        <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
         <li><a href="/docs/usage/">Understand usage</a></li>
         <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
         <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
@@ -61,7 +72,7 @@
     </ul>
   </nav>
   <main id="main">
-    <p class="eyebrow">Get started</p>
+    <p class="eyebrow">Install</p>
     <h1>Quick start</h1>
     <p class="lede">Install once. Launch your agents normally. Run <code>firekeeper</code> in another terminal.</p>
     <p><strong>Before you start:</strong> have at least one supported agent installed and signed in on this machine: Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, or Cursor CLI. Firekeeper monitors agents; it does not install or launch them.</p>
@@ -77,7 +88,7 @@
     <h3>Windows with PowerShell</h3>
     <pre><code>irm https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.ps1 | iex</code></pre>
     <p>The script installs to <code>%LOCALAPPDATA%\Programs\firekeeper</code> and adds it to your user PATH. Administrator rights are not required.</p>
-    <p>These one-liners execute a downloaded script. Prefer to inspect it or install a release manually? See <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/install.md">installation, checksum verification, version pinning, and uninstall instructions</a>.</p>
+    <p>These one-liners execute a downloaded script. Prefer to inspect it or install a release manually? See <a href="/docs/install/">installation, checksum verification, version pinning, and uninstall instructions</a>.</p>
     <p>macOS is the main target. Linux is best effort. Windows 10 1809+ and Windows 11 are supported on amd64 and arm64, with <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#windows">platform-specific limitations</a>.</p>
     <h2 id="first-session">2. Find your first session</h2>
     <p>Open your project and start a supported agent using your normal command, for example <code>claude</code> or <code>codex</code>. If one is already running on this machine, leave it running. Use the same operating-system user for Firekeeper and the agent.</p>
@@ -98,7 +109,7 @@
     </ol>
     <p>Quitting Firekeeper does not stop your agents. Reopen it whenever you want another look.</p>
     <p>You do not need <code>login</code>, <code>serve</code>, or <code>daemon install</code> for the terminal dashboard. Installing the Firekeeper CLI does not install <a href="/docs/menu-bar/">Firekeeper Menu Bar</a> or grant access to the <a href="/docs/hosted/">Hosted dashboard</a>; both are licensed, opt-in offerings.</p>
-    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/products/"><small>Previous</small>&larr; Ways to use Firekeeper</a><a href="/docs/how-to-work/"><small>Next</small>How to work with Firekeeper &rarr;</a></nav>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/products/"><small>Previous</small>&larr; Ways to use Firekeeper</a><a href="/docs/install/"><small>Next</small>Install the CLI &rarr;</a></nav>
     <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/quick-start/index.html">Edit this page on GitHub</a>.</footer>
   </main>
 </div>
