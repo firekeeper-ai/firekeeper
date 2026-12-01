@@ -96,7 +96,7 @@
   function split(url, doc) {
     var main = doc.querySelector("main");
     if (!main) return [];
-    main.querySelectorAll(".page-nav, .page-footer, .on-page, script, style").forEach(function (el) { el.remove(); });
+    main.querySelectorAll(".breadcrumbs, .page-nav, .page-footer, .on-page, script, style").forEach(function (el) { el.remove(); });
     // textContent joins adjacent blocks with no space between them.
     main.querySelectorAll("p, li, h3, h4, td, th, pre, figcaption, div, section, strong, span").forEach(function (el) {
       el.appendChild(doc.createTextNode(" "));

@@ -72,10 +72,10 @@
     </ul>
   </nav>
   <main id="main">
-    <p class="eyebrow">Configuration</p>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Firekeeper Docs</a></li><li>Configuration</li><li><a href="/docs/config/" aria-current="page">Config file</a></li></ol></nav>
     <h1>Config file</h1>
     <p class="lede">Reporting settings live in one optional TOML file. The terminal dashboard needs none of them.</p>
-    <nav class="on-page" aria-label="On this page"><a href="#where-the-file-lives">Where the file lives</a><a href="#example">Example</a><a href="#excluding-directories-and-repositories">Excluding directories and repositories</a><a href="#check-the-merged-configuration">Check the merged configuration</a><a href="#files-firekeeper-writes">Files Firekeeper writes</a></nav>
+    <nav class="on-page" aria-label="On this page"><a href="#where-the-file-lives">Where the file lives</a><a href="#example">Example</a><a href="#excluding-directories-and-repositories">Exclusions</a><a href="#check-the-merged-configuration">Check the result</a><a href="#files-firekeeper-writes">Files Firekeeper writes</a></nav>
 <h2 id="where-the-file-lives">Where the file lives</h2>
 <p><code>report</code>, <code>backfill</code>, <code>daemon</code>, <code>login</code>, <code>whoami</code>, <code>logout</code>, <code>setup</code>, and <code>config show</code> read <code>~/.firekeeper/config.toml</code>, or the file <code>$FIREKEEPER_CONFIG</code> names (a missing file named that way is an error). Precedence is flags, then environment (<code>FIREKEEPER_SERVER</code>, <code>FIREKEEPER_TOKEN</code>, <code>FIREKEEPER_PROVIDERS</code> as a comma list, <code>FIREKEEPER_INTERVAL</code>), then the file, then defaults. The file is optional; unknown keys are an error, so a typo cannot silently drop an exclusion. It holds a token, so keep it private (<code>chmod 600</code>).</p>
 <h2 id="example">Example</h2>
