@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,22 +61,53 @@ func Run(ctx context.Context, args ...string) ([]byte, error) {
 	return RunInProcess(ctx, args...)
 }
 
-// The sqlite3 shell exits with the SQLite result code. A read-only open of a
-// WAL database that cannot create its -shm file fails with SQLITE_CANTOPEN
-// on some versions (macOS's, for example) and SQLITE_READONLY ("attempt to
-// write a readonly database") on others, such as 3.50.
+// A read-only open of a WAL database that cannot create its -shm file fails
+// with SQLITE_CANTOPEN on some versions (macOS's, for example) and
+// SQLITE_READONLY ("attempt to write a readonly database") on others, such
+// as 3.50.
 const (
 	sqliteReadOnly = 8
 	sqliteCantOpen = 14
 )
 
 func cantOpenWAL(err error) bool {
+	code, ok := resultCode(err)
+	return ok && (code == sqliteCantOpen || code == sqliteReadOnly)
+}
+
+// resultCode returns the SQLite result code behind a failed sqlite3 run.
+// Before 3.53 the shell exits with the result code. From 3.53 it exits with
+// 1 and ends its message with the code, as in "Parse error in 4th command
+// line argument: attempt to write a readonly database (8)".
+func resultCode(err error) (int, bool) {
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) {
-		return false
+		return 0, false
 	}
 	code := exitErr.ExitCode()
-	return code == sqliteCantOpen || code == sqliteReadOnly
+	if code == 1 {
+		if parsed, ok := trailingCode(exitErr.Stderr); ok {
+			return parsed, true
+		}
+	}
+	return code, code >= 0
+}
+
+// trailingCode reads the "(N)" that ends the first line of the shell's
+// error output.
+func trailingCode(stderr []byte) (int, bool) {
+	line, _, _ := strings.Cut(strings.TrimSpace(string(stderr)), "\n")
+	line = strings.TrimSpace(line)
+	open := strings.LastIndexByte(line, '(')
+	if open < 0 || !strings.HasSuffix(line, ")") {
+		return 0, false
+	}
+	digits := line[open+1 : len(line)-1]
+	if digits == "" || len(digits) > 4 || strings.Trim(digits, "0123456789") != "" {
+		return 0, false
+	}
+	code, err := strconv.Atoi(digits)
+	return code, err == nil
 }
 
 // hasWAL reports whether path has unmerged WAL content an immutable open
