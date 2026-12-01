@@ -37,10 +37,18 @@ a:hover { text-decoration-thickness: 2px; }
 .header-links a { padding: 8px 0; }
 .layout { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 56px; padding: 32px 24px 64px; }
 .sidebar { align-self: start; position: sticky; top: 24px; font-size: 14px; }
-.nav-label, .eyebrow { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
-.sidebar .nav-label { margin: 20px 10px 6px; }
-.sidebar .nav-label:first-child { margin-top: 0; }
+.eyebrow { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .sidebar ul { list-style: none; padding: 0; margin: 0; }
+.sidebar li { margin: 0; }
+.nav-top { margin-bottom: 8px; }
+.nav-group summary { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 6px; font-weight: 650; cursor: pointer; list-style: none; }
+.nav-group summary::-webkit-details-marker { display: none; }
+.nav-group summary::after { content: ""; width: 7px; height: 7px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.nav-group[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.nav-group summary:hover { background: var(--soft); }
+.nav-group ul { margin: 2px 0 8px 12px; }
+.nav-group a { color: var(--muted); }
+.nav-group a:hover { color: var(--text); }
 .sidebar a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
 .sidebar a:hover { background: var(--soft); }
 .sidebar a[aria-current="page"] { color: var(--accent); background: var(--highlight); font-weight: 650; }
@@ -84,8 +92,6 @@ li { margin: 6px 0; }
   .cards-3 { grid-template-columns: 1fr; }
   .layout { grid-template-columns: 1fr; gap: 28px; padding: 24px 20px 48px; }
   .sidebar { position: static; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
-  .sidebar ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sidebar li { margin: 0; }
   .header-inner { padding-inline: 20px; }
 }
 @media (max-width: 480px) {
@@ -146,7 +152,8 @@ li { margin: 6px 0; }
   .layout { gap: 0; padding-top: 0; }
   .sidebar { display: none; padding: 16px 0 20px; }
   .nav-toggle:checked ~ .layout .sidebar { display: block; }
-  .sidebar ul { display: block; }
+  .sidebar { font-size: 17px; }
+  .sidebar a, .nav-group summary { padding: 12px 10px; }
   .nav-site { display: block; border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
   main { padding-top: 28px; }
   h1 { margin-top: 0; }
