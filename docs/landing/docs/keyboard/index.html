@@ -26,6 +26,7 @@
     </ul>
     <p class="nav-label">Using Firekeeper</p>
     <ul>
+      <li><a href="/docs/configuration/">Configuration</a></li>
       <li><a href="/docs/usage/">Understand usage</a></li>
       <li><a href="/docs/keyboard/" aria-current="page">Keyboard shortcuts</a></li>
       <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
@@ -47,7 +48,10 @@
     <p class="eyebrow">Using Firekeeper</p>
     <h1>Keyboard shortcuts</h1>
     <p class="lede">Press <kbd>?</kbd> in a main view for the help overlay in your installed version. Letter shortcuts are lowercase unless shown otherwise.</p>
-    <nav class="on-page" aria-label="On this page"><a href="#setup">Machine settings</a><a href="#global">Global</a><a href="#processes">Processes</a><a href="#chat">Chat</a><a href="#overview">Overview</a><a href="#usage">Usage</a></nav>
+    <nav class="on-page" aria-label="On this page"><a href="#settings">Dashboard Settings</a><a href="#setup">Machine settings</a><a href="#global">Global</a><a href="#processes">Processes</a><a href="#chat">Chat</a><a href="#overview">Overview</a><a href="#usage">Usage</a></nav>
+    <h2 id="settings">Dashboard Settings</h2>
+    <p>Press <kbd>,</kbd> or click <strong>Settings</strong> to edit display preferences. Use <kbd>Up</kbd>/<kbd>Down</kbd> or <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> to select, and <kbd>Left</kbd>/<kbd>Right</kbd>, <kbd>Space</kbd>, <kbd>Enter</kbd>, or a click to change a value. On a visible tab row, <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> sets its position; <kbd>+</kbd>/<kbd>-</kbd> moves it later/earlier. <kbd>s</kbd> saves, <kbd>d</kbd> stages defaults, and <kbd>r</kbd> reloads the file and discards edits. <kbd>Page Up</kbd>/<kbd>Page Down</kbd> and <kbd>Home</kbd>/<kbd>End</kbd> navigate long lists.</p>
+    <p>Changed settings are highlighted yellow and marked <code>*</code>. <kbd>Esc</kbd>, <kbd>q</kbd>, or Cancel closes Settings when unchanged; otherwise it opens a before/after review. In that prompt, <kbd>Y</kbd> saves, <kbd>N</kbd> discards, and <kbd>Esc</kbd> returns to editing. Click Yes or No, or scroll the change list with the wheel, <kbd>Up</kbd>/<kbd>Down</kbd>, <kbd>Page Up</kbd>/<kbd>Page Down</kbd>, or <kbd>Home</kbd>/<kbd>End</kbd>. See <a href="/docs/configuration/">Configuration</a> for persistence and defaults.</p>
     <h2 id="setup">Machine settings</h2>
     <p>Open <code>fk setup</code>. Use <kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>Tab</kbd> to move, <kbd>Space</kbd> to toggle a reporting provider, and <kbd>Enter</kbd> to edit or apply the interval. Press <kbd>s</kbd> to save. Press <kbd>Esc</kbd> to cancel a field edit, review pending changes, or exit when settings are unchanged.</p>
     <p>Press <kbd>d</kbd> to review installing or starting the daemon, <kbd>r</kbd> to refresh its status, or <kbd>p</kbd> to copy the usage prompt under <strong>Ask your coding agent</strong>.</p>
@@ -55,8 +59,9 @@
     <div class="table-wrap" role="region" aria-label="Global shortcuts" tabindex="0"><table>
       <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
       <tbody>
-        <tr><td><kbd>Tab</kbd> / <kbd>Shift+Tab</kbd></td><td>Cycle between Processes, Overview, and Usage.</td></tr>
-        <tr><td><kbd>?</kbd></td><td>Open help. Any key closes it without running that key's action, except Ctrl+C, which quits.</td></tr>
+        <tr><td><kbd>Tab</kbd> / <kbd>Shift+Tab</kbd></td><td>Next / previous visible tab in your configured order.</td></tr>
+        <tr><td><kbd>,</kbd></td><td>Open dashboard Settings, except while typing a Usage filter.</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Open help. Page Up/Page Down and Home/End scroll; other keys close without acting. Ctrl+C quits; comma opens Settings.</td></tr>
         <tr><td><kbd>q</kbd></td><td>Quit from a main view. In chat, return to the previous view instead.</td></tr>
         <tr><td><kbd>Ctrl+C</kbd></td><td>Quit Firekeeper, including from help or chat. Agents keep running.</td></tr>
       </tbody>

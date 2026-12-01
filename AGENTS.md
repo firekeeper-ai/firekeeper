@@ -78,6 +78,9 @@ firekeeper/
 │   │   ├── export.go: e in the chat view, the session as HTML through
 │   │   │   `firekeeper-server share` (local, never installs the server)
 │   │   ├── help.go: the ? overlay listing every keyboard shortcut
+│   │   ├── settings.go, settings_confirm.go: in-dashboard display preferences,
+│   │   │   dirty highlights and save/discard review, saved to [tui] in
+│   │   │   config.toml; file reads and writes run in tea.Cmd, not Update
 │   │   ├── herdr.go: terminal switching through herdr
 │   │   ├── codex_usage.go: short-lived Codex app-server requests and Codex usage UI
 │   │   ├── copilot_usage.go: read-only Copilot session-store.db aggregation and
@@ -123,7 +126,8 @@ firekeeper/
 │   ├── daemon/
 │   │   └── Background reporting and local state tracking
 │   ├── config/
-│   │   └── Reporting and provider configuration
+│   │   └── Reporting, provider and TUI configuration; tui.go owns display
+│   │       defaults, validation and comment-preserving saves
 │   ├── serverinstall/
 │   │   └── Consented download, checksum check and install of firekeeper-server
 │   │       (used only by `serve`; off by default). tar.gz on macOS and Linux,
@@ -475,7 +479,11 @@ The reporter and daemon keep per-file read offsets in `~/.firekeeper/state.json`
 ## Terminal layout
 
 - `chromeRows` reserves tab bar plus footer rows. View content must fit remaining height and handle minimum terminal size.
-- The TUI has only Processes and Usage views; it contains no artwork or graphics renderers.
+- The TUI has Processes, Overview and Usage views, plus a Settings overlay
+  opened with `,` or the header button. `[tui]` controls startup, tab order
+  and visibility, the default Usage provider, and optional panels. Settings
+  never edits reporting preferences or enables a service. It contains no
+  artwork or graphics renderers.
 
 ## Testing style
 

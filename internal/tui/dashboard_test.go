@@ -116,7 +116,7 @@ func TestVersionInBottomRight(t *testing.T) {
 		{"overview", overviewTab, false, false, "r refresh"},
 		{"usage", usageTab, false, false, "↑↓"},
 		{"chat", processesTab, false, true, "↑↓"},
-		{"help", processesTab, true, false, "any key"},
+		{"help", processesTab, true, false, "esc"},
 	}
 	for _, currentVersion := range []string{"dev", "0.8.5", "0.10.1"} {
 		version.Version = currentVersion
@@ -147,7 +147,7 @@ func TestVersionInBottomRight(t *testing.T) {
 					}
 					if view.help {
 						plain := ansi.Strip(footer)
-						if !strings.Contains(plain, "any key close") && !strings.Contains(plain, "any key back") {
+						if !strings.Contains(plain, "esc close") && !strings.Contains(plain, "esc back") {
 							t.Errorf("footer missing help-close hint: %q", plain)
 						}
 					}
@@ -385,7 +385,7 @@ func TestOverlayHeadersDoNotShowShortcutHints(t *testing.T) {
 		chat   bool
 		footer string
 	}{
-		{"help", true, false, "any key close"},
+		{"help", true, false, "esc close"},
 		{"chat", false, true, "esc back"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -699,7 +699,7 @@ func TestDashboardSelectionScrollsPastExpandedRuntime(t *testing.T) {
 func TestHelpOverlayTogglesAndListsHotkeys(t *testing.T) {
 	for _, active := range []tab{processesTab, overviewTab, usageTab} {
 		m := dashboardTestModel()
-		m.width, m.height = 100, 40
+		m.width, m.height = 100, len(helpLines())+chromeRows+2
 		m.activeTab = active
 		updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
 		m = updated.(model)

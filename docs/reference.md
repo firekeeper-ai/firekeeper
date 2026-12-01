@@ -101,7 +101,8 @@ less everyday use than macOS. Please report what you find.
 
 ## Terminal dashboard
 
-Firekeeper opens on Processes. Press Tab to move between three text views:
+Firekeeper opens on Processes by default. Press Tab (or Shift+Tab to go back)
+to move between the visible text views in your configured order:
 
 - **Processes** — running agent harnesses and their session details.
 - **Overview** — an at-a-glance panel per provider with data: quota meters and
@@ -124,9 +125,102 @@ launch; set `FIREKEEPER_NO_UPDATE_CHECK=1` to disable that check.
 
 | Key | Action |
 | --- | --- |
-| Tab / Shift+Tab | Switch views |
-| `?` | Show all hotkeys; any key closes the list without running its action (Ctrl+C still quits) |
+| Tab / Shift+Tab | Next / previous visible view |
+| `,` / click Settings | Open dashboard display preferences |
+| `?` | Show hotkeys; PgUp/PgDn and Home/End scroll; other keys close without acting (Ctrl+C quits, `,` opens Settings) |
 | `q` / Ctrl+C | Quit |
+
+### Dashboard configuration
+
+Firekeeper works without a config file. Defaults show all three tabs and
+all panels, start on Processes, and prefer Codex in Usage. Optional panels
+still give way on smaller terminals; the Processes and Usage session lists
+remain available.
+
+Press **`,`** (outside the Usage filter) or click **Settings** at the top
+right. These are display preferences, separate from
+[`firekeeper setup`](#machine-settings)'s reporting and service controls.
+
+| In Settings | Action |
+| --- | --- |
+| Up/Down, `j`/`k`, Tab/Shift+Tab | Select a row; PgUp/PgDn and Home/End also work |
+| Left/Right, `h`/`l`, Space, Enter, or click a setting | Change its value |
+| `1`, `2`, `3` on a visible tab row | Move that tab to the numbered position; other tabs keep their relative order |
+| `+` / `-` on a visible tab row | Move that tab later / earlier |
+| `s` or activate Save and apply | Save to disk and apply display changes |
+| Esc / `q` or activate Cancel | Close when unchanged; otherwise review changes and choose whether to save |
+| `d` or activate Reset to defaults | Stage defaults; save to keep them |
+| `r` or activate Reload file | Discard edits and load the file again |
+
+Numbered positions range from 1 to the number of visible tabs. Show a hidden
+tab with Space before assigning its position. Changed rows are highlighted
+yellow and marked `*`; restoring a saved value clears its highlight.
+This includes tab positions and any automatic startup-tab change.
+
+On exit with unsaved changes, the confirmation lists every changed setting
+with its previous and proposed values. Press **Y** (Yes) to save and close,
+**N** (No) to discard and close, or **Esc** to keep editing. Yes and No are
+also clickable. Up/Down, PgUp/PgDn, Home/End and the mouse wheel scroll a long
+change list; the buttons remain visible. A failed save retains the edits
+and displays the error so you can retry or return to editing.
+
+Tab visibility, order and panels apply on save or reload, without restarting.
+The current tab stays selected unless hidden, in which case the configured
+startup tab is selected. Startup tab and Usage provider defaults otherwise
+apply on the next launch, not whenever you switch tabs. If the preferred
+Usage provider has no data after refresh completes, Usage selects the first
+provider with data. Hiding the startup tab in Settings selects the first
+remaining tab as the new startup tab; the last visible tab cannot be hidden.
+
+The file is [`~/.firekeeper/config.toml`](#configuration), or the file
+`FIREKEEPER_CONFIG` names. Windows uses the same `.firekeeper` folder under
+your user profile. Firekeeper does not search Ghostty's or XDG config paths.
+Use TOML (`key = value`, quoted strings, booleans, arrays, and `#` comments).
+Every key is optional; remove a key to restore its default. Empty strings
+are not a reset instruction. There are no TUI-specific flag overrides,
+includes, or automatic file watching: use Settings' Reload after editing.
+
+All display keys and their defaults:
+
+```toml
+[tui]
+startup_tab = "processes"
+tabs = ["processes", "overview", "usage"]
+usage_provider = "codex"
+overview_providers = ["codex", "copilot", "claude", "kimi"]
+processes_summary = true
+processes_details = true
+processes_recent = true
+usage_cards = true
+usage_days = true
+usage_details = true
+usage_projects = true
+```
+
+`tabs` controls visibility and order and must contain unique tab names and
+at least one entry. `startup_tab` must be included in `tabs`.
+`usage_provider` accepts `codex`, `copilot`, `claude`, or `kimi`.
+`overview_providers` selects and orders Overview's provider cards; `[]`
+hides all of them. It never forces a provider with no data to appear.
+The boolean settings control Processes' summary, selected-session and
+idle recent-session panels, and Usage's summary cards, daily chart,
+selected-session and projects panels. Hidden panels release their space to
+the remaining panels. Enter can still expand Processes details inline.
+
+Settings writes only `[tui]`, retaining other configuration and comments,
+and uses an atomic replacement (mode `0600` on Unix). It refuses malformed
+files and TOML layouts it cannot safely edit; edit those by hand instead.
+Read/save errors remain visible in Settings; failed reloads keep the current
+preferences, and startup errors leave the default dashboard available via
+Esc. A missing default config file is normal; a missing explicit
+`FIREKEEPER_CONFIG` file is an error. Unknown keys and invalid values are errors.
+
+`firekeeper config show` displays the merged defaults and preferences,
+with the token masked. Its `--json` output includes a `tui` object using
+the same keys as above. Treat the shared file as private because it can
+also contain login credentials. Display settings never enable reporting,
+install services or change the upload allowlist. Hiding provider cards does
+not disable usage lookups; see [Usage](#usage) for network controls.
 
 ### Mouse
 
@@ -1188,14 +1282,18 @@ and `FIREKEEPER_NO_PROMPT` suppress the editor. Set `NO_COLOR=1` to disable colo
 
 ### Configuration
 
-`report`, `backfill`, `daemon`, `login`, `whoami`, `logout`,
+The terminal dashboard, `report`, `backfill`, `daemon`, `login`, `whoami`, `logout`,
 `setup`, and `config show` read `~/.firekeeper/config.toml`, or the file
 `$FIREKEEPER_CONFIG` names (a missing file named that way is an error).
 Precedence is flags, then environment (`FIREKEEPER_SERVER`,
 `FIREKEEPER_TOKEN`, `FIREKEEPER_PROVIDERS` as a comma list,
 `FIREKEEPER_INTERVAL`), then the file, then defaults. The file is optional;
 unknown keys are an error, so a typo cannot silently drop an exclusion. It
-holds a token, so keep it private (`chmod 600`).
+can hold a token, so keep it private (`chmod 600`). Optional `[tui]` keys
+configure the local dashboard independently of reporting; see
+[Dashboard configuration](#dashboard-configuration) for defaults, editing,
+and reload controls. Reporting environment variables and command-line flags
+do not override `[tui]`.
 
 ```toml
 server = "https://dash.example.com"
@@ -1243,5 +1341,5 @@ Files Firekeeper reads and writes outside the provider data it only reads:
 | `~/.firekeeper/state.json`, `state.lock` | `report`, `backfill`, `daemon` | per-file read offsets and their lock |
 | `~/.firekeeper/cloud/claude/` | `backfill --claude-cloud`, `daemon` with `[claude_cloud]` | cached Claude Code on the web sessions (Unix files `0600`, directory `0700`; Windows inherits parent ACL) |
 | `~/.firekeeper/claude-cloud-status.json` | `daemon` with `[claude_cloud]` | time and warning of the last cloud pass, no secrets (mode `0600`) |
-| `~/.firekeeper/config.toml` | you; `login` and `logout` edit `server` and `token` | reporting configuration |
+| `~/.firekeeper/config.toml` | you; dashboard Settings edits `[tui]`; setup edits reporting preferences; `login` and `logout` edit `server` and `token` | display and reporting configuration |
 | `~/.firekeeper/daemon.log`, `daemon.lock` | `daemon` | log and single-instance lock |

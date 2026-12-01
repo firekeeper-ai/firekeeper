@@ -50,11 +50,11 @@ type dashLayout struct {
 func (m model) dashboardLayout() dashLayout {
 	contentRows := max(m.height-chromeRows, 0)
 	layout := dashLayout{}
-	if contentRows >= dashSummaryMinRows && m.width >= 40 {
+	if m.preferences().ProcessesSummary && contentRows >= dashSummaryMinRows && m.width >= 40 {
 		layout.summary = dashSummaryRows
 	}
 	rest := contentRows - layout.summary
-	if rest >= dashDetailMinRows && m.width >= 40 {
+	if m.preferences().ProcessesDetails && rest >= dashDetailMinRows && m.width >= 40 {
 		// Grow past the usual height when the selected session needs it,
 		// such as for wrapped background calls, while leaving the sessions
 		// panel its 8 rows.
@@ -122,7 +122,7 @@ func (m model) idleBody() []string {
 		dashPaint(message, color, false),
 		dashPaint("Start codex, copilot or opencode in a terminal.", usageMutedColor, false),
 		dashPaint("Supported agents appear here automatically.", usageMutedColor, false),
-		dashPaint("Press Tab for Overview / Usage history.", usageMutedColor, false),
+		dashPaint("Overview / Usage history: Tab (when visible).", usageMutedColor, false),
 	}
 	// A metadata warning is left out: with no session on screen it can only
 	// be about a runtime that is not shown, such as an idle server.
@@ -848,14 +848,12 @@ func (s dashSummary) projectLines(width int) []string {
 // the right.
 func (m model) dashHeaderLine() string {
 	left := dashPaint(" ", usageTextColor, false)
-	for _, item := range []struct {
-		tab   tab
-		label string
-	}{{processesTab, "Processes"}, {overviewTab, "Overview"}, {usageTab, "Usage"}} {
-		if item.tab == m.activeTab {
-			left += usagePaint("[ "+item.label+" ]", dashOrange, true, usageHighlightColor) + dashPaint(" ", usageTextColor, false)
+	for _, t := range m.visibleTabs() {
+		label := tabLabels[t]
+		if t == m.activeTab {
+			left += usagePaint("[ "+label+" ]", dashOrange, true, usageHighlightColor) + dashPaint(" ", usageTextColor, false)
 		} else {
-			left += dashPaint("  "+item.label+"   ", usageMutedColor, false)
+			left += dashPaint("  "+label+"   ", usageMutedColor, false)
 		}
 	}
 	right := ""
@@ -869,11 +867,13 @@ func (m model) dashHeaderLine() string {
 			}
 		}
 	}
-	space := m.width - ansi.StringWidth(left) - ansi.StringWidth(right)
+	settings := dashPaint(" [, Settings]", dashBlue, true)
+	available := max(0, m.width-settingsButtonWidth)
+	space := available - ansi.StringWidth(left) - ansi.StringWidth(right)
 	if space < 1 {
-		return dashFit(left, m.width, usagePanelColor)
+		return dashFit(left, available, usagePanelColor) + settings
 	}
-	return left + dashPaint(strings.Repeat(" ", space), usageTextColor, false) + right
+	return left + dashPaint(strings.Repeat(" ", space), usageTextColor, false) + right + settings
 }
 
 // footerKey is one key and its action in a footer help line.
@@ -926,7 +926,7 @@ func (m model) processFooter() string {
 		return statusFooter(m.terminalStatus, m.width)
 	}
 	if len(m.processGroups) == 0 {
-		if len(m.recentSessions) > 0 {
+		if m.preferences().ProcessesRecent && len(m.recentSessions) > 0 {
 			return renderFooterKeys([]footerKey{{"↑↓", "select"}, {"enter", "chat"}, {"R", "resume"}, {"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"}}, m.width)
 		}
 		return renderFooterKeys([]footerKey{{"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"}}, m.width)

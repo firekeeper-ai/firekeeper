@@ -58,12 +58,21 @@ func (p overviewProvider) visible() bool {
 }
 
 func (m model) overviewProviders(now time.Time) []overviewProvider {
-	return []overviewProvider{
+	all := []overviewProvider{
 		m.codexOverview(now),
 		m.copilotOverview(now),
 		m.claudeOverview(now),
 		m.kimiOverview(now),
 	}
+	var shown []overviewProvider
+	for _, p := range m.preferences().OverviewProviders {
+		for _, candidate := range all {
+			if candidate.Provider == p {
+				shown = append(shown, candidate)
+			}
+		}
+	}
+	return shown
 }
 
 func (m model) codexOverview(now time.Time) overviewProvider {
@@ -310,6 +319,9 @@ func (m model) viewOverview(contentRows int) string {
 	var lines []string
 	if len(shown) == 0 {
 		message := "No providers found."
+		if len(m.preferences().OverviewProviders) == 0 {
+			message = "All Overview panels are hidden. Press , for Settings."
+		}
 		if loading {
 			message = "Looking for providers…"
 		}

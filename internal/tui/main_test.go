@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/claudelimits"
+	"github.com/firekeeper-ai/firekeeper/internal/config"
 )
 
 // Claude limits are on by default, so no test may reach the real config,
@@ -27,5 +28,8 @@ func TestMain(m *testing.M) {
 	exportLookup = noServerLookup
 	openLocalFile = func(string) error { panic("a test opened a file without replacing openLocalFile") }
 	exportHome = func() (string, error) { return "", errors.New("test did not set exportHome") }
+	preferencesSource = func() preferencesLoadedMsg {
+		return preferencesLoadedMsg{preferences: config.DefaultTUI()}
+	}
 	os.Exit(m.Run())
 }

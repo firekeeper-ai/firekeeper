@@ -26,6 +26,7 @@
     </ul>
     <p class="nav-label">Using Firekeeper</p>
     <ul>
+      <li><a href="/docs/configuration/">Configuration</a></li>
       <li><a href="/docs/usage/">Understand usage</a></li>
       <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
       <li><a href="/docs/troubleshooting/" aria-current="page">Troubleshooting</a></li>
@@ -47,7 +48,10 @@
     <p class="eyebrow">Using Firekeeper</p>
     <h1>Troubleshooting</h1>
     <p class="lede">Start with the symptom you can see. You should not need to relaunch agents through a wrapper or enable reporting to fix the local dashboard.</p>
-    <nav class="on-page" aria-label="On this page"><a href="#command-not-found">Command not found</a><a href="#missing-session">Missing session</a><a href="#wrong-session">Wrong details</a><a href="#switch">Terminal switching</a><a href="#usage">Usage</a><a href="#hosted">Hosted dashboard and login</a><a href="#report">Report a problem</a></nav>
+    <nav class="on-page" aria-label="On this page"><a href="#configuration">Configuration</a><a href="#command-not-found">Command not found</a><a href="#missing-session">Missing session</a><a href="#wrong-session">Wrong details</a><a href="#switch">Terminal switching</a><a href="#usage">Usage</a><a href="#hosted">Hosted dashboard and login</a><a href="#report">Report a problem</a></nav>
+    <h2 id="configuration">A tab or panel is missing, or settings will not save</h2>
+    <p>Press <kbd>,</kbd> or click <strong>Settings</strong> to check which tabs and panels are enabled. Reset to defaults stages the original layout; save to keep it. Small terminals still hide optional panels, and providers without usage data do not appear.</p>
+    <p>If a config read or save fails, the error stays in Settings and the current preferences remain active. Fix invalid TOML or permissions at the displayed path, then Reload. A missing file explicitly named by <code>FIREKEEPER_CONFIG</code> is an error; unset that override to use the optional default file. If Firekeeper refuses an unusual TOML layout, edit it by hand rather than replacing the shared file: it may contain reporting credentials. See <a href="/docs/configuration/">Configuration</a>.</p>
     <h2 id="command-not-found">My shell cannot find firekeeper</h2>
     <p>First check that the installer finished successfully. The macOS/Linux script installs to <code>~/.local/bin</code> by default but does not change your shell configuration. In bash or zsh, add that directory for the current session:</p>
     <pre><code>export PATH="$HOME/.local/bin:$PATH"

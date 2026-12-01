@@ -29,6 +29,7 @@ type hitKind int
 const (
 	hitNone hitKind = iota
 	hitTab
+	hitSettings
 	hitProcess
 	hitRecent
 	hitUsageProvider
@@ -87,6 +88,8 @@ func chipSpans(labels []string) [][2]int {
 
 var tabLabels = []string{"Processes", "Overview", "Usage"}
 
+const settingsButtonWidth = len(" [, Settings]")
+
 func chipAt(labels []string, x int) (int, bool) {
 	for index, span := range chipSpans(labels) {
 		if x >= span[0] && x < span[1] {
@@ -99,12 +102,18 @@ func chipAt(labels []string, x int) (int, bool) {
 // hitTest finds the interactive element at screen cell (x, y). Overlays and
 // the chat view have none: they take wheel, selection and right-click only.
 func (m model) hitTest(x, y int) hit {
-	if m.helpOpen || m.chat.open || m.width < 20 || m.height < 6 || x < 0 || x >= m.width {
+	if m.settings.open || m.width < 20 || m.height < 6 || x < 0 || x >= m.width {
+		return hit{}
+	}
+	if y == 0 && x >= m.width-settingsButtonWidth {
+		return hit{kind: hitSettings}
+	}
+	if m.helpOpen || m.chat.open {
 		return hit{}
 	}
 	if y == 0 {
-		if index, ok := chipAt(tabLabels, x); ok {
-			return hit{hitTab, index}
+		if index, ok := chipAt(m.visibleTabLabels(), x); ok {
+			return hit{hitTab, int(m.visibleTabs()[index])}
 		}
 		return hit{}
 	}
@@ -177,7 +186,7 @@ func (m model) processIndexAt(x, row int) (int, bool) {
 func (m model) recentIndexAt(row, rows int) (int, bool) {
 	body := m.idleBody()
 	capacity := min(rows-1-len(body)-2, recentSessionLimit+1)
-	if len(m.recentSessions) == 0 || capacity < 2 {
+	if !m.preferences().ProcessesRecent || len(m.recentSessions) == 0 || capacity < 2 {
 		return 0, false
 	}
 	start, _ := m.idleGeometry(rows)
@@ -204,12 +213,12 @@ func (m model) usageSessionListAt(pageRows int) (usageSessionList, bool) {
 	if (page.Loading && !page.HasData) || (page.Err != "" && !page.HasData) {
 		return usageSessionList{}, false
 	}
-	geometry := usageGeometryFor(page, pageRows)
+	geometry := m.usageGeometry(page, pageRows)
 	if geometry.sessions == 0 || len(page.Sessions) == 0 {
 		return usageSessionList{}, false
 	}
 	listWidth := m.width
-	if m.width >= 80 {
+	if m.usageHasRightColumn() {
 		listWidth = m.width - usageRightWidth(m.width)
 	}
 	list := usageSessionList{page: page, layout: usageSessionListLayout(page, geometry.sessions-2), width: listWidth - 4, headerRow: -1}
@@ -315,6 +324,11 @@ func (m model) wheel(delta int) model {
 
 func (m model) leftPress(at cell) (tea.Model, tea.Cmd) {
 	m.notice = ""
+	if m.hitTest(at.x, at.y).kind == hitSettings {
+		m.helpOpen = false
+		m.openSettings()
+		return m, nil
+	}
 	if m.helpOpen {
 		m.helpOpen = false
 		return m, nil

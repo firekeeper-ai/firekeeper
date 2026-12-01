@@ -59,9 +59,9 @@ func quitsProgram(cmd tea.Cmd) bool {
 func TestDemoKeysNeverStartCommands(t *testing.T) {
 	keys := []string{
 		"up", "down", "left", "right", "pgup", "pgdown", "home", "end", "tab", "shift+tab",
-		"enter", "esc", "c", "s", "R", "r", "o", "e", "?", "j", "k", "h", "l", "i", "u", "x", "/", "backspace",
+		"enter", "esc", "c", "s", "R", "r", "o", "e", "?", "j", "k", "h", "l", "i", "u", "x", "/", "backspace", ",", "d", "+", "-", "1", "2", "3", "y", "n",
 	}
-	for _, start := range [][]string{nil, {"tab"}, {"c"}, {"tab", "enter"}, {"?"}} {
+	for _, start := range [][]string{nil, {"tab"}, {"c"}, {"tab", "enter"}, {"?"}, {","}, {",", "right", "esc"}} {
 		for _, key := range keys {
 			var m tea.Model = newSizedDemo(t)
 			for _, k := range start {
@@ -76,6 +76,27 @@ func TestDemoKeysNeverStartCommands(t *testing.T) {
 			}
 			_ = next.View()
 		}
+	}
+}
+
+func TestDemoSettingsStayInMemory(t *testing.T) {
+	m := newSizedDemo(t)
+	for _, key := range []string{",", "right", "esc", "y"} {
+		next, cmd := m.Update(demoKey(key))
+		if cmd != nil {
+			t.Fatal("demo settings returned an I/O command")
+		}
+		m = next
+	}
+	d := m.(demoModel)
+	if d.settings.open || d.preferences().StartupTab == NewModel().preferences().StartupTab {
+		t.Fatal("demo settings were not applied")
+	}
+	m, _ = m.Update(demoKey(","))
+	m, cmd := m.Update(demoKey("r"))
+	d = m.(demoModel)
+	if cmd != nil || d.settings.busy || !strings.Contains(d.settings.status, "No config file") {
+		t.Fatal("demo reload attempted file I/O or left settings busy")
 	}
 }
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration | Firekeeper docs</title>
+<meta name="description" content="Customize Firekeeper's startup tab and dashboard panels from Settings or your local TOML config file. No configuration required.">
+<link rel="canonical" href="https://firekeeper.ai/docs/configuration/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
+  <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></nav>
+</div></header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <p class="nav-label">Start here</p>
+    <ul>
+      <li><a href="/docs/">Introduction</a></li>
+      <li><a href="/docs/products/">Ways to use Firekeeper</a></li>
+      <li><a href="/docs/quick-start/">Quick start</a></li>
+      <li><a href="/docs/how-to-work/">How to work with Firekeeper</a></li>
+    </ul>
+    <p class="nav-label">Using Firekeeper</p>
+    <ul>
+      <li><a href="/docs/configuration/" aria-current="page">Configuration</a></li>
+      <li><a href="/docs/usage/">Understand usage</a></li>
+      <li><a href="/docs/keyboard/">Keyboard shortcuts</a></li>
+      <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+    </ul>
+    <p class="nav-label">Licensed, opt-in</p>
+    <ul>
+      <li><a href="/docs/menu-bar/">Firekeeper Menu Bar</a></li>
+      <li><a href="/docs/hosted/">Hosted dashboard</a></li>
+      <li><a href="/docs/server/">Firekeeper Server</a></li>
+    </ul>
+    <p class="nav-label">Reference on GitHub</p>
+    <ul>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+    </ul>
+  </nav>
+  <main id="main">
+    <p class="eyebrow">Using Firekeeper</p>
+    <h1>Configuration</h1>
+    <p class="lede">Start with the defaults. Customize the dashboard only where your preferences differ.</p>
+    <nav class="on-page" aria-label="On this page"><a href="#settings">In the dashboard</a><a href="#file">On disk</a><a href="#reporting">Reporting is separate</a></nav>
+    <h2 id="settings">Make it yours without leaving the dashboard</h2>
+    <p>Press <kbd>,</kbd> or click <strong>Settings</strong> at the top right. Choose the startup tab, which tabs appear and their order, the default Usage provider, and optional panels in Processes, Overview, and Usage.</p>
+    <p>Use the arrow keys to select and change settings, or click a row. On a visible tab row, press <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> to move it to that position. Unsaved changes are highlighted yellow and marked <code>*</code>.</p>
+    <p>Press <kbd>s</kbd> to save and apply. Pressing <kbd>Esc</kbd> with pending changes opens a review of the previous and proposed values: choose <kbd>Y</kbd> (Yes) to save, <kbd>N</kbd> (No) to discard, or <kbd>Esc</kbd> to keep editing. With no changes, Escape closes Settings immediately. Startup defaults take effect on your next launch; panel and tab visibility changes apply on save or reload.</p>
+    <p>Reset to defaults stages a change for you to save. Reload reads your config file again and discards unsaved edits. For all controls and edge cases, see the <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#dashboard-configuration">dashboard configuration reference</a>.</p>
+    <h2 id="file">Keep preferences in a local text file</h2>
+    <p>The same settings live under <code>[tui]</code> in <code>~/.firekeeper/config.toml</code>. You can use the TUI, a text editor, or both. The default file is optional: you do not need to create or copy a configuration to use Firekeeper.</p>
+    <p>After editing by hand, open Settings and choose Reload. Use <code>firekeeper config show</code> to inspect effective values with the token masked. File locations, the <code>FIREKEEPER_CONFIG</code> override, TOML syntax, every supported key, and defaults are documented in the <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#dashboard-configuration">reference</a>.</p>
+    <p>Save preserves unrelated settings and comments. Invalid configuration or a failed save produces an error rather than silently changing preferences. Keep this file private: it can also contain reporting credentials.</p>
+    <h2 id="reporting">Display preferences are not upload permissions</h2>
+    <p>Dashboard Settings never enables reporting or installs a service. <code>firekeeper setup</code> opens the separate <strong>Machine settings</strong> for reporting and services. See <a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#machine-settings">Machine settings</a> before changing those.</p>
+    <p>Hiding a Usage or Overview panel changes its display, not the underlying provider lookups. See <a href="/docs/usage/#network">what contacts the network</a>.</p>
+    <nav class="page-nav" aria-label="Previous and next pages"><a href="/docs/how-to-work/"><small>Previous</small>&larr; How to work with Firekeeper</a><a href="/docs/usage/"><small>Next</small>Understand usage &rarr;</a></nav>
+    <footer class="page-footer"><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/landing/docs/configuration/index.html">Edit this page on GitHub</a>.</footer>
+  </main>
+</div>
+</body>
+</html>

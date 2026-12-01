@@ -8,8 +8,8 @@ import (
 )
 
 // help.go renders the ? overlay listing every hotkey. While it is open it
-// takes over the content area, and any key closes it without running that
-// key's action. Ctrl+C still quits so the app is never stuck.
+// takes over the content area. Page keys scroll; other keys close it without
+// running their action. Ctrl+C still quits so the app is never stuck.
 
 type helpKey struct{ key, action string }
 
@@ -20,7 +20,8 @@ type helpSection struct {
 
 var helpSections = []helpSection{
 	{"Global", []helpKey{
-		{"Tab / Shift+Tab", "Switch between Processes, Overview and Usage"},
+		{"Tab / Shift+Tab", "Next / previous visible tab"},
+		{", / click Settings", "Configure startup, visible tabs, and panels"},
 		{"?", "Show or hide this help"},
 		{"q / Ctrl+C", "Quit"},
 	}},
@@ -65,11 +66,35 @@ var helpSections = []helpSection{
 		{"Esc", "Clear the filter"},
 		{"r", "Refresh selected provider"},
 	}},
+	{"Settings", []helpKey{
+		{"↑↓ / Tab", "Select a setting; Shift+Tab goes back"},
+		{"←→ / Space / Enter", "Change a value or activate an action"},
+		{"1-3 / + / -", "Set visible tab position / move later / earlier"},
+		{"s / Esc", "Save and apply / review changes before closing"},
+		{"Y / N / Esc", "In save prompt: save / discard / keep editing"},
+		{"↑↓ / PgUp/PgDn", "Scroll the save prompt's highlighted changes"},
+		{"d / r", "Stage defaults / reload file and discard edits"},
+	}},
 }
 
 func (m model) updateHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.String() == "ctrl+c" {
+	page := max(1, m.height-chromeRows-2)
+	end := max(0, len(helpLines())-page)
+	switch msg.String() {
+	case "ctrl+c":
 		return m, tea.Quit
+	case "pgdown":
+		m.helpScroll = min(end, m.helpScroll+page)
+		return m, nil
+	case "pgup":
+		m.helpScroll = max(0, m.helpScroll-page)
+		return m, nil
+	case "home":
+		m.helpScroll = 0
+		return m, nil
+	case "end":
+		m.helpScroll = end
+		return m, nil
 	}
 	m.helpOpen = false
 	return m, nil
@@ -105,6 +130,8 @@ func (m model) viewHelp(contentRows int) string {
 	body := helpLines()
 	width := min(m.width, 64)
 	height := min(contentRows, len(body)+2)
+	start := min(m.helpScroll, max(0, len(body)-max(1, height-2)))
+	body = body[start:]
 	box := dashBox("Keys", body, width, height, dashBlue)
 	left := (m.width - width) / 2
 	top := (contentRows - height) / 2
@@ -122,7 +149,7 @@ func (m model) viewHelp(contentRows int) string {
 }
 
 func (m model) helpFooter() string {
-	keys := []footerKey{{"any key", "close"}}
+	keys := []footerKey{{"esc", "close"}, {"PgUp/PgDn", "scroll"}}
 	_, available := footerVersion(m.width)
 	if footerKeysWidth(keys, 1) > available {
 		keys[0].action = "back"
