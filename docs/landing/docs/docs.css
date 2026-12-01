@@ -120,11 +120,37 @@ li { margin: 6px 0; }
 .platform h2 { margin: 0 0 8px; font-size: 24px; }
 .platform p { margin: 0 0 16px; color: var(--muted); }
 .platform pre { margin: 0 0 16px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.platform pre code { overflow-wrap: anywhere; }
 .platform .actions { margin-top: auto; }
 .download-foot { text-align: center; margin-top: 32px; }
 .actions-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .actions-split .btn { text-align: center; }
 @media (max-width: 800px) {
-  .platforms { grid-template-columns: 1fr; }
+  .platforms { grid-template-columns: minmax(0, 1fr); }
+  .platform { padding: 20px; }
   .download { padding: 32px 20px 48px; }
+}
+.nav-toggle { position: absolute; opacity: 0; pointer-events: none; }
+.menu-btn, .nav-site { display: none; }
+@media (max-width: 800px) {
+  .menu-btn { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -10px -6px auto; cursor: pointer; }
+  .menu-btn span, .menu-btn span::before, .menu-btn span::after { display: block; width: 22px; height: 2px; background: var(--text); border-radius: 1px; position: relative; content: ""; }
+  .menu-btn span::before { position: absolute; top: -7px; }
+  .menu-btn span::after { position: absolute; top: 7px; }
+  .nav-toggle:checked ~ .site-header .menu-btn span { background: transparent; }
+  .nav-toggle:checked ~ .site-header .menu-btn span::before { top: 0; transform: rotate(45deg); }
+  .nav-toggle:checked ~ .site-header .menu-btn span::after { top: 0; transform: rotate(-45deg); }
+  .nav-toggle:focus-visible ~ .site-header .menu-btn { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .menu-btn ~ .header-links { display: none; }
+  .header-inner { flex-wrap: nowrap; padding-block: 14px; }
+  .layout { gap: 0; padding-top: 0; }
+  .sidebar { display: none; padding: 16px 0 20px; }
+  .nav-toggle:checked ~ .layout .sidebar { display: block; }
+  .sidebar ul { display: block; }
+  .nav-site { display: block; border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
+  main { padding-top: 28px; }
+  h1 { margin-top: 0; }
+  .lede { font-size: 18px; padding-bottom: 28px; border-bottom: 1px solid var(--border); }
+  .actions-split { grid-template-columns: 1fr; }
+  .start, .doc-list a { padding: 18px; }
 }

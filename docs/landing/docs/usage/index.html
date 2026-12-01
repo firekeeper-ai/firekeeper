@@ -11,9 +11,11 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show documentation menu">
 <header class="site-header"><div class="header-inner">
   <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Firekeeper</a>
-  <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
+  <label class="menu-btn" for="nav-toggle" aria-label="Menu"><span></span></label>
+    <nav class="header-links" aria-label="Main"><a href="/docs/">Docs</a><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a><a href="/download/">Download</a></nav>
 </div></header>
 <div class="layout">
   <nav class="sidebar" aria-label="Documentation">
@@ -41,6 +43,10 @@
       <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md">Full reference</a></li>
       <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/docs/reference.md#reporting">Optional reporting</a></li>
       <li><a href="https://github.com/firekeeper-ai/firekeeper/blob/main/PRIVACY.md">Privacy</a></li>
+    </ul>
+    <ul class="nav-site">
+      <li><a href="/download/">Download</a></li>
+      <li><a href="https://github.com/firekeeper-ai/firekeeper">GitHub</a></li>
     </ul>
   </nav>
   <main id="main">
