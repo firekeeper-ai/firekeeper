@@ -46,6 +46,10 @@ func TestWindowRejectsBadInput(t *testing.T) {
 		{[]string{"--from", "bad"}, "invalid --from"},
 		{[]string{"--to", "bad"}, "invalid --to"},
 		{[]string{"--from", "2026-11-02T00:00:00Z", "--to", "2026-11-01T00:00:00Z"}, "from must be before"},
+		{[]string{"--previous", "-1"}, "must not be negative"},
+		{[]string{"--previous", "x"}, "invalid value"},
+		{[]string{"--previous", "1", "--since", "24h"}, "use --previous or"},
+		{[]string{"--previous", "1", "--from", "2026-11-01T00:00:00Z"}, "use --previous or"},
 	} {
 		var out, errb bytes.Buffer
 		if code := runWindow(test.args, &out, &errb); code != 2 || !strings.Contains(errb.String(), test.stderr) {
@@ -279,5 +283,32 @@ func TestSetCodexLimitsFeedsCodexWindow(t *testing.T) {
 	}
 	if got.UsedPercent == nil || *got.UsedPercent != 17 || !got.ResetsAt.Equal(reset) {
 		t.Fatalf("codex week opts: used=%v reset=%v", got.UsedPercent, got.ResetsAt)
+	}
+}
+
+// --previous reaches Build with the provider's current reset, so the earlier
+// window is counted back from it.
+func TestWindowPreviousPassesResetAndCount(t *testing.T) {
+	stubWindow(t)
+	reset := windowNow().Add(48 * time.Hour)
+	windowLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+		return &claudelimits.Window{UsedPercent: 30, ResetsAt: reset}, nil
+	}
+	var got window.Options
+	prevBuild := windowBuild
+	windowBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
+		got = opts
+		return window.Report{Provider: opts.Provider, Period: opts.Period, Previous: opts.Previous}, nil
+	}
+	t.Cleanup(func() { windowBuild = prevBuild })
+	var out, errb bytes.Buffer
+	if code := runWindow([]string{"--week", "--previous", "2"}, &out, &errb); code != 0 {
+		t.Fatalf("code %d: %s", code, errb.String())
+	}
+	if got.Previous != 2 || !got.ResetsAt.Equal(reset) || got.Period != window.PeriodWeek {
+		t.Fatalf("options %+v", got)
+	}
+	if !strings.Contains(out.String(), "2 back weekly window") {
+		t.Fatalf("stdout %q", out.String())
 	}
 }

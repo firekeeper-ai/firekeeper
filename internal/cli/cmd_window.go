@@ -93,6 +93,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	since := fs.String("since", "", "review a duration ending now (for example 24h or 7d)")
 	from := fs.String("from", "", "start of the review range (RFC3339)")
 	to := fs.String("to", "", "end of the review range (RFC3339)")
+	previous := fs.Int("previous", 0, "review the window `n` windows before the current one (1 is the last full window)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -141,6 +142,14 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		}
 		rangeEnd = t
 	}
+	if *previous < 0 {
+		fmt.Fprintln(stderr, "firekeeper window: --previous must not be negative")
+		return 2
+	}
+	if *previous > 0 && (*since != "" || *from != "" || *to != "") {
+		fmt.Fprintln(stderr, "firekeeper window: use --previous or --since/--from/--to, not both")
+		return 2
+	}
 	if !rangeStart.IsZero() && !rangeEnd.IsZero() && rangeStart.After(rangeEnd) {
 		fmt.Fprintln(stderr, "firekeeper window: --from must be before --to")
 		return 2
@@ -159,7 +168,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	}
 	reports := make([]window.Report, 0, len(providers))
 	for _, p := range providers {
-		opts := window.Options{Provider: p, Period: period, Start: rangeStart, End: rangeEnd}
+		opts := window.Options{Provider: p, Period: period, Start: rangeStart, End: rangeEnd, Previous: *previous}
 		// A failed limits request only costs the exact reset time.
 		if w := providerWindowLimits(ctx, p, period); w != nil {
 			opts.ResetsAt = w.ResetsAt

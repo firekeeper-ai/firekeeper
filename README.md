@@ -184,7 +184,13 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   Add `--week` for the weekly window, broken down by day. Claude and Codex
   windows end at the provider's own reset time and carry its `used_percent`;
   other providers, and `--all` entries without a quota source, use a rolling
-  window. Token totals add `cache_read` and `cache_write` when the transcript
+  window. `--previous N` reviews the window N lengths before the current one
+  (`--week --previous 1` is the last full week), counted back from that reset;
+  a provider that starts a window at first use may have had other bounds, and
+  `used_percent` is left out. The HTML page charts the running total by model
+  from the window start to its end, with the pace so far projected to the
+  reset; the text and `--json` output carry `previous` and the text shows the
+  pace. Token totals add `cache_read` and `cache_write` when the transcript
   splits the cache.
   `firekeeper recent [--json] [--limit N] [--since DUR] [--provider P] [--project NAME]`
   lists recent sessions locally, newest first. It defaults to 10 sessions from

@@ -57,6 +57,18 @@ func (p Period) bucket() time.Duration {
 	}
 }
 
+// step is the size of one point on the cumulative chart.
+func (p Period) step() time.Duration {
+	switch p {
+	case PeriodWeek:
+		return time.Hour
+	case PeriodFiveHour:
+		return 5 * time.Minute
+	default:
+		return 5 * time.Minute
+	}
+}
+
 // Label is the human name of the window.
 func (p Period) Label() string {
 	switch p {
@@ -154,11 +166,18 @@ type Report struct {
 	Sessions    []Session `json:"sessions"`
 	ByModel     []Group   `json:"by_model"`
 	ByProject   []Group   `json:"by_project"`
+	// Previous is how many whole windows before the current one this is;
+	// 0 is the current window.
+	Previous int `json:"previous,omitempty"`
 	// Hourly is filled for the 5-hour window, Daily for the weekly one.
 	Hourly []Bucket `json:"hourly,omitempty"`
 	Daily  []Bucket `json:"daily,omitempty"`
 	// Notes carry limitations, such as sessions that could not be read.
 	Notes []string `json:"notes"`
+
+	// steps holds tokens per model for each period.step() of the window,
+	// for the cumulative chart.
+	steps []map[string]int64
 }
 
 // Options picks the provider and window.
@@ -173,6 +192,10 @@ type Options struct {
 	// Start and End override the provider/reset-derived bounds.
 	Start time.Time
 	End   time.Time
+	// Previous, when positive, reviews the window that many lengths before
+	// the current one. The provider's UsedPercent is current only, so it is
+	// dropped.
+	Previous int
 }
 
 // Bounds returns the window for now and an optional reset time.
@@ -208,8 +231,17 @@ func Build(ctx context.Context, now time.Time, opts Options) (Report, error) {
 		}
 		basis = BasisRolling
 	}
+	if opts.Previous > 0 {
+		shift := time.Duration(opts.Previous) * opts.Period.Length()
+		start, end = start.Add(-shift), end.Add(-shift)
+		opts.UsedPercent = nil
+	}
 	report := newReport(now, opts.Provider, opts.Period, basis, start, end)
 	report.UsedPercent = opts.UsedPercent
+	report.Previous = max(opts.Previous, 0)
+	if report.Previous > 0 && basis == BasisLimits {
+		report.Notes = append(report.Notes, "earlier windows are counted back from the current reset, one window length at a time; a provider that starts a window at first use may have had other bounds")
+	}
 
 	metas, err := enumerator.Enumerate(ctx, reader.EnumerateOptions{ModifiedAfter: start})
 	var warning *session.Warning
@@ -264,6 +296,9 @@ func newReport(now time.Time, provider transcript.Provider, period Period, basis
 		r.Daily = buckets
 	} else {
 		r.Hourly = buckets
+	}
+	if span := r.End.Sub(r.Start); span > 0 {
+		r.steps = make([]map[string]int64, (span+period.step()-1)/period.step())
 	}
 	return r
 }
@@ -332,6 +367,12 @@ func (a *accumulator) session(meta session.Meta, events []transcript.Event) {
 			}
 			add(a.models, model, e.Tokens)
 			add(models, model, e.Tokens)
+			if i := int(ts.Sub(a.report.Start) / a.report.Period.step()); i >= 0 && i < len(a.report.steps) {
+				if a.report.steps[i] == nil {
+					a.report.steps[i] = map[string]int64{}
+				}
+				a.report.steps[i][model] += transcript.TotalTokens(e.Tokens)
+			}
 			add(a.projects, emptyOr(row.Project, "unknown"), e.Tokens)
 		}
 	}
