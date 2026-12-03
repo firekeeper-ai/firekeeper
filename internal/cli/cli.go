@@ -36,10 +36,16 @@ var subcommands = []subcommand{
 	{"otel-listen", "experimental: record local Claude Code OTLP usage on 127.0.0.1", runOtelListen},
 	{"otel-reconcile", "experimental: compare an otel-listen file with transcript totals", runOtelReconcile},
 	{"telemetry", "opt-in Claude Code usage listener: enable, disable, status", runTelemetry},
-	{"window", "break a quota window or a time range down by session (--quota 5h|week[:N], --mtime 7d|12h|90m, --from/--to, --provider, --json, --html FILE)", runWindow},
+	{"breakdown", "break a quota window or a time range down by session (--quota 5h|week[:N], --mtime 7d|12h|90m, --from/--to, --provider, --json, --html FILE)", runBreakdown},
 	{"claude-limits", "Claude 5-hour and weekly limits, on by default (enable, disable, status)", runClaudeLimits},
 	{"install-font", "install the logo font the dashboard uses (--remove to undo)", runInstallFont},
 	{"version", "print the version, commit and build date (also --version)", runVersion},
+}
+
+// aliases are old command names that still run their new command. They are
+// not listed in the usage text.
+var aliases = map[string]string{
+	"window": "breakdown", // renamed after v0.20.0
 }
 
 // Register adds a subcommand implemented outside this package, so the cli
@@ -53,6 +59,9 @@ func Register(name, summary string, run func(args []string, stdout, stderr io.Wr
 func RunSubcommand(args []string, stdout, stderr io.Writer) (int, bool) {
 	if len(args) == 0 {
 		return 0, false
+	}
+	if name, ok := aliases[args[0]]; ok {
+		args = append([]string{name}, args[1:]...)
 	}
 	if args[0] == "--version" {
 		if hasFlag(args[1:], "--schema") {

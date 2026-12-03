@@ -534,7 +534,7 @@ that speaks the [open API](api.md). Nothing is sent until you allow
 providers with `--provider`, `backfill --all`, the `FIREKEEPER_PROVIDERS`
 variable, or the config file, and point at a server. Provider names are
 `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, and `cursor`;
-every `--provider` flag (including `window`'s), the variable, and the config
+every `--provider` flag (including `breakdown`'s), the variable, and the config
 file accept them in any case. With no `--server`, the
 default is the [Hosted dashboard](https://firekeeper.ai/docs/hosted/) at
 `https://dashboard.firekeeper.ai`; pass `--server URL` for a self-hosted

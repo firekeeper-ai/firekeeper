@@ -18,9 +18,9 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/window"
 )
 
-// windowLimits returns the Claude 5-hour or weekly limit when limits are on.
+// breakdownLimits returns the Claude 5-hour or weekly limit when limits are on.
 // It is a variable so tests never reach the config, Keychain or network.
-var windowLimits = func(ctx context.Context, period window.Period) (*claudelimits.Window, error) {
+var breakdownLimits = func(ctx context.Context, period window.Period) (*claudelimits.Window, error) {
 	cfg, err := config.Load(config.Options{Getenv: os.Getenv})
 	if err != nil || !cfg.ClaudeLimits {
 		return nil, nil
@@ -32,21 +32,21 @@ var windowLimits = func(ctx context.Context, period window.Period) (*claudelimit
 	return limits.FiveHour, err
 }
 
-var windowNow = time.Now
+var breakdownNow = time.Now
 
-// windowBuild is a seam so tests can check the options each provider gets.
-var windowBuild = window.Build
+// breakdownBuild is a seam so tests can check the options each provider gets.
+var breakdownBuild = window.Build
 
-// windowCodexLimits returns the Codex 5-hour or weekly quota. It reports
+// breakdownCodexLimits returns the Codex 5-hour or weekly quota. It reports
 // nothing until main installs the dashboard's Codex source with
 // SetCodexLimits, since this package does not import the dashboard.
-var windowCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+var breakdownCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
 	return nil, nil
 }
 
 // SetCodexLimits installs the source window uses for the Codex quota.
 func SetCodexLimits(source func(context.Context, window.Period) (*claudelimits.Window, error)) {
-	windowCodexLimits = source
+	breakdownCodexLimits = source
 }
 
 // providerWindowLimits returns provider's own quota window for period, or
@@ -55,9 +55,9 @@ func providerWindowLimits(ctx context.Context, provider transcript.Provider, per
 	var source func(context.Context, window.Period) (*claudelimits.Window, error)
 	switch provider {
 	case transcript.ProviderClaude:
-		source = windowLimits
+		source = breakdownLimits
 	case transcript.ProviderCodex:
-		source = windowCodexLimits
+		source = breakdownCodexLimits
 	case transcript.ProviderCopilot, transcript.ProviderKimi, transcript.ProviderOpenCode,
 		transcript.ProviderGemini, transcript.ProviderCursor:
 		return nil // no 5-hour or weekly quota source
@@ -71,11 +71,11 @@ func providerWindowLimits(ctx context.Context, provider transcript.Provider, per
 	return w
 }
 
-// runWindow breaks the current 5-hour or weekly window down by session, so a user near
+// runBreakdown breaks the current 5-hour or weekly window down by session, so a user near
 // the limit can see what used it. Everything is read locally; the HTML page is
 // a file on this machine, never uploaded.
-func runWindow(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("firekeeper window", flag.ContinueOnError)
+func runBreakdown(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("firekeeper breakdown", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	prov := transcript.ProviderClaude
 	fs.Func("provider", "provider to review (default claude)", func(value string) error {
@@ -100,7 +100,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "print the breakdown as JSON")
 	htmlPath := fs.String("html", "", "write the breakdown as a standalone HTML page to `file` and print its file:// URL")
 	allProviders := fs.Bool("all", false, "combine all providers")
-	now := windowNow()
+	now := breakdownNow()
 	var ago time.Duration
 	fs.Func("mtime", "review the range ending now, `N` long: 7d, 12h, 90m or 2w (a bare number is days)", func(value string) error {
 		d, err := parseAgo(value)
@@ -117,38 +117,38 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "firekeeper window: unexpected argument %q\n", fs.Arg(0))
+		fmt.Fprintf(stderr, "firekeeper breakdown: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	if *asJSON && *htmlPath != "" {
-		fmt.Fprintln(stderr, "firekeeper window: use --json or --html, not both")
+		fmt.Fprintln(stderr, "firekeeper breakdown: use --json or --html, not both")
 		return 2
 	}
 	if *weekly {
 		if quotaSet {
-			fmt.Fprintln(stderr, "firekeeper window: use --quota or --week, not both")
+			fmt.Fprintln(stderr, "firekeeper breakdown: use --quota or --week, not both")
 			return 2
 		}
 		quota, quotaSet = window.PeriodWeek, true
 	}
 	ranged := ago != 0 || *since != "" || *from != "" || *to != ""
 	if ranged && quotaSet {
-		fmt.Fprintln(stderr, "firekeeper window: use --quota for a provider's quota window or --mtime, --since, --from and --to for a range, not both")
+		fmt.Fprintln(stderr, "firekeeper breakdown: use --quota for a provider's quota window or --mtime, --since, --from and --to for a range, not both")
 		return 2
 	}
 	var rangeStart, rangeEnd time.Time
 	if *since != "" {
 		if *from != "" || *to != "" {
-			fmt.Fprintln(stderr, "firekeeper window: use --since or --from/--to, not both")
+			fmt.Fprintln(stderr, "firekeeper breakdown: use --since or --from/--to, not both")
 			return 2
 		}
 		d, err := time.ParseDuration(*since)
 		if err != nil {
-			fmt.Fprintf(stderr, "firekeeper window: invalid duration %q\n", *since)
+			fmt.Fprintf(stderr, "firekeeper breakdown: invalid duration %q\n", *since)
 			return 2
 		}
 		if d <= 0 {
-			fmt.Fprintln(stderr, "firekeeper window: duration must be positive")
+			fmt.Fprintln(stderr, "firekeeper breakdown: duration must be positive")
 			return 2
 		}
 		rangeStart = now.Add(-d)
@@ -157,7 +157,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	if *from != "" {
 		t, err := time.Parse(time.RFC3339, *from)
 		if err != nil {
-			fmt.Fprintf(stderr, "firekeeper window: invalid --from %q\n", *from)
+			fmt.Fprintf(stderr, "firekeeper breakdown: invalid --from %q\n", *from)
 			return 2
 		}
 		rangeStart = t
@@ -165,24 +165,24 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	if *to != "" {
 		t, err := time.Parse(time.RFC3339, *to)
 		if err != nil {
-			fmt.Fprintf(stderr, "firekeeper window: invalid --to %q\n", *to)
+			fmt.Fprintf(stderr, "firekeeper breakdown: invalid --to %q\n", *to)
 			return 2
 		}
 		rangeEnd = t
 	}
 	if ago != 0 {
 		if *since != "" || *from != "" || *to != "" {
-			fmt.Fprintln(stderr, "firekeeper window: use --mtime, or --since or --from/--to for a custom range, not both")
+			fmt.Fprintln(stderr, "firekeeper breakdown: use --mtime, or --since or --from/--to for a custom range, not both")
 			return 2
 		}
 		rangeStart, rangeEnd = now.Add(-ago), now
 	}
 	if !rangeStart.IsZero() && !rangeEnd.IsZero() && rangeStart.After(rangeEnd) {
-		fmt.Fprintln(stderr, "firekeeper window: --from must be before --to")
+		fmt.Fprintln(stderr, "firekeeper breakdown: --from must be before --to")
 		return 2
 	}
 	if !rangeStart.IsZero() && !rangeEnd.IsZero() && rangeEnd.Sub(rangeStart) > window.MaxRange {
-		fmt.Fprintf(stderr, "firekeeper window: a range can be at most %d days\n", window.MaxRange/(24*time.Hour))
+		fmt.Fprintf(stderr, "firekeeper breakdown: a range can be at most %d days\n", window.MaxRange/(24*time.Hour))
 		return 2
 	}
 	period := quota
@@ -208,7 +208,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 				opts.UsedPercent = &used
 			}
 		}
-		report, err := windowBuild(ctx, windowNow(), opts)
+		report, err := breakdownBuild(ctx, breakdownNow(), opts)
 		if err == nil {
 			reports = append(reports, report)
 		} else if *allProviders && errors.Is(err, window.ErrNoReader) {
@@ -216,7 +216,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		} else if *allProviders {
 			continue
 		} else {
-			fmt.Fprintf(stderr, "firekeeper window: %v\n", err)
+			fmt.Fprintf(stderr, "firekeeper breakdown: %v\n", err)
 			return 1
 		}
 	}
@@ -227,12 +227,12 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		enc.SetIndent("", "  ")
 		if *allProviders {
 			if err := enc.Encode(reports); err != nil {
-				fmt.Fprintf(stderr, "firekeeper window: write JSON: %v\n", err)
+				fmt.Fprintf(stderr, "firekeeper breakdown: write JSON: %v\n", err)
 				return 1
 			}
 		} else if len(reports) == 1 {
 			if err := enc.Encode(reports[0]); err != nil {
-				fmt.Fprintf(stderr, "firekeeper window: write JSON: %v\n", err)
+				fmt.Fprintf(stderr, "firekeeper breakdown: write JSON: %v\n", err)
 				return 1
 			}
 		}
@@ -240,12 +240,12 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		report := reports[0]
 		abs, err := filepath.Abs(*htmlPath)
 		if err != nil {
-			fmt.Fprintf(stderr, "firekeeper window: %v\n", err)
+			fmt.Fprintf(stderr, "firekeeper breakdown: %v\n", err)
 			return 1
 		}
 		f, err := os.OpenFile(abs, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
-			fmt.Fprintf(stderr, "firekeeper window: create page: %v\n", err)
+			fmt.Fprintf(stderr, "firekeeper breakdown: create page: %v\n", err)
 			return 1
 		}
 		werr := window.WriteHTML(f, report)
@@ -253,16 +253,16 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 			werr = cerr
 		}
 		if werr != nil {
-			fmt.Fprintf(stderr, "firekeeper window: write page: %v\n", werr)
+			fmt.Fprintf(stderr, "firekeeper breakdown: write page: %v\n", werr)
 			return 1
 		}
 		fmt.Fprintln(stdout, (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String())
 	case *htmlPath != "":
-		fmt.Fprintln(stderr, "firekeeper window: --all does not support --html")
+		fmt.Fprintln(stderr, "firekeeper breakdown: --all does not support --html")
 		return 2
 	default:
 		if len(reports) == 0 {
-			fmt.Fprintln(stderr, "firekeeper window: no transcript readers available")
+			fmt.Fprintln(stderr, "firekeeper breakdown: no transcript readers available")
 			return 1
 		}
 		for i, report := range reports {

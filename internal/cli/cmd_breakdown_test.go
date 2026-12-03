@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"flag"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -16,21 +17,21 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/window"
 )
 
-func stubWindow(t *testing.T) {
+func stubBreakdown(t *testing.T) {
 	t.Helper()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir()) // never read real transcripts
-	prev := windowLimits
-	windowLimits = func(context.Context, window.Period) (*claudelimits.Window, error) { return nil, nil }
-	prevCodex := windowCodexLimits
-	windowCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) { return nil, nil }
+	prev := breakdownLimits
+	breakdownLimits = func(context.Context, window.Period) (*claudelimits.Window, error) { return nil, nil }
+	prevCodex := breakdownCodexLimits
+	breakdownCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) { return nil, nil }
 	t.Cleanup(func() {
-		windowLimits = prev
-		windowCodexLimits = prevCodex
+		breakdownLimits = prev
+		breakdownCodexLimits = prevCodex
 	})
 }
 
-func TestWindowRejectsBadInput(t *testing.T) {
-	stubWindow(t)
+func TestBreakdownRejectsBadInput(t *testing.T) {
+	stubBreakdown(t)
 	for _, test := range []struct {
 		args   []string
 		stderr string
@@ -63,7 +64,7 @@ func TestWindowRejectsBadInput(t *testing.T) {
 		{[]string{"--mtime", "99999999999999999999m"}, "positive whole number"},
 	} {
 		var out, errb bytes.Buffer
-		if code := runWindow(test.args, &out, &errb); code != 2 || !strings.Contains(errb.String(), test.stderr) {
+		if code := runBreakdown(test.args, &out, &errb); code != 2 || !strings.Contains(errb.String(), test.stderr) {
 			t.Errorf("%v: code %d, stderr %q; want 2 and %q", test.args, code, errb.String(), test.stderr)
 		}
 	}
@@ -71,11 +72,11 @@ func TestWindowRejectsBadInput(t *testing.T) {
 
 // --provider accepts a name in any case and with surrounding spaces, like
 // every other command's --provider, and reports the canonical id.
-func TestWindowProviderIgnoresCaseAndSpaces(t *testing.T) {
-	stubWindow(t)
+func TestBreakdownProviderIgnoresCaseAndSpaces(t *testing.T) {
+	stubBreakdown(t)
 	for _, name := range []string{"Claude", " claude ", "CLAUDE"} {
 		var out, errb bytes.Buffer
-		if code := runWindow([]string{"--provider", name, "--json"}, &out, &errb); code != 0 {
+		if code := runBreakdown([]string{"--provider", name, "--json"}, &out, &errb); code != 0 {
 			t.Fatalf("--provider %q: code %d: %s", name, code, errb.String())
 		}
 		var got struct {
@@ -87,10 +88,10 @@ func TestWindowProviderIgnoresCaseAndSpaces(t *testing.T) {
 	}
 }
 
-func TestWindowJSONAndHTML(t *testing.T) {
-	stubWindow(t)
+func TestBreakdownJSONAndHTML(t *testing.T) {
+	stubBreakdown(t)
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	var got struct {
@@ -103,7 +104,7 @@ func TestWindowJSONAndHTML(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "w.html")
 	out.Reset()
-	if code := runWindow([]string{"--html", path}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--html", path}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	u, err := url.Parse(strings.TrimSpace(out.String()))
@@ -115,15 +116,15 @@ func TestWindowJSONAndHTML(t *testing.T) {
 	}
 }
 
-func TestWindowWeekUsesWeeklyLimit(t *testing.T) {
-	stubWindow(t)
+func TestBreakdownWeekUsesWeeklyLimit(t *testing.T) {
+	stubBreakdown(t)
 	var asked window.Period
-	windowLimits = func(_ context.Context, p window.Period) (*claudelimits.Window, error) {
+	breakdownLimits = func(_ context.Context, p window.Period) (*claudelimits.Window, error) {
 		asked = p
-		return &claudelimits.Window{UsedPercent: 91, ResetsAt: windowNow().Add(48 * time.Hour)}, nil
+		return &claudelimits.Window{UsedPercent: 91, ResetsAt: breakdownNow().Add(48 * time.Hour)}, nil
 	}
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--week", "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--week", "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	var got struct {
@@ -141,10 +142,10 @@ func TestWindowWeekUsesWeeklyLimit(t *testing.T) {
 	}
 }
 
-func TestWindowAllAndDateRanges(t *testing.T) {
-	stubWindow(t)
+func TestBreakdownAllAndDateRanges(t *testing.T) {
+	stubBreakdown(t)
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--all", "--since", "24h", "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--all", "--since", "24h", "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	var got []struct {
@@ -161,7 +162,7 @@ func TestWindowAllAndDateRanges(t *testing.T) {
 	errb.Reset()
 	from := "2026-11-01T00:00:00Z"
 	to := "2026-11-02T00:00:00Z"
-	if code := runWindow([]string{"--from", from, "--to", to, "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--from", from, "--to", to, "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	var report struct {
@@ -176,16 +177,16 @@ func TestWindowAllAndDateRanges(t *testing.T) {
 	}
 }
 
-func TestWindowCodexUsesQuotaReset(t *testing.T) {
-	stubWindow(t)
-	windowCodexLimits = func(_ context.Context, p window.Period) (*claudelimits.Window, error) {
+func TestBreakdownCodexUsesQuotaReset(t *testing.T) {
+	stubBreakdown(t)
+	breakdownCodexLimits = func(_ context.Context, p window.Period) (*claudelimits.Window, error) {
 		if p != window.PeriodFiveHour {
 			t.Fatalf("period = %q", p)
 		}
-		return &claudelimits.Window{UsedPercent: 73, ResetsAt: windowNow().Add(90 * time.Minute)}, nil
+		return &claudelimits.Window{UsedPercent: 73, ResetsAt: breakdownNow().Add(90 * time.Minute)}, nil
 	}
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--provider", "codex", "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--provider", "codex", "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	var got struct {
@@ -202,26 +203,26 @@ func TestWindowCodexUsesQuotaReset(t *testing.T) {
 
 // --all gives every provider its own quota: Claude's limits never appear on
 // Codex or Copilot, and a provider without a limits source has none.
-func TestWindowAllPassesEachProviderItsOwnLimits(t *testing.T) {
-	stubWindow(t)
+func TestBreakdownAllPassesEachProviderItsOwnLimits(t *testing.T) {
+	stubBreakdown(t)
 	claudeReset := time.Date(2026, 11, 22, 2, 30, 0, 0, time.UTC)
 	codexReset := time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC)
-	windowLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+	breakdownLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
 		return &claudelimits.Window{UsedPercent: 3, ResetsAt: claudeReset}, nil
 	}
-	windowCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+	breakdownCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
 		return &claudelimits.Window{UsedPercent: 14, ResetsAt: codexReset}, nil
 	}
 	got := map[transcript.Provider]window.Options{}
-	prevBuild := windowBuild
-	windowBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
+	prevBuild := breakdownBuild
+	breakdownBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
 		got[opts.Provider] = opts
 		return window.Report{Provider: opts.Provider, UsedPercent: opts.UsedPercent}, nil
 	}
-	t.Cleanup(func() { windowBuild = prevBuild })
+	t.Cleanup(func() { breakdownBuild = prevBuild })
 
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--all", "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--all", "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	for provider, want := range map[transcript.Provider]struct {
@@ -249,20 +250,20 @@ func TestWindowAllPassesEachProviderItsOwnLimits(t *testing.T) {
 
 // A failed or missing limits source leaves the window rolling instead of
 // failing the command.
-func TestWindowCodexLimitsFailureFallsBackToRolling(t *testing.T) {
-	stubWindow(t)
-	windowCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+func TestBreakdownCodexLimitsFailureFallsBackToRolling(t *testing.T) {
+	stubBreakdown(t)
+	breakdownCodexLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
 		return nil, context.DeadlineExceeded
 	}
 	var got window.Options
-	prevBuild := windowBuild
-	windowBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
+	prevBuild := breakdownBuild
+	breakdownBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
 		got = opts
 		return window.Report{Provider: opts.Provider}, nil
 	}
-	t.Cleanup(func() { windowBuild = prevBuild })
+	t.Cleanup(func() { breakdownBuild = prevBuild })
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--provider", "codex", "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--provider", "codex", "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	if got.UsedPercent != nil || !got.ResetsAt.IsZero() {
@@ -273,7 +274,7 @@ func TestWindowCodexLimitsFailureFallsBackToRolling(t *testing.T) {
 // SetCodexLimits installs the Codex quota source window uses; without it the
 // Codex window never had a provider figure.
 func TestSetCodexLimitsFeedsCodexWindow(t *testing.T) {
-	stubWindow(t)
+	stubBreakdown(t)
 	reset := time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC)
 	SetCodexLimits(func(_ context.Context, period window.Period) (*claudelimits.Window, error) {
 		if period != window.PeriodWeek {
@@ -282,14 +283,14 @@ func TestSetCodexLimitsFeedsCodexWindow(t *testing.T) {
 		return &claudelimits.Window{UsedPercent: 17, ResetsAt: reset}, nil
 	})
 	var got window.Options
-	prevBuild := windowBuild
-	windowBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
+	prevBuild := breakdownBuild
+	breakdownBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
 		got = opts
 		return window.Report{Provider: opts.Provider}, nil
 	}
-	t.Cleanup(func() { windowBuild = prevBuild })
+	t.Cleanup(func() { breakdownBuild = prevBuild })
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--provider", "codex", "--week", "--json"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--provider", "codex", "--week", "--json"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	if got.UsedPercent == nil || *got.UsedPercent != 17 || !got.ResetsAt.Equal(reset) {
@@ -299,15 +300,15 @@ func TestSetCodexLimitsFeedsCodexWindow(t *testing.T) {
 
 // --quota week:N reaches Build with the provider's current reset, so the
 // earlier window is counted back from it.
-func TestWindowQuotaBackPassesResetAndCount(t *testing.T) {
-	stubWindow(t)
-	reset := windowNow().Add(48 * time.Hour)
-	windowLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+func TestBreakdownQuotaBackPassesResetAndCount(t *testing.T) {
+	stubBreakdown(t)
+	reset := breakdownNow().Add(48 * time.Hour)
+	breakdownLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
 		return &claudelimits.Window{UsedPercent: 30, ResetsAt: reset}, nil
 	}
 	got := stubBuild(t)
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--quota", "week:2"}, &out, &errb); code != 0 {
+	if code := runBreakdown([]string{"--quota", "week:2"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	if got.Previous != 2 || !got.ResetsAt.Equal(reset) || got.Period != window.PeriodWeek {
@@ -320,11 +321,11 @@ func TestWindowQuotaBackPassesResetAndCount(t *testing.T) {
 
 // --mtime makes a range of the last N days, hours, minutes or weeks, with no
 // quota request, since a range is not a quota window.
-func TestWindowAgeRanges(t *testing.T) {
+func TestBreakdownAgeRanges(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-	prevNow := windowNow
-	windowNow = func() time.Time { return now }
-	t.Cleanup(func() { windowNow = prevNow })
+	prevNow := breakdownNow
+	breakdownNow = func() time.Time { return now }
+	t.Cleanup(func() { breakdownNow = prevNow })
 	day := 24 * time.Hour
 	for _, test := range []struct {
 		args       []string
@@ -336,15 +337,15 @@ func TestWindowAgeRanges(t *testing.T) {
 		{[]string{"--mtime", "2w"}, now.Add(-14 * day), now},
 		{[]string{"--from", "2026-11-18T12:00:00Z", "--to", "2026-11-25T12:00:00Z"}, now.Add(-14 * day), now.Add(-7 * day)},
 	} {
-		stubWindow(t)
+		stubBreakdown(t)
 		asked := false
-		windowLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
+		breakdownLimits = func(context.Context, window.Period) (*claudelimits.Window, error) {
 			asked = true
 			return nil, nil
 		}
 		got := stubBuild(t)
 		var out, errb bytes.Buffer
-		if code := runWindow(test.args, &out, &errb); code != 0 {
+		if code := runBreakdown(test.args, &out, &errb); code != 0 {
 			t.Fatalf("%v: code %d: %s", test.args, code, errb.String())
 		}
 		if !got.Start.Equal(test.start) || !got.End.Equal(test.end) || asked {
@@ -353,12 +354,12 @@ func TestWindowAgeRanges(t *testing.T) {
 	}
 }
 
-// stubBuild records the options runWindow passes to Build.
+// stubBuild records the options runBreakdown passes to Build.
 func stubBuild(t *testing.T) *window.Options {
 	t.Helper()
 	var got window.Options
-	prevBuild := windowBuild
-	windowBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
+	prevBuild := breakdownBuild
+	breakdownBuild = func(_ context.Context, _ time.Time, opts window.Options) (window.Report, error) {
 		got = opts
 		r := window.Report{Provider: opts.Provider, Period: opts.Period, Previous: opts.Previous}
 		if !opts.Start.IsZero() {
@@ -366,6 +367,31 @@ func stubBuild(t *testing.T) *window.Options {
 		}
 		return r, nil
 	}
-	t.Cleanup(func() { windowBuild = prevBuild })
+	t.Cleanup(func() { breakdownBuild = prevBuild })
 	return &got
+}
+
+// window was the command's name through v0.20.0: it still runs breakdown,
+// but only breakdown is listed. An unknown name is still an error.
+func TestBreakdownWindowAlias(t *testing.T) {
+	stubBreakdown(t)
+	var out, errb bytes.Buffer
+	if code, ok := RunSubcommand([]string{"window", "--help"}, &out, &errb); !ok || code != 0 || !strings.Contains(out.String(), "Usage: firekeeper breakdown") {
+		t.Fatalf("alias help: %v %d %q", ok, code, out.String())
+	}
+	out.Reset()
+	if code, ok := RunSubcommand([]string{"window", "--mtime", "x"}, &out, &errb); !ok || code != 2 || !strings.Contains(errb.String(), "firekeeper breakdown") {
+		t.Fatalf("alias run: %v %d %q", ok, code, errb.String())
+	}
+	fs := flag.NewFlagSet("firekeeper", flag.ContinueOnError)
+	var usage bytes.Buffer
+	fs.SetOutput(&usage)
+	PrintUsage(fs)
+	if !strings.Contains(usage.String(), "  breakdown ") || strings.Contains(usage.String(), "  window ") {
+		t.Fatalf("usage lists:\n%s", usage.String())
+	}
+	errb.Reset()
+	if code, ok := RunSubcommand([]string{"windows"}, &out, &errb); !ok || code != 2 || !strings.Contains(errb.String(), "unknown command") {
+		t.Fatalf("unknown: %v %d %q", ok, code, errb.String())
+	}
 }

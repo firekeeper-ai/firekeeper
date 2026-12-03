@@ -179,9 +179,10 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   reply timing, activity rhythm, and token totals; providers or sessions it
   cannot read are skipped and listed in `notes`. It emits no prompt text and never uploads anything; token
   totals are not billed-cost estimates.
-  `firekeeper window` breaks usage down by session, model and hour or day
+  `firekeeper breakdown` breaks usage down by session, model and hour or day
   (`--json`, or `--html FILE` for a standalone page; `--provider` picks the
-  harness). It reviews either a quota window or a time range, never both:
+  harness; `firekeeper window`, its earlier name, still runs it). It reviews
+  either a quota window or a time range, never both:
   - `--quota 5h` (the default) or `--quota week` is the provider's quota
     window. Claude and Codex windows end at the provider's own reset time and
     carry its `used_percent`; other providers, and `--all` entries without a
