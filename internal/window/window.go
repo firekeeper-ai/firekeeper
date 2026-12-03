@@ -60,20 +60,20 @@ func (p Period) bucket() time.Duration {
 }
 
 // ParseQuota reads a quota window as the --quota flag spells it: a period,
-// optionally followed by -N for the window N lengths before the current one
-// ("week", "week-1", "5h-3").
+// optionally followed by :N for the window N lengths before the current one
+// ("week", "week:1", "5h:3").
 func ParseQuota(s string) (Period, int, error) {
-	name, back, hasBack := strings.Cut(s, "-")
+	name, back, hasBack := strings.Cut(s, ":")
 	period, err := ParsePeriod(name)
 	if err != nil {
-		return "", 0, fmt.Errorf("window: unknown quota %q (want 5h or week, optionally -N)", s)
+		return "", 0, fmt.Errorf("window: unknown quota %q (want 5h or week, optionally :N)", s)
 	}
 	if !hasBack {
 		return period, 0, nil
 	}
 	n, err := strconv.Atoi(back)
 	if err != nil || n < 0 || back != strconv.Itoa(n) {
-		return "", 0, fmt.Errorf("window: unknown quota %q (want 5h or week, optionally -N)", s)
+		return "", 0, fmt.Errorf("window: unknown quota %q (want 5h or week, optionally :N)", s)
 	}
 	return period, n, nil
 }

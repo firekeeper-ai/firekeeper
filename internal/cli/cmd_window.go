@@ -88,7 +88,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	})
 	quota, quotaSet := window.PeriodFiveHour, false
 	previous := 0
-	fs.Func("quota", "review the provider's quota `window`: 5h or week, with -N for N windows back (week-1 is the last full week; default 5h)", func(value string) error {
+	fs.Func("quota", "review the provider's quota `window`: 5h or week, with :N for N windows back (week:1 is the last full week; default 5h)", func(value string) error {
 		p, n, err := window.ParseQuota(value)
 		if err != nil {
 			return err
@@ -101,17 +101,19 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	htmlPath := fs.String("html", "", "write the breakdown as a standalone HTML page to `file` and print its file:// URL")
 	allProviders := fs.Bool("all", false, "combine all providers")
 	now := windowNow()
-	var ages []ageBound
-	fs.Func("mtime", "review a range by age in days, like find: -7 within the last 7 days, +7 more than 7 days ago, 7 between 7 and 8 days ago; repeat to narrow", func(value string) error {
-		b, err := parseAge(value, 24*time.Hour, now)
-		ages = append(ages, b)
-		return err
-	})
-	fs.Func("mmin", "like --mtime, in minutes", func(value string) error {
-		b, err := parseAge(value, time.Minute, now)
-		ages = append(ages, b)
-		return err
-	})
+	var ago time.Duration
+	agoFlag := func(unit time.Duration) func(string) error {
+		return func(value string) error {
+			if ago != 0 {
+				return errors.New("give --mtime or --mmin once")
+			}
+			d, err := parseAgo(value, unit)
+			ago = d
+			return err
+		}
+	}
+	fs.Func("mtime", "review the last `N` days", agoFlag(24*time.Hour))
+	fs.Func("mmin", "review the last `N` minutes", agoFlag(time.Minute))
 	since := fs.String("since", "", "review a duration ending now (for example 24h or 168h)")
 	from := fs.String("from", "", "start of the review range (RFC3339)")
 	to := fs.String("to", "", "end of the review range (RFC3339)")
@@ -136,7 +138,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		}
 		quota, quotaSet = window.PeriodWeek, true
 	}
-	ranged := len(ages) > 0 || *since != "" || *from != "" || *to != ""
+	ranged := ago != 0 || *since != "" || *from != "" || *to != ""
 	if ranged && quotaSet {
 		fmt.Fprintln(stderr, "firekeeper window: use --quota for a provider's quota window or --mtime, --mmin, --since, --from and --to for a range, not both")
 		return 2
@@ -175,12 +177,12 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		}
 		rangeEnd = t
 	}
-	if len(ages) > 0 {
-		var err error
-		if rangeStart, rangeEnd, err = narrowRange(rangeStart, rangeEnd, now, ages); err != nil {
-			fmt.Fprintf(stderr, "firekeeper window: %v\n", err)
+	if ago != 0 {
+		if *since != "" || *from != "" || *to != "" {
+			fmt.Fprintln(stderr, "firekeeper window: use --mtime or --mmin, or --since or --from/--to for a custom range, not both")
 			return 2
 		}
+		rangeStart, rangeEnd = now.Add(-ago), now
 	}
 	if !rangeStart.IsZero() && !rangeEnd.IsZero() && rangeStart.After(rangeEnd) {
 		fmt.Fprintln(stderr, "firekeeper window: --from must be before --to")

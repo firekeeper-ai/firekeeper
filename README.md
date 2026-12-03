@@ -185,16 +185,14 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   - `--quota 5h` (the default) or `--quota week` is the provider's quota
     window. Claude and Codex windows end at the provider's own reset time and
     carry its `used_percent`; other providers, and `--all` entries without a
-    quota source, use a rolling window. Add `-N` for the window N lengths
-    before the current one (`--quota week-1` is the last full week), counted
+    quota source, use a rolling window. Add `:N` for the window N lengths
+    before the current one (`--quota week:1` is the last full week), counted
     back from that reset; a provider that starts a window at first use may
     have had other bounds, and `used_percent` is left out. `--week` is the
     same as `--quota week`.
-  - `--mtime` and `--mmin` pick a range by age, like `find`, in days or
-    minutes: `-7` is within the last 7, `+7` more than 7 ago, and `7` between
-    7 and 8 ago. Repeat them to narrow (`--mtime -14 --mtime +7` is the week
-    before last); `+N` alone needs a start. `--since DURATION`, `--from` and
-    `--to` (RFC3339) also make a range. A range has `basis` `range`, no
+  - `--mtime N` is the last N days and `--mmin N` the last N minutes, ending
+    now. For a range that ends earlier, use `--from` and `--to` (RFC3339);
+    `--since DURATION` is the last DURATION. A range has `basis` `range`, no
     `period` or `used_percent`, is at most 92 days, and breaks down by hour
     up to two days and by day beyond.
 

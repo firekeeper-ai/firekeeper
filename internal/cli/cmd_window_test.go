@@ -47,15 +47,19 @@ func TestWindowRejectsBadInput(t *testing.T) {
 		{[]string{"--to", "bad"}, "invalid --to"},
 		{[]string{"--from", "2026-11-02T00:00:00Z", "--to", "2026-11-01T00:00:00Z"}, "from must be before"},
 		{[]string{"--quota", "month"}, "unknown quota"},
-		{[]string{"--quota", "week--1"}, "unknown quota"},
+		{[]string{"--quota", "week-1"}, "unknown quota"},
+		{[]string{"--quota", "week:-1"}, "unknown quota"},
 		{[]string{"--quota", "week", "--week"}, "use --quota or --week"},
-		{[]string{"--quota", "week-1", "--mtime", "-7"}, "not both"},
+		{[]string{"--quota", "week:1", "--mtime", "7"}, "not both"},
 		{[]string{"--week", "--since", "24h"}, "not both"},
-		{[]string{"--mtime", "x"}, "invalid age"},
-		{[]string{"--mtime", "+7"}, "needs a start"},
-		{[]string{"--mtime", "-7", "--mtime", "+7"}, "range is empty"},
-		{[]string{"--mtime", "-365"}, "at most 92 days"},
-		{[]string{"--mmin", "99999999999999999999"}, "invalid age"},
+		{[]string{"--mtime", "x"}, "positive whole number"},
+		{[]string{"--mtime", "-7"}, "positive whole number"},
+		{[]string{"--mtime", "+7"}, "positive whole number"},
+		{[]string{"--mtime", "0"}, "positive whole number"},
+		{[]string{"--mtime", "7", "--mmin", "30"}, "once"},
+		{[]string{"--mtime", "7", "--from", "2026-11-01T00:00:00Z"}, "custom range, not both"},
+		{[]string{"--mtime", "365"}, "at most 92 days"},
+		{[]string{"--mmin", "99999999999999999999"}, "positive whole number"},
 	} {
 		var out, errb bytes.Buffer
 		if code := runWindow(test.args, &out, &errb); code != 2 || !strings.Contains(errb.String(), test.stderr) {
@@ -292,7 +296,7 @@ func TestSetCodexLimitsFeedsCodexWindow(t *testing.T) {
 	}
 }
 
-// --quota week-N reaches Build with the provider's current reset, so the
+// --quota week:N reaches Build with the provider's current reset, so the
 // earlier window is counted back from it.
 func TestWindowQuotaBackPassesResetAndCount(t *testing.T) {
 	stubWindow(t)
@@ -302,7 +306,7 @@ func TestWindowQuotaBackPassesResetAndCount(t *testing.T) {
 	}
 	got := stubBuild(t)
 	var out, errb bytes.Buffer
-	if code := runWindow([]string{"--quota", "week-2"}, &out, &errb); code != 0 {
+	if code := runWindow([]string{"--quota", "week:2"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 	if got.Previous != 2 || !got.ResetsAt.Equal(reset) || got.Period != window.PeriodWeek {
@@ -313,8 +317,8 @@ func TestWindowQuotaBackPassesResetAndCount(t *testing.T) {
 	}
 }
 
-// --mtime and --mmin make a range: bounds as find reads them, intersected,
-// and no quota request, since a range is not a quota window.
+// --mtime and --mmin make a range of the last N days or minutes, with no
+// quota request, since a range is not a quota window.
 func TestWindowAgeRanges(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	prevNow := windowNow
@@ -325,11 +329,9 @@ func TestWindowAgeRanges(t *testing.T) {
 		args       []string
 		start, end time.Time
 	}{
-		{[]string{"--mtime", "-7"}, now.Add(-7 * day), now},
-		{[]string{"--mtime", "3"}, now.Add(-4 * day), now.Add(-3 * day)},
-		{[]string{"--mtime", "-14", "--mtime", "+7"}, now.Add(-14 * day), now.Add(-7 * day)},
-		{[]string{"--mmin", "-90"}, now.Add(-90 * time.Minute), now},
-		{[]string{"--from", "2026-11-30T00:00:00Z", "--mtime", "+1"}, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), now.Add(-day)},
+		{[]string{"--mtime", "7"}, now.Add(-7 * day), now},
+		{[]string{"--mmin", "90"}, now.Add(-90 * time.Minute), now},
+		{[]string{"--from", "2026-11-18T12:00:00Z", "--to", "2026-11-25T12:00:00Z"}, now.Add(-14 * day), now.Add(-7 * day)},
 	} {
 		stubWindow(t)
 		asked := false

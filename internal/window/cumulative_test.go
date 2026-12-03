@@ -176,14 +176,14 @@ func TestParseQuota(t *testing.T) {
 		period Period
 		back   int
 	}{
-		{"5h", PeriodFiveHour, 0}, {"week", PeriodWeek, 0}, {"week-1", PeriodWeek, 1}, {"5h-12", PeriodFiveHour, 12}, {"week-0", PeriodWeek, 0},
+		{"5h", PeriodFiveHour, 0}, {"week", PeriodWeek, 0}, {"week:1", PeriodWeek, 1}, {"5h:12", PeriodFiveHour, 12}, {"week:0", PeriodWeek, 0},
 	} {
 		p, n, err := ParseQuota(test.in)
 		if err != nil || p != test.period || n != test.back {
 			t.Errorf("%q: %q %d %v", test.in, p, n, err)
 		}
 	}
-	for _, bad := range []string{"", "month", "week-", "week--1", "week-+1", "week-01", "week-x", "Week", "-1", "week-1-2", "week-99999999999999999999"} {
+	for _, bad := range []string{"", "month", "week:", "week-1", "week:-1", "week:+1", "week:01", "week:x", "Week", ":1", "week:1:2", "week:99999999999999999999"} {
 		if _, _, err := ParseQuota(bad); err == nil {
 			t.Errorf("%q: no error", bad)
 		}
@@ -191,7 +191,7 @@ func TestParseQuota(t *testing.T) {
 }
 
 func FuzzParseQuota(f *testing.F) {
-	for _, seed := range []string{"week", "5h-3", "week--1", ""} {
+	for _, seed := range []string{"week", "5h:3", "week:-1", ""} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
