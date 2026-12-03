@@ -38,15 +38,15 @@ func schemaFor(command string, ndjson bool) map[string]any {
 		return schema
 	}
 	key := map[string]string{
-		"snapshot": "sessions",
-		"turns":    "turns",
-		"window":   "reports",
-		"export":   "events",
-		"recent":   "sessions",
+		"snapshot":  "sessions",
+		"turns":     "turns",
+		"breakdown": "reports",
+		"export":    "events",
+		"recent":    "sessions",
 	}[command]
 	if key != "" {
 		addArray(key)
-		if command != "window" {
+		if command != "breakdown" {
 			schema["required"] = []string{"schema_version", key}
 		}
 	}
@@ -163,7 +163,7 @@ func transformJSONOutput(command string, args []string, output []byte) ([]byte, 
 		return nil, err
 	}
 	if items, ok := value.([]any); ok {
-		key := map[string]string{"snapshot": "sessions", "turns": "turns", "window": "reports", "export": "events"}[command]
+		key := map[string]string{"snapshot": "sessions", "turns": "turns", "breakdown": "reports", "export": "events"}[command]
 		if key == "" {
 			key = "items"
 		}

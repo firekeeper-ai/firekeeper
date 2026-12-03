@@ -117,7 +117,7 @@ func TestSubcommandHelpListsFlags(t *testing.T) {
 		want    []string
 	}{
 		{"stats", []string{"print local transcript insights", "-since", "(default \"7d\")", "-project"}},
-		{"window", []string{"-provider", "-week", "-from", "-to"}},
+		{"breakdown", []string{"-provider", "-quota", "-mtime", "-week", "-from", "-to"}},
 		{"export", []string{"-session", "-no-text"}},
 		{"turns", []string{"-provider", "-json"}},
 		{"report", []string{"-dry-run", "-since"}},
@@ -204,7 +204,7 @@ func TestJSONOutputMatchesCommandSchema(t *testing.T) {
 		{"recent", []string{"--ndjson"}, `{"session_id":"s1"}`},
 		{"turns", []string{"--json"}, `[]`},
 		{"stats", []string{"--json"}, `{"findings":[]}`},
-		{"window", []string{"--json"}, `[]`},
+		{"breakdown", []string{"--json"}, `[]`},
 		{"export", []string{"--json"}, `{"seq":1}` + "\n" + `{"seq":2}`},
 		{"export", []string{"--ndjson"}, `{"seq":1}`},
 	}

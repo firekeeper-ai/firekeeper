@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/session"
@@ -57,6 +59,47 @@ func (p Period) bucket() time.Duration {
 	}
 }
 
+// ParseQuota reads a quota window as the --quota flag spells it: a period,
+// optionally followed by :N for the window N lengths before the current one
+// ("week", "week:1", "5h:3").
+func ParseQuota(s string) (Period, int, error) {
+	name, back, hasBack := strings.Cut(s, ":")
+	period, err := ParsePeriod(name)
+	if err != nil {
+		return "", 0, fmt.Errorf("window: unknown quota %q (want 5h or week, optionally :N)", s)
+	}
+	if !hasBack {
+		return period, 0, nil
+	}
+	n, err := strconv.Atoi(back)
+	if err != nil || n < 0 || back != strconv.Itoa(n) {
+		return "", 0, fmt.Errorf("window: unknown quota %q (want 5h or week, optionally :N)", s)
+	}
+	return period, n, nil
+}
+
+// maxChartSteps bounds the cumulative chart's points, and with them its
+// memory, however long the range.
+const maxChartSteps = 400
+
+// chartStep is the size of one point on the cumulative chart: the smallest
+// round size that keeps the span within maxChartSteps.
+func chartStep(span time.Duration) time.Duration {
+	for _, step := range []time.Duration{
+		5 * time.Minute, 10 * time.Minute, 15 * time.Minute, 30 * time.Minute,
+		time.Hour, 2 * time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour,
+	} {
+		if span <= step*maxChartSteps {
+			return step
+		}
+	}
+	return (span + maxChartSteps - 1) / maxChartSteps
+}
+
+// MaxRange is the longest range a report covers, so the per-day breakdown
+// stays readable and bounded.
+const MaxRange = 92 * 24 * time.Hour
+
 // Label is the human name of the window.
 func (p Period) Label() string {
 	switch p {
@@ -84,6 +127,9 @@ const (
 	BasisLimits Basis = "provider_reset"
 	// BasisRolling: no reset time was known, so the window is the last Length.
 	BasisRolling Basis = "rolling"
+	// BasisRange: the caller gave the bounds; the report is not a quota
+	// window.
+	BasisRange Basis = "range"
 )
 
 // Tokens are summed token counts. Total is Input+Output+Cache. CacheRead
@@ -144,21 +190,33 @@ type Bucket struct {
 type Report struct {
 	GeneratedAt time.Time           `json:"generated_at"`
 	Provider    transcript.Provider `json:"provider"`
-	Period      Period              `json:"period"`
-	Basis       Basis               `json:"basis"`
-	Start       time.Time           `json:"window_start"`
-	End         time.Time           `json:"window_end"`
+	// Period is empty for a range.
+	Period Period    `json:"period,omitempty"`
+	Basis  Basis     `json:"basis"`
+	Start  time.Time `json:"window_start"`
+	End    time.Time `json:"window_end"`
 	// UsedPercent is the provider's own figure when it reported one.
 	UsedPercent *float64  `json:"used_percent"`
 	Total       Tokens    `json:"tokens"`
 	Sessions    []Session `json:"sessions"`
 	ByModel     []Group   `json:"by_model"`
 	ByProject   []Group   `json:"by_project"`
-	// Hourly is filled for the 5-hour window, Daily for the weekly one.
+	// Previous is how many whole windows before the current one this is;
+	// 0 is the current window.
+	Previous int `json:"previous,omitempty"`
+	// Hourly is filled for the 5-hour window and ranges up to two days,
+	// Daily for the weekly window and longer ranges.
 	Hourly []Bucket `json:"hourly,omitempty"`
 	Daily  []Bucket `json:"daily,omitempty"`
 	// Notes carry limitations, such as sessions that could not be read.
 	Notes []string `json:"notes"`
+
+	// bucket is the size of one Hourly or Daily entry.
+	bucket time.Duration
+	// steps holds tokens per model for each step of the window, for the
+	// cumulative chart.
+	step  time.Duration
+	steps []map[string]int64
 }
 
 // Options picks the provider and window.
@@ -170,9 +228,15 @@ type Options struct {
 	// now. UsedPercent is passed through to the report.
 	ResetsAt    time.Time
 	UsedPercent *float64
-	// Start and End override the provider/reset-derived bounds.
+	// Start and End, when either is set, make the report a range instead of
+	// a quota window. A missing Start is one Period length before End; a
+	// missing End is now.
 	Start time.Time
 	End   time.Time
+	// Previous, when positive, reviews the window that many lengths before
+	// the current one. The provider's UsedPercent is current only, so it is
+	// dropped.
+	Previous int
 }
 
 // Bounds returns the window for now and an optional reset time.
@@ -206,10 +270,23 @@ func Build(ctx context.Context, now time.Time, opts Options) (Report, error) {
 		} else {
 			end = opts.End
 		}
-		basis = BasisRolling
+		basis = BasisRange
+		opts.Period, opts.Previous, opts.UsedPercent = "", 0, nil
+	}
+	if end.Sub(start) > MaxRange {
+		return Report{}, fmt.Errorf("window: range is longer than %d days", MaxRange/(24*time.Hour))
+	}
+	if opts.Previous > 0 {
+		shift := time.Duration(opts.Previous) * opts.Period.Length()
+		start, end = start.Add(-shift), end.Add(-shift)
+		opts.UsedPercent = nil
 	}
 	report := newReport(now, opts.Provider, opts.Period, basis, start, end)
 	report.UsedPercent = opts.UsedPercent
+	report.Previous = max(opts.Previous, 0)
+	if report.Previous > 0 && basis == BasisLimits {
+		report.Notes = append(report.Notes, "earlier windows are counted back from the current reset, one window length at a time; a provider that starts a window at first use may have had other bounds")
+	}
 
 	metas, err := enumerator.Enumerate(ctx, reader.EnumerateOptions{ModifiedAfter: start})
 	var warning *session.Warning
@@ -255,22 +332,33 @@ func newReport(now time.Time, provider transcript.Provider, period Period, basis
 		Start: start.UTC(), End: end.UTC(),
 		Sessions: []Session{}, ByModel: []Group{}, ByProject: []Group{}, Notes: []string{},
 	}
-	size := period.bucket()
+	span := r.End.Sub(r.Start)
+	r.bucket = period.bucket()
+	if basis == BasisRange {
+		r.bucket = time.Hour
+		if span > 48*time.Hour {
+			r.bucket = 24 * time.Hour
+		}
+	}
 	var buckets []Bucket
-	for at := r.Start; at.Before(r.End); at = at.Add(size) {
+	for at := r.Start; at.Before(r.End); at = at.Add(r.bucket) {
 		buckets = append(buckets, Bucket{Start: at})
 	}
-	if period == PeriodWeek {
+	if r.bucket == 24*time.Hour {
 		r.Daily = buckets
 	} else {
 		r.Hourly = buckets
+	}
+	if span > 0 {
+		r.step = chartStep(span)
+		r.steps = make([]map[string]int64, (span+r.step-1)/r.step)
 	}
 	return r
 }
 
 // buckets is the over-time breakdown for the report's period.
 func (r *Report) buckets() []Bucket {
-	if r.Period == PeriodWeek {
+	if r.Daily != nil {
 		return r.Daily
 	}
 	return r.Hourly
@@ -295,13 +383,13 @@ func (a *accumulator) session(meta session.Meta, events []transcript.Event) {
 	}
 	models := map[string]*Tokens{}
 	var activity []Bucket
-	if size := a.report.Period.bucket(); size > 0 {
-		for _, b := range a.report.buckets() {
-			activity = append(activity, Bucket{Start: b.Start})
-		}
+	for _, b := range a.report.buckets() {
+		activity = append(activity, Bucket{Start: b.Start})
 	}
 	for _, e := range events {
-		if e.TS == nil || e.TS.Before(a.report.Start) || !e.TS.Before(a.report.End) {
+		// An event stamped after now (a skewed clock) is left out, so the
+		// totals match the chart, which stops at now.
+		if e.TS == nil || e.TS.Before(a.report.Start) || !e.TS.Before(a.report.End) || e.TS.After(a.report.GeneratedAt) {
 			continue
 		}
 		ts := e.TS.UTC()
@@ -321,7 +409,7 @@ func (a *accumulator) session(meta session.Meta, events []transcript.Event) {
 		row.Tokens.Add(e.Tokens)
 		a.report.Total.Add(e.Tokens)
 		buckets := a.report.buckets()
-		if i := int(ts.Sub(a.report.Start) / a.report.Period.bucket()); i >= 0 && i < len(buckets) {
+		if i := int(ts.Sub(a.report.Start) / a.report.bucket); i >= 0 && i < len(buckets) {
 			buckets[i].Tokens.Add(e.Tokens)
 			activity[i].Tokens.Add(e.Tokens)
 		}
@@ -332,6 +420,12 @@ func (a *accumulator) session(meta session.Meta, events []transcript.Event) {
 			}
 			add(a.models, model, e.Tokens)
 			add(models, model, e.Tokens)
+			if i := int(ts.Sub(a.report.Start) / a.report.step); i >= 0 && i < len(a.report.steps) {
+				if a.report.steps[i] == nil {
+					a.report.steps[i] = map[string]int64{}
+				}
+				a.report.steps[i][model] += transcript.TotalTokens(e.Tokens)
+			}
 			add(a.projects, emptyOr(row.Project, "unknown"), e.Tokens)
 		}
 	}

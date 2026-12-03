@@ -98,7 +98,7 @@
       <li><strong>Processes:</strong> every running agent with its project, branch, model, and state: working, waiting, or needing your input.</li>
       <li><strong>Conversation:</strong> press <kbd>c</kbd> to read a session's chat as it happens, and <kbd>s</kbd> to jump to the terminal it runs in.</li>
       <li><strong>Overview and Usage:</strong> token history from your agents' local files, plus the 5-hour and weekly limits where a provider reports them.</li>
-      <li><strong>Scripting:</strong> <code>firekeeper snapshot --json</code> prints every discovered session, and <code>firekeeper window</code> breaks the current 5-hour or weekly window down by session.</li>
+      <li><strong>Scripting:</strong> <code>firekeeper snapshot --json</code> prints every discovered session, and <code>firekeeper breakdown</code> breaks a quota window or a time range down by session.</li>
       <li><strong>Read-only:</strong> it never changes your agents' databases, logs, or launch commands, and the dashboard uploads no conversations.</li>
     </ul>
     <p>See <a href="/docs/install/">Install the CLI</a>, then the <a href="/docs/quick-start/">Quick start</a>. Installing the CLI does not install Firekeeper Menu Bar or sign you up for the Hosted dashboard. The CLI is also what connects a machine to the web dashboard, described <a href="#web-dashboard">below</a>.</p>
