@@ -28,15 +28,42 @@ type Pace struct {
 	UsedPercent *float64
 }
 
+// maxTickLabels is how many time labels fit under the chart.
+const maxTickLabels = 8
+
+// levels returns round token counts for gridlines below scale: multiples of
+// 1, 2 or 5 times a power of ten, about four of them, never 0 or scale
+// itself, so no level repeats a total shown elsewhere.
+func levels(scale int64) []int64 {
+	if scale < 4 {
+		return nil
+	}
+	// The smallest round step that gives at most four levels.
+	var step int64
+	for mag := int64(1); step == 0; mag *= 10 {
+		for _, m := range []int64{1, 2, 5} {
+			if m*mag*4 >= scale {
+				step = m * mag
+				break
+			}
+		}
+	}
+	var out []int64
+	for n := step; n < scale; n += step {
+		out = append(out, n)
+	}
+	return out
+}
+
 // minPaceElapsed is the share of a window that must have passed before a
 // pace is shown; earlier, one busy hour would project far past any limit.
 const minPaceElapsed = 1.0 / 7
 
 // Pace projects the total at the window end from the rate since its start.
-// It is nil for a window that has ended, or one too young to tell.
+// It is nil for a range, a window that has ended, or one too young to tell.
 func (r Report) Pace() *Pace {
 	span, elapsed := r.End.Sub(r.Start), r.GeneratedAt.Sub(r.Start)
-	if span <= 0 || elapsed <= 0 || elapsed >= span || r.Total.Total <= 0 ||
+	if r.Basis == BasisRange || span <= 0 || elapsed <= 0 || elapsed >= span || r.Total.Total <= 0 ||
 		float64(elapsed) < float64(span)*minPaceElapsed {
 		return nil
 	}
@@ -62,6 +89,13 @@ type cumTick struct {
 	X     string
 }
 
+// cumLevel is one horizontal gridline, labelled with a round token count.
+type cumLevel struct {
+	Label string
+	Y     string
+	Top   template.CSS
+}
+
 type cumHit struct {
 	X, W  string
 	Title string
@@ -71,8 +105,10 @@ type cumChart struct {
 	Layers []cumLayer
 	Ticks  []cumTick
 	Hits   []cumHit
-	// Scale is the token count at the top of the chart.
-	Scale int64
+	// Scale is the token count at the top of the chart; Levels mark round
+	// counts below it.
+	Scale  int64
+	Levels []cumLevel
 	// NowX and NowLeft place the "now" marker; empty when now is outside
 	// the window. FutureW is the width of the shaded rest of the window.
 	NowX, FutureW string
@@ -125,7 +161,7 @@ func cumulativeChart(r Report) cumChart {
 	}
 
 	// Running totals at the end of each step, up to now.
-	step := r.Period.step()
+	step := r.step
 	last := r.End
 	if r.GeneratedAt.Before(last) {
 		last = r.GeneratedAt
@@ -162,6 +198,13 @@ func cumulativeChart(r Report) cumChart {
 	}
 	y := func(n int64) float64 {
 		return chartH - float64(n)/float64(c.Scale)*(chartH-chartTop)
+	}
+	for _, n := range levels(c.Scale) {
+		c.Levels = append(c.Levels, cumLevel{
+			Label: count(n),
+			Y:     fmt.Sprintf("%.1f", y(n)),
+			Top:   template.CSS(fmt.Sprintf("top:%.2f%%", y(n)/chartH*100)),
+		})
 	}
 
 	// Stack bottom-up: the busiest model sits on the baseline.
@@ -202,10 +245,12 @@ func cumulativeChart(r Report) cumChart {
 	}
 
 	// Ticks and hover targets follow the report's day or hour buckets.
+	// Long ranges label every few buckets so the labels do not collide.
 	buckets, layout := r.buckets(), "15:04"
-	if r.Period == PeriodWeek {
+	if r.Daily != nil {
 		layout = "Mon 2"
 	}
+	every := (len(buckets) + maxTickLabels - 1) / maxTickLabels
 	var through int64
 	for i, bucket := range buckets {
 		bx := x(bucket.Start)
@@ -213,11 +258,13 @@ func cumulativeChart(r Report) cumChart {
 		if i+1 < len(buckets) {
 			next = buckets[i+1].Start
 		}
-		c.Ticks = append(c.Ticks, cumTick{
-			Label: bucket.Start.Format(layout),
-			Left:  template.CSS(fmt.Sprintf("left:%.2f%%", bx/chartW*100)),
-			X:     fmt.Sprintf("%.1f", bx),
-		})
+		if i%every == 0 {
+			c.Ticks = append(c.Ticks, cumTick{
+				Label: bucket.Start.Format(layout),
+				Left:  template.CSS(fmt.Sprintf("left:%.2f%%", bx/chartW*100)),
+				X:     fmt.Sprintf("%.1f", bx),
+			})
+		}
 		through += bucket.Tokens.Total
 		title := fmt.Sprintf("%s to %s: %s tokens, %s so far",
 			bucket.Start.Format("Jan 2 15:04"), next.Format("Jan 2 15:04"),

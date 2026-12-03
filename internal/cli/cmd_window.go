@@ -86,14 +86,35 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		prov = p
 		return nil
 	})
-	weekly := fs.Bool("week", false, "review the weekly window instead of the 5-hour one")
+	quota, quotaSet := window.PeriodFiveHour, false
+	previous := 0
+	fs.Func("quota", "review the provider's quota `window`: 5h or week, with -N for N windows back (week-1 is the last full week; default 5h)", func(value string) error {
+		p, n, err := window.ParseQuota(value)
+		if err != nil {
+			return err
+		}
+		quota, previous, quotaSet = p, n, true
+		return nil
+	})
+	weekly := fs.Bool("week", false, "same as --quota week")
 	asJSON := fs.Bool("json", false, "print the breakdown as JSON")
 	htmlPath := fs.String("html", "", "write the breakdown as a standalone HTML page to `file` and print its file:// URL")
 	allProviders := fs.Bool("all", false, "combine all providers")
-	since := fs.String("since", "", "review a duration ending now (for example 24h or 7d)")
+	now := windowNow()
+	var ages []ageBound
+	fs.Func("mtime", "review a range by age in days, like find: -7 within the last 7 days, +7 more than 7 days ago, 7 between 7 and 8 days ago; repeat to narrow", func(value string) error {
+		b, err := parseAge(value, 24*time.Hour, now)
+		ages = append(ages, b)
+		return err
+	})
+	fs.Func("mmin", "like --mtime, in minutes", func(value string) error {
+		b, err := parseAge(value, time.Minute, now)
+		ages = append(ages, b)
+		return err
+	})
+	since := fs.String("since", "", "review a duration ending now (for example 24h or 168h)")
 	from := fs.String("from", "", "start of the review range (RFC3339)")
 	to := fs.String("to", "", "end of the review range (RFC3339)")
-	previous := fs.Int("previous", 0, "review the window `n` windows before the current one (1 is the last full window)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -106,6 +127,18 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	}
 	if *asJSON && *htmlPath != "" {
 		fmt.Fprintln(stderr, "firekeeper window: use --json or --html, not both")
+		return 2
+	}
+	if *weekly {
+		if quotaSet {
+			fmt.Fprintln(stderr, "firekeeper window: use --quota or --week, not both")
+			return 2
+		}
+		quota, quotaSet = window.PeriodWeek, true
+	}
+	ranged := len(ages) > 0 || *since != "" || *from != "" || *to != ""
+	if ranged && quotaSet {
+		fmt.Fprintln(stderr, "firekeeper window: use --quota for a provider's quota window or --mtime, --mmin, --since, --from and --to for a range, not both")
 		return 2
 	}
 	var rangeStart, rangeEnd time.Time
@@ -123,8 +156,8 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "firekeeper window: duration must be positive")
 			return 2
 		}
-		rangeStart = windowNow().Add(-d)
-		rangeEnd = windowNow()
+		rangeStart = now.Add(-d)
+		rangeEnd = now
 	}
 	if *from != "" {
 		t, err := time.Parse(time.RFC3339, *from)
@@ -142,22 +175,24 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 		}
 		rangeEnd = t
 	}
-	if *previous < 0 {
-		fmt.Fprintln(stderr, "firekeeper window: --previous must not be negative")
-		return 2
-	}
-	if *previous > 0 && (*since != "" || *from != "" || *to != "") {
-		fmt.Fprintln(stderr, "firekeeper window: use --previous or --since/--from/--to, not both")
-		return 2
+	if len(ages) > 0 {
+		var err error
+		if rangeStart, rangeEnd, err = narrowRange(rangeStart, rangeEnd, now, ages); err != nil {
+			fmt.Fprintf(stderr, "firekeeper window: %v\n", err)
+			return 2
+		}
 	}
 	if !rangeStart.IsZero() && !rangeEnd.IsZero() && rangeStart.After(rangeEnd) {
 		fmt.Fprintln(stderr, "firekeeper window: --from must be before --to")
 		return 2
 	}
-	period := window.PeriodFiveHour
+	if !rangeStart.IsZero() && !rangeEnd.IsZero() && rangeEnd.Sub(rangeStart) > window.MaxRange {
+		fmt.Fprintf(stderr, "firekeeper window: a range can be at most %d days\n", window.MaxRange/(24*time.Hour))
+		return 2
+	}
+	period := quota
 	timeout := time.Minute
-	if *weekly {
-		period = window.PeriodWeek
+	if period == window.PeriodWeek || rangeEnd.Sub(rangeStart) > 24*time.Hour {
 		timeout = 3 * time.Minute // a week of transcripts is a lot more to read
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -168,12 +203,15 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	}
 	reports := make([]window.Report, 0, len(providers))
 	for _, p := range providers {
-		opts := window.Options{Provider: p, Period: period, Start: rangeStart, End: rangeEnd, Previous: *previous}
-		// A failed limits request only costs the exact reset time.
-		if w := providerWindowLimits(ctx, p, period); w != nil {
-			opts.ResetsAt = w.ResetsAt
-			used := w.UsedPercent
-			opts.UsedPercent = &used
+		opts := window.Options{Provider: p, Period: period, Start: rangeStart, End: rangeEnd, Previous: previous}
+		// A failed limits request only costs the exact reset time. A range
+		// is not a quota window, so it never asks.
+		if !ranged {
+			if w := providerWindowLimits(ctx, p, period); w != nil {
+				opts.ResetsAt = w.ResetsAt
+				used := w.UsedPercent
+				opts.UsedPercent = &used
+			}
 		}
 		report, err := windowBuild(ctx, windowNow(), opts)
 		if err == nil {

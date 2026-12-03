@@ -179,18 +179,29 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   reply timing, activity rhythm, and token totals; providers or sessions it
   cannot read are skipped and listed in `notes`. It emits no prompt text and never uploads anything; token
   totals are not billed-cost estimates.
-  `firekeeper window` breaks the window down by session, model and hour (`--json`,
-  or `--html FILE` for a standalone page; `--provider` picks the harness).
-  Add `--week` for the weekly window, broken down by day. Claude and Codex
-  windows end at the provider's own reset time and carry its `used_percent`;
-  other providers, and `--all` entries without a quota source, use a rolling
-  window. `--previous N` reviews the window N lengths before the current one
-  (`--week --previous 1` is the last full week), counted back from that reset;
-  a provider that starts a window at first use may have had other bounds, and
-  `used_percent` is left out. The HTML page charts the running total by model
-  from the window start to its end, with the pace so far projected to the
-  reset; the text and `--json` output carry `previous` and the text shows the
-  pace. Token totals add `cache_read` and `cache_write` when the transcript
+  `firekeeper window` breaks usage down by session, model and hour or day
+  (`--json`, or `--html FILE` for a standalone page; `--provider` picks the
+  harness). It reviews either a quota window or a time range, never both:
+  - `--quota 5h` (the default) or `--quota week` is the provider's quota
+    window. Claude and Codex windows end at the provider's own reset time and
+    carry its `used_percent`; other providers, and `--all` entries without a
+    quota source, use a rolling window. Add `-N` for the window N lengths
+    before the current one (`--quota week-1` is the last full week), counted
+    back from that reset; a provider that starts a window at first use may
+    have had other bounds, and `used_percent` is left out. `--week` is the
+    same as `--quota week`.
+  - `--mtime` and `--mmin` pick a range by age, like `find`, in days or
+    minutes: `-7` is within the last 7, `+7` more than 7 ago, and `7` between
+    7 and 8 ago. Repeat them to narrow (`--mtime -14 --mtime +7` is the week
+    before last); `+N` alone needs a start. `--since DURATION`, `--from` and
+    `--to` (RFC3339) also make a range. A range has `basis` `range`, no
+    `period` or `used_percent`, is at most 92 days, and breaks down by hour
+    up to two days and by day beyond.
+
+  The HTML page charts the running total by model from the start to the end;
+  for the current quota window it also projects the pace so far to the reset,
+  which the text output prints too. `--json` carries `previous` for an
+  earlier quota window. Token totals add `cache_read` and `cache_write` when the transcript
   splits the cache.
   `firekeeper recent [--json] [--limit N] [--since DUR] [--provider P] [--project NAME]`
   lists recent sessions locally, newest first. It defaults to 10 sessions from
