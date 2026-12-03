@@ -102,18 +102,11 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	allProviders := fs.Bool("all", false, "combine all providers")
 	now := windowNow()
 	var ago time.Duration
-	agoFlag := func(unit time.Duration) func(string) error {
-		return func(value string) error {
-			if ago != 0 {
-				return errors.New("give --mtime or --mmin once")
-			}
-			d, err := parseAgo(value, unit)
-			ago = d
-			return err
-		}
-	}
-	fs.Func("mtime", "review the last `N` days", agoFlag(24*time.Hour))
-	fs.Func("mmin", "review the last `N` minutes", agoFlag(time.Minute))
+	fs.Func("mtime", "review the range ending now, `N` long: 7d, 12h, 90m or 2w (a bare number is days)", func(value string) error {
+		d, err := parseAgo(value)
+		ago = d
+		return err
+	})
 	since := fs.String("since", "", "review a duration ending now (for example 24h or 168h)")
 	from := fs.String("from", "", "start of the review range (RFC3339)")
 	to := fs.String("to", "", "end of the review range (RFC3339)")
@@ -140,7 +133,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	}
 	ranged := ago != 0 || *since != "" || *from != "" || *to != ""
 	if ranged && quotaSet {
-		fmt.Fprintln(stderr, "firekeeper window: use --quota for a provider's quota window or --mtime, --mmin, --since, --from and --to for a range, not both")
+		fmt.Fprintln(stderr, "firekeeper window: use --quota for a provider's quota window or --mtime, --since, --from and --to for a range, not both")
 		return 2
 	}
 	var rangeStart, rangeEnd time.Time
@@ -179,7 +172,7 @@ func runWindow(args []string, stdout, stderr io.Writer) int {
 	}
 	if ago != 0 {
 		if *since != "" || *from != "" || *to != "" {
-			fmt.Fprintln(stderr, "firekeeper window: use --mtime or --mmin, or --since or --from/--to for a custom range, not both")
+			fmt.Fprintln(stderr, "firekeeper window: use --mtime, or --since or --from/--to for a custom range, not both")
 			return 2
 		}
 		rangeStart, rangeEnd = now.Add(-ago), now

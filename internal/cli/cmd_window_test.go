@@ -56,10 +56,11 @@ func TestWindowRejectsBadInput(t *testing.T) {
 		{[]string{"--mtime", "-7"}, "positive whole number"},
 		{[]string{"--mtime", "+7"}, "positive whole number"},
 		{[]string{"--mtime", "0"}, "positive whole number"},
-		{[]string{"--mtime", "7", "--mmin", "30"}, "once"},
+		{[]string{"--mtime", "7s"}, "positive whole number"},
+		{[]string{"--mmin", "30"}, "not defined"},
 		{[]string{"--mtime", "7", "--from", "2026-11-01T00:00:00Z"}, "custom range, not both"},
 		{[]string{"--mtime", "365"}, "at most 92 days"},
-		{[]string{"--mmin", "99999999999999999999"}, "positive whole number"},
+		{[]string{"--mtime", "99999999999999999999m"}, "positive whole number"},
 	} {
 		var out, errb bytes.Buffer
 		if code := runWindow(test.args, &out, &errb); code != 2 || !strings.Contains(errb.String(), test.stderr) {
@@ -317,7 +318,7 @@ func TestWindowQuotaBackPassesResetAndCount(t *testing.T) {
 	}
 }
 
-// --mtime and --mmin make a range of the last N days or minutes, with no
+// --mtime makes a range of the last N days, hours, minutes or weeks, with no
 // quota request, since a range is not a quota window.
 func TestWindowAgeRanges(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
@@ -330,7 +331,9 @@ func TestWindowAgeRanges(t *testing.T) {
 		start, end time.Time
 	}{
 		{[]string{"--mtime", "7"}, now.Add(-7 * day), now},
-		{[]string{"--mmin", "90"}, now.Add(-90 * time.Minute), now},
+		{[]string{"--mtime", "7d"}, now.Add(-7 * day), now},
+		{[]string{"--mtime", "90m"}, now.Add(-90 * time.Minute), now},
+		{[]string{"--mtime", "2w"}, now.Add(-14 * day), now},
 		{[]string{"--from", "2026-11-18T12:00:00Z", "--to", "2026-11-25T12:00:00Z"}, now.Add(-14 * day), now.Add(-7 * day)},
 	} {
 		stubWindow(t)

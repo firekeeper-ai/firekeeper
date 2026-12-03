@@ -190,8 +190,9 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
     back from that reset; a provider that starts a window at first use may
     have had other bounds, and `used_percent` is left out. `--week` is the
     same as `--quota week`.
-  - `--mtime N` is the last N days and `--mmin N` the last N minutes, ending
-    now. For a range that ends earlier, use `--from` and `--to` (RFC3339);
+  - `--mtime` is the range ending now, as a whole number with an optional
+    unit: `7d`, `12h`, `90m` or `2w`; a bare number is days, as in `find`.
+    For a range that ends earlier, use `--from` and `--to` (RFC3339);
     `--since DURATION` is the last DURATION. A range has `basis` `range`, no
     `period` or `used_percent`, is at most 92 days, and breaks down by hour
     up to two days and by day beyond.
