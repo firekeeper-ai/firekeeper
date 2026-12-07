@@ -234,6 +234,23 @@ tabs in one window you land in the right window and pick the tab yourself.
 Windows may refuse to bring a window forward when Firekeeper is not the
 foreground program.
 
+`firekeeper focus --pid N [--json]` does the same switch from outside the
+dashboard, for programs such as a tray app that read sessions from
+`snapshot --json` and pass a session's `pid`. It is Windows only. It exits 0
+when it raised a window, 1 when it did not, and 2 for a missing or invalid
+`--pid`. With `--json` it prints the outcome either way:
+
+```json
+{"app": "Windows Terminal", "focused": true, "pid": 4242, "schema_version": "1"}
+```
+
+On failure `focused` is `false`, `error` holds the message, and `reason` is
+`no_window` (no program above the process owns a visible window, as for an
+agent started by a desktop app), `unsupported` (not Windows), or `failed`.
+A program calling it from the background should first allow the CLI to take
+the foreground (`AllowSetForegroundWindow`), or Windows may only flash the
+taskbar button.
+
 ### Usage
 
 | Key | Action |

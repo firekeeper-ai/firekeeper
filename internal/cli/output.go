@@ -76,6 +76,12 @@ func schemaFor(command string, ndjson bool) map[string]any {
 		properties["enabled"] = map[string]any{"type": "boolean"}
 		properties["signed_in"] = map[string]any{"type": "boolean"}
 		addArray("windows")
+	case "focus":
+		properties["pid"] = map[string]any{"type": "integer"}
+		properties["focused"] = map[string]any{"type": "boolean"}
+		addString("app")
+		addString("reason")
+		addString("error")
 	case "whoami":
 		addString("server")
 		addString("account")
