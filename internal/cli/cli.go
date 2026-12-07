@@ -37,6 +37,7 @@ var subcommands = []subcommand{
 	{"otel-reconcile", "experimental: compare an otel-listen file with transcript totals", runOtelReconcile},
 	{"telemetry", "opt-in Claude Code usage listener: enable, disable, status", runTelemetry},
 	{"window", "break the current 5-hour or weekly window down by session (--provider, --week, --json, --html FILE)", runWindow},
+	{"focus", "raise the terminal window hosting a session's process (--pid, --json; Windows)", runFocus},
 	{"claude-limits", "Claude 5-hour and weekly limits, on by default (enable, disable, status)", runClaudeLimits},
 	{"install-font", "install the logo font the dashboard uses (--remove to undo)", runInstallFont},
 	{"version", "print the version, commit and build date (also --version)", runVersion},

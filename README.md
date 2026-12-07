@@ -192,6 +192,10 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   `--provider` can be repeated. Project names match exactly. Available model,
   assistant turns, and token totals come from the full transcript and may be
   incomplete. Its historical state is `ENDED`, not a live process check.
+  On Windows, `firekeeper focus --pid N [--json]` raises the terminal window
+  hosting a session's process, as the dashboard's switch does, for programs
+  that drive Firekeeper from outside a terminal (see the
+  [reference](docs/reference.md#processes)).
   JSON output includes `schema_version`; array responses have a named top-level
   collection. `snapshot`, `recent`, and `export` support `--ndjson`, and
   `firekeeper <command> --schema` prints the output schema.
