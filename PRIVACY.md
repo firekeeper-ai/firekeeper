@@ -10,6 +10,7 @@ on how you use it:
 | --- | --- |
 | The terminal dashboard (`firekeeper`) | Session data stays on your machine. Update checks and provider usage lookups contact the services listed in section 1.3. |
 | `telemetry`, `otel-listen`, and `otel-reconcile` | Nobody. The listener accepts Claude Code's telemetry on 127.0.0.1 and writes usage counts to a file on this machine. It does not upload them. |
+| `graph` | Nobody. The command prints a Mermaid diagram from local Codex history. It includes agent names, roles, thread IDs, and available session titles and final-reply excerpts. Use `--no-text` to omit titles and excerpts. |
 | Uploading to a server (`report`, `backfill`, `daemon`) | The operator of the server you configure, under their own privacy notice. The Software never sends session data anywhere else, and I receive nothing from it. |
 
 A dashboard server is separate software with its own terms and privacy notice.

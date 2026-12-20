@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -129,7 +130,7 @@ func TestEnumerateForkedSubagents(t *testing.T) {
 
 	rows := []threadRow{
 		{ID: cliRow, CWD: "/fork", Branch: "main", CreatedMS: day(2).UnixMilli(), Source: "cli"},
-		{ID: oldRow, CWD: "/fork", Branch: "main", CreatedMS: day(2).UnixMilli()},
+		{ID: oldRow, CWD: "/fork", Branch: "main", Model: "gpt-5", CreatedMS: day(2).UnixMilli()},
 	}
 	source := &Source{CodexHome: home, run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
 		if strings.HasPrefix(args[3], "PRAGMA") {
@@ -250,4 +251,19 @@ func TestEnumerateForkedFrom(t *testing.T) {
 			t.Errorf("%s: parent %q forked from %q, want %q %q", tc.id, m.ParentID, m.ForkedFromID, tc.parent, tc.forked)
 		}
 	}
+}
+
+func FuzzCodexHeadSpawn(f *testing.F) {
+	f.Add(`{"type":"session_meta","payload":{"id":"a","source":{"subagent":{"thread_spawn":{"parent_thread_id":"b"}}}}}`)
+	f.Fuzz(func(t *testing.T, line string) {
+		// A later copied header must never override the rollout's own spawn.
+		input := `{"type":"session_meta","payload":{"id":"own","source":"cli"}}` + "\n" + line
+		s := Source{open: func(string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(input)), nil
+		}}
+		h, err := s.readHead("", "own")
+		if err != nil || h.spawn.ParentID != "" {
+			t.Fatal("lost own header or accepted a copied spawn")
+		}
+	})
 }

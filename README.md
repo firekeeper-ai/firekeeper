@@ -217,6 +217,11 @@ Codex subagents (spawned threads and the guardian review) are listed as `└─ 
 rows under the Codex session that owns them. Selecting a subagent row selects
 its runtime, so `s` switches to that runtime's terminal.
 
+To see who spawned whom and what each agent reported, run
+`firekeeper graph SESSION_ID > agents.mmd` and open the file in a Mermaid
+viewer. Use any Codex thread in the tree, or omit the ID inside Codex when
+`CODEX_THREAD_ID` is set. [Graph options and examples](docs/reference.md#codex-agent-graphs).
+
 A Claude Code session that has subagents warns that its token total is likely
 low: background summary calls are not written to the transcript. The warning
 has no count. See the

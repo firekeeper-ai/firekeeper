@@ -40,10 +40,10 @@ type threadRow struct {
 
 // Enumerate lists every rollout under sessions/*/*/*/ and archived_sessions/.
 // Metadata comes from the threads table of state_5.sqlite, read with
-// sqlite3 -readonly. Only when a row is missing the working directory,
-// branch, model, or start time is the rollout opened, and then only its first
-// reader.HeadBytes are read. A thread with rollouts in both places is
-// listed once, from the most recently modified file.
+// sqlite3 -readonly, and the rollout header. Missing fields are filled from
+// the first reader.HeadBytes, extending the budget for a long first record
+// up to session.RolloutMetaHeadBytes. A thread with rollouts in both places
+// is listed once, from the most recently modified file.
 func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([]session.Meta, error) {
 	home, err := s.codexHome()
 	if err != nil {
@@ -140,8 +140,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 				bad++
 				continue
 			}
-			// A first line longer than the head (a large session_meta) leaves
-			// no header; it is read on its own below.
+
 			headRead = h.sawMeta
 			if h.forkedKnown {
 				forkedFrom = h.forkedFrom
@@ -164,6 +163,9 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 		if !headRead {
 			if own, ok := s.readOwnMeta(c.path, c.id); ok {
 				forkedFrom = own.ForkedFromID
+				if !sourceKnown {
+					setSpawn(&meta, own.Spawn)
+				}
 			}
 		}
 		if forkedFrom != "" && forkedFrom != meta.ID {
@@ -329,7 +331,7 @@ type head struct {
 	sawMeta bool
 }
 
-// readHead decodes the first reader.HeadBytes of a rollout. It is
+// readHead decodes the bounded head of a rollout. It is
 // corrupt when no complete line there is a JSON object.
 //
 // A forked rollout embeds copies of the source thread's session_meta lines
@@ -346,8 +348,16 @@ func (s *Source) readHead(path, id string) (head, error) {
 		return head{}, err
 	}
 	defer file.Close()
-	scanner := bufio.NewScanner(io.LimitReader(file, reader.HeadBytes))
-	scanner.Buffer(make([]byte, 0, 64<<10), reader.HeadBytes)
+	// A large session_meta can fill the usual head budget on its own.
+	// Finish that first line so its cwd and spawn source remain available.
+	r := bufio.NewReader(io.LimitReader(file, session.RolloutMetaHeadBytes))
+	firstLine, err := r.ReadBytes('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return head{}, err
+	}
+	rest := io.LimitReader(r, max(0, int64(reader.HeadBytes-len(firstLine))))
+	scanner := bufio.NewScanner(io.MultiReader(bytes.NewReader(firstLine), rest))
+	scanner.Buffer(make([]byte, 0, 64<<10), max(reader.HeadBytes, len(firstLine)+1))
 	type metaHead struct {
 		cwd, branch string
 		started     time.Time

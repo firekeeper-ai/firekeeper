@@ -22,6 +22,7 @@ type subcommand struct {
 var subcommands = []subcommand{
 	{"snapshot", "print currently discovered sessions (--json, --ndjson)", runSnapshot},
 	{"export", "export local session events (--session, --json or --ndjson, --no-text)", runExport},
+	{"graph", "draw a local Codex agent tree in Mermaid (graph [SESSION_ID] [--no-text])", runGraph},
 	{"turns", "print per-turn transcript metrics without prompt text (SESSION_ID, --provider, --json)", runTurns},
 	{"stats", "print local transcript insights without prompt text (--since, --provider or --all, --project, --json)", runStats},
 	{"report", "upload session metadata and redacted transcripts once", runReport},

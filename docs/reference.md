@@ -310,6 +310,32 @@ effort: it comes from an internal Copilot endpoint that is not a supported
 API and may change or disappear. The local history alone is not an
 account-wide quota.
 
+### Codex agent graphs
+
+`firekeeper graph [SESSION_ID] [--no-text]` prints a top-down Mermaid
+flowchart. Each arrow runs from the spawning thread to its child. Pass the
+root or any descendant to see the whole tree, including siblings and nested
+subagents. To find an ID, run `firekeeper recent --provider codex --json`.
+Inside a Codex shell with `CODEX_THREAD_ID` set, you can omit the ID.
+
+```sh
+firekeeper graph SESSION_ID > agents.mmd
+firekeeper graph SESSION_ID --no-text
+```
+
+Open the file in a local Mermaid viewer, or paste the output into a
+`mermaid` fenced code block in Markdown. Labels show the thread ID, agent
+nickname and role, session title, and an excerpt from the latest final reply
+when available. Firekeeper looks for completed reply records in the last
+256 KiB of each visible rollout. An active agent can appear before it has
+replied. Use `--no-text` to omit titles and reply excerpts.
+
+The graph reads local Codex history, including archived rollouts. It follows
+explicit spawn links and honors repository and config exclusions. User forks
+alone do not create an edge. If a parent is unavailable, the graph starts
+at the highest accessible ancestor. A session without recorded children
+produces a single node.
+
 ### Per-turn transcript metrics
 
 `firekeeper turns SESSION_ID [--provider P] --json` reads the session's local
