@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,8 @@ type chatMessage struct {
 // has been read so polls only parse new lines.
 type chatState struct {
 	open     bool
+	details  bool
+	activity sessionActivity
 	rootPID  int
 	provider event.Provider
 	meta     session.Meta
@@ -56,6 +59,8 @@ type chatState struct {
 }
 
 type chatResultMsg struct {
+	details   bool
+	activity  sessionActivity
 	rootPID   int
 	sessionID string
 	paths     []string
@@ -66,7 +71,10 @@ type chatResultMsg struct {
 	err       error
 }
 
-func (m *model) openChat() tea.Cmd {
+func (m *model) openChat() tea.Cmd    { return m.openProcessSession(false) }
+func (m *model) openDetails() tea.Cmd { return m.openProcessSession(true) }
+
+func (m *model) openProcessSession(details bool) tea.Cmd {
 	if len(m.processGroups) == 0 || m.processCursor >= len(m.processGroups) {
 		return nil
 	}
@@ -93,20 +101,28 @@ func (m *model) openChat() tea.Cmd {
 		},
 		title:   dashProjectName(info) + "/" + dashShortID(info.id),
 		loading: true,
-		follow:  true,
+		details: details,
+		follow:  !details,
 	}
-	return loadChat(m.chat.rootPID, m.chat.meta, nil, nil)
+	return m.chat.load(true)
 }
 
-// loadChat reads transcript events after offsets. With no paths it locates
-// the session's transcript first and reads from the start.
-func loadChat(rootPID int, meta session.Meta, paths []string, offsets map[string]int64) tea.Cmd {
+// load reads new transcript events or starts over on a reload.
+func (c chatState) load(reset bool) tea.Cmd {
+	rootPID, meta := c.rootPID, c.meta
+	paths, offsets := c.paths, c.offsets
+	if reset {
+		paths = nil
+	}
 	return func() tea.Msg {
-		result := chatResultMsg{rootPID: rootPID, sessionID: meta.ID, loadedAt: time.Now()}
+		result := chatResultMsg{details: c.details, rootPID: rootPID, sessionID: meta.ID, loadedAt: time.Now()}
 		source, ok := reader.For(meta.Provider)
 		if !ok {
 			result.err = fmt.Errorf("no transcript reader for %s sessions", meta.Provider)
 			return result
+		}
+		if c.details && len(paths) > 0 {
+			result.activity = sessionActivity{tools: slices.Clone(c.activity.tools), files: slices.Clone(c.activity.files)}
 		}
 		if len(paths) == 0 {
 			located, err := source.Locate(meta)
@@ -126,13 +142,18 @@ func loadChat(rootPID int, meta session.Meta, paths []string, offsets map[string
 			events, next, err := source.Read(path, offsets[path])
 			if err != nil && offsets[path] > 0 {
 				// Truncated or rotated: start over from the beginning.
-				return loadChat(rootPID, meta, nil, nil)()
+				return c.load(true)()
 			}
 			if err != nil {
 				result.err = err
 				return result
 			}
 			result.offsets[path] = next
+			if c.details {
+				for _, e := range events {
+					result.activity.observe(e)
+				}
+			}
 			result.messages = append(result.messages, chatMessages(events)...)
 		}
 		return result
@@ -171,6 +192,11 @@ func (m *model) applyChatResult(msg chatResultMsg) {
 	if !m.chat.open || msg.rootPID != m.chat.rootPID || msg.sessionID != m.chat.meta.ID {
 		return
 	}
+	// A pending chat-only read can finish after the same session was
+	// reopened in details. Its offsets would skip all the earlier activity.
+	if m.chat.details && !msg.details {
+		return
+	}
 	m.chat.loading = false
 	if msg.err != nil {
 		m.chat.err = sanitizeProcessCommand(msg.err.Error())
@@ -181,6 +207,7 @@ func (m *model) applyChatResult(msg chatResultMsg) {
 	if msg.reset {
 		m.chat.messages = nil
 	}
+	m.chat.activity = msg.activity
 	m.chat.paths = msg.paths
 	m.chat.offsets = msg.offsets
 	m.chat.messages = append(m.chat.messages, msg.messages...)
@@ -196,7 +223,7 @@ func (m *model) refreshChat() tea.Cmd {
 		return nil
 	}
 	m.chat.loading = true
-	return loadChat(m.chat.rootPID, m.chat.meta, m.chat.paths, m.chat.offsets)
+	return m.chat.load(false)
 }
 
 func (m model) updateChat(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -204,9 +231,21 @@ func (m model) updateChat(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+c":
 		return m, tea.Quit
-	case "esc", "c", "q", "backspace":
+	case "c":
+		if m.chat.details {
+			m.chat.details = false
+			m.chat.follow = true
+			m.clampChatScroll()
+			return m, nil
+		}
+		fallthrough
+	case "esc", "q", "backspace":
 		m.chat = chatState{}
 		return m, nil
+	case "enter":
+		if m.chat.details {
+			m.chat = chatState{}
+		}
 	case "?":
 		m.helpOpen = true
 	case "up", "k":
@@ -226,10 +265,12 @@ func (m model) updateChat(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		if !m.chat.loading {
 			m.chat.loading = true
-			return m, loadChat(m.chat.rootPID, m.chat.meta, nil, nil)
+			return m, m.chat.load(true)
 		}
 	case "e":
-		return m, m.exportChat()
+		if !m.chat.details {
+			return m, m.exportChat()
+		}
 	case "o":
 		return m, m.openShownExport()
 	}
@@ -244,12 +285,12 @@ func (m *model) scrollChat(delta int) {
 
 func (m *model) clampChatScroll() {
 	maxScroll := max(len(m.chatLines(m.chatInnerWidth()))-m.chatPageRows(), 0)
-	if m.chat.follow || m.chat.scroll >= maxScroll {
+	if m.chat.follow || (!m.chat.details && m.chat.scroll >= maxScroll) {
 		m.chat.scroll = maxScroll
 		m.chat.follow = true
 		return
 	}
-	m.chat.scroll = max(m.chat.scroll, 0)
+	m.chat.scroll = max(0, min(m.chat.scroll, maxScroll))
 }
 
 func (m model) chatInnerWidth() int { return max(m.width-4, 1) }
@@ -260,6 +301,9 @@ func (m model) chatPageRows() int { return max(m.height-chromeRows-2, 1) }
 // chatLines renders every message as a role header followed by its text
 // wrapped to width, with a blank line between messages.
 func (m model) chatLines(width int) []string {
+	if m.chat.details {
+		return m.detailLines(width)
+	}
 	var lines []string
 	assistant := providerName(m.chat.provider)
 	if assistant == "" {
@@ -309,18 +353,22 @@ func (m model) viewChat(contentRows int) string {
 	}
 	var body []string
 	switch {
-	case m.chat.err != "":
+	case !m.chat.details && m.chat.err != "":
 		body = []string{dashPaint("Chat history unavailable: "+m.chat.err, dashRed, false)}
-	case len(m.chat.messages) == 0 && m.chat.loading:
+	case !m.chat.details && len(m.chat.messages) == 0 && m.chat.loading:
 		body = []string{dashPaint("Reading transcript…", usageMutedColor, false)}
-	case len(m.chat.messages) == 0:
+	case !m.chat.details && len(m.chat.messages) == 0:
 		body = []string{dashPaint("No user or assistant messages in this session yet.", usageMutedColor, false)}
 	default:
 		lines := m.chatLines(m.chatInnerWidth())
 		start := min(m.chat.scroll, len(lines))
 		body = lines[start:min(start+m.chatPageRows(), len(lines))]
 	}
-	title := "Chat (" + sanitizeProcessCommand(m.chat.title) + ")"
+	title := "Chat"
+	if m.chat.details {
+		title = "Session details"
+	}
+	title += " (" + sanitizeProcessCommand(m.chat.title) + ")"
 	if contentRows < 3 {
 		lines := make([]string, contentRows)
 		for index := range lines {
@@ -338,6 +386,9 @@ func (m model) viewChat(contentRows int) string {
 func (m model) chatFooter() string {
 	if m.terminalStatus != "" {
 		return statusFooter(m.terminalStatus, m.width)
+	}
+	if m.chat.details {
+		return renderFooterKeys([]footerKey{{"esc", "back"}, {"c", "chat"}, {"↑↓", "scroll"}, {"pgup/pgdn", "page"}, {"r", "reload"}}, m.width)
 	}
 	keys := []footerKey{
 		{"↑↓", "scroll"}, {"pgup/pgdn", "page"}, {"g/G", "top/latest"}, {"r", "reload"}, {"e", "export html"}, {"esc", "back"},

@@ -93,12 +93,7 @@ func TestChatOpensWithUserAndAssistantMessages(t *testing.T) {
 func TestChatPicksUpNewMessagesOnPoll(t *testing.T) {
 	m, path := chatTestModel(t)
 	m = openTestChat(t, m)
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	file.WriteString(chatClaudeLine("user", "Thanks, one more change") + chatClaudeLine("assistant", "Done with the change."))
-	file.Close()
+	appendChatFixture(t, path, chatClaudeLine("user", "Thanks, one more change")+chatClaudeLine("assistant", "Done with the change."))
 
 	cmd := m.refreshChat()
 	m = runChatCmd(t, m, cmd)
@@ -332,5 +327,89 @@ func TestChatWrapSanitizesAndWraps(t *testing.T) {
 	}
 	if lines[len(lines)-2] != "" || lines[len(lines)-1] != "last" {
 		t.Fatalf("blank lines not kept: %q", lines)
+	}
+}
+
+func appendChatFixture(t *testing.T, path, content string) {
+	t.Helper()
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = file.WriteString(content)
+	if closeErr := file.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSessionDetailsFollowActivityAndOpenChat(t *testing.T) {
+	m, path := chatTestModel(t)
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if !strings.Contains(ansi.Strip(m.View()), "Chat test") {
+		t.Fatal("metadata missing while loading")
+	}
+	m = runChatCmd(t, m, cmd)
+	appendChatFixture(t, path, `{"type":"assistant","message":{"id":"msg_edit","role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Edit","input":{"file_path":"src/main.go","new_string":"hidden content"}}]}}`+"\n")
+	cmd = m.refreshChat()
+	m = runChatCmd(t, m, cmd)
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"Session details", "PID 42", chatTestSessionID, "Read", "Edit", "Recent edit targets", "src/main.go"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("missing %q in %s", want, view)
+		}
+	}
+	if strings.Contains(view, "hidden content") || strings.Contains(view, "Please add") || strings.Index(view, "Read") < strings.Index(view, "Edit") {
+		t.Fatal("unexpected content or tool order")
+	}
+	m, cmd = sendKeys(t, m, keyRunes('c'))
+	if cmd != nil || !strings.Contains(ansi.Strip(m.View()), "Please add") {
+		t.Fatal("chat did not reuse loaded messages")
+	}
+}
+
+func TestSessionDetailsNarrowAndUnavailable(t *testing.T) {
+	m, _ := chatTestModel(t)
+	m.width, m.height = 30, 10
+	m.processGroups[0].sessions[0].rolloutPath = filepath.Join(t.TempDir(), "missing.jsonl")
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = runChatCmd(t, m, cmd)
+	if !strings.Contains(ansi.Strip(m.View()), "Chat test") {
+		t.Fatal("lost title")
+	}
+	m, _ = sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnd})
+	if !strings.Contains(ansi.Strip(m.View()), "unavailable") {
+		t.Fatal("missing error")
+	}
+	for _, line := range strings.Split(m.View(), "\n") {
+		if ansi.StringWidth(line) > m.width {
+			t.Fatal("overflow")
+		}
+	}
+	m.processGroups[0].sessions[0] = sessionInfo{id: "other", name: "Wrong session"}
+	m, _ = sendKeys(t, m, tea.KeyMsg{Type: tea.KeyHome})
+	if view := ansi.Strip(m.View()); strings.Contains(view, "Wrong session") || !strings.Contains(view, "Chat test") {
+		t.Fatal(view)
+	}
+	m, _ = sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.chat.open || m.activeTab != processesTab {
+		t.Fatal("Esc did not return to processes")
+	}
+}
+
+func TestSessionDetailsIgnoreEarlierChatRead(t *testing.T) {
+	m, _ := chatTestModel(t)
+	earlier := m.openChat()
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEsc}, tea.KeyMsg{Type: tea.KeyEnter})
+	m = runChatCmd(t, m, cmd)
+	m = runChatCmd(t, m, earlier)
+	if len(m.chat.activity.tools) != 1 {
+		t.Fatal("late chat result cleared activity")
+	}
+	m, _ = sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.chat.open {
+		t.Fatal("Enter did not close details")
 	}
 }

@@ -414,12 +414,14 @@ func (m model) openMenu(at cell) model {
 	switch {
 	case m.helpOpen:
 		return m
+	case m.chat.details:
+		items = []menuItem{{"Back", tea.KeyMsg{Type: tea.KeyEsc}}, {"Open chat", keyRunes('c')}, {"Reload transcript", keyRunes('r')}}
 	case m.chat.open:
 		items = []menuItem{{"Back", tea.KeyMsg{Type: tea.KeyEsc}}, {"Reload transcript", keyRunes('r')}, {"Jump to latest", keyRunes('G')}}
 	case target.kind == hitProcess:
 		m.processCursor = target.index
 		m.clampProcessSelection()
-		items = []menuItem{{"Open chat", keyRunes('c')}, {"Switch to terminal", keyRunes('s')}, refresh}
+		items = []menuItem{{"Open chat", keyRunes('c')}, {"Switch to terminal", keyRunes('s')}, {"Session details", tea.KeyMsg{Type: tea.KeyEnter}}, refresh}
 	case target.kind == hitRecent:
 		m.currentRecent().cursor = target.index
 		items = []menuItem{{"Open chat", tea.KeyMsg{Type: tea.KeyEnter}}, {"Resume in new tab", keyRunes('R')}, refresh}

@@ -61,7 +61,7 @@ Shipped clips keep the full recorded window; each media slot's `--ar` matches th
 
 ### 2. `processes-live`, "See what is running"
 - **Where:** first feature section, full width under the copy.
-- **Show:** four sessions, each grouped with its child processes (press `Enter` once to expand one). Over the clip, one session goes `WAITING → ACTIVE → NEEDS INPUT` so all three states in the legend appear. Let the 2-second refresh tick visibly, then move the selection up and down slowly.
+- **Show:** four sessions, each grouped with its child processes (press `Enter` to inspect one and `Esc` to return). Over the clip, one session goes `WAITING → ACTIVE → NEEDS INPUT` so all three states in the legend appear. Let the 2-second refresh tick visibly, then move the selection up and down slowly.
 - **Format:** looping WebM + MP4 + poster.
 - **Aspect / size:** 16:9, **2112×1188**.
 - **Length:** 8–12 s.

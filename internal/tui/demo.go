@@ -119,6 +119,11 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return d, nil
 			}
 		case "enter":
+			if d.model.activeTab == processesTab {
+				_ = d.model.openDetails()
+				d.fillChat()
+				return d, nil
+			}
 			if d.model.activeTab == recentTab {
 				_ = d.model.openRecentChat()
 				d.fillChat()

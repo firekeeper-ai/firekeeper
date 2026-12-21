@@ -249,7 +249,7 @@ func (m *model) openRecentChat() tea.Cmd {
 		loading: true,
 		follow:  true,
 	}
-	return loadChat(0, m.chat.meta, nil, nil)
+	return m.chat.load(true)
 }
 
 // recentLines renders the list as one block centered in width, windowed

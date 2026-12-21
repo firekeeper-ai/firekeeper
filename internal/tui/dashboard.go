@@ -952,15 +952,17 @@ func (m model) processFooter() string {
 		}
 		return renderFooterKeys([]footerKey{{"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"}}, m.width)
 	}
-	keys := []footerKey{{"↑↓", "select"}}
-	if m.dashboardLayout().detail == 0 {
-		keys = append(keys, footerKey{"enter", "expand"})
+	keys := []footerKey{
+		{"↑↓", "select"}, {"enter", "details"}, {"c", "chat"}, {"s", "switch terminal"},
+		{"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"},
 	}
-	keys = append(keys, []footerKey{
-		{"s", "switch terminal"}, {"c", "chat"}, {"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"},
-	}...)
 	_, available := footerVersion(m.width)
-	for _, compact := range []footerKey{{"s", "terminal"}, {"tab", "next"}, {"r", "reload"}} {
+	if m.dashboardLayout().detail == 0 {
+		if expanded := append(keys, footerKey{"space", "expand"}); footerKeysWidth(expanded, 1) <= available {
+			keys = expanded
+		}
+	}
+	for _, compact := range []footerKey{{"s", "terminal"}, {"tab", "next"}, {"s", "jump"}, {"enter", "info"}} {
 		if footerKeysWidth(keys, 1) <= available {
 			break
 		}
