@@ -85,7 +85,7 @@ firekeeper --version</code></pre>
     <p>For Homebrew, follow Homebrew's shell setup instructions if <code>brew</code> itself is missing. For a Go install, add <code>GOBIN</code> (or the <code>bin</code> directory under <code>go env GOPATH</code>) to PATH.</p>
     <h2 id="missing-session">My agent is not in Processes</h2>
     <ol>
-      <li>Confirm that the agent is still running. Processes shows live runtimes, not every saved conversation. Check <a href="/docs/usage/#history">Usage</a> for supported providers' historical sessions.</li>
+      <li>Confirm that the agent is still running. Use <a href="/docs/keyboard/#recent">Recent</a> for saved conversations across agents. Check <a href="/docs/usage/#history">Usage</a> for supported providers' historical sessions.</li>
       <li>Run Firekeeper on the same machine and as the same user as the agent. Windows Firekeeper does not see agents inside WSL; run the Linux build inside WSL instead.</li>
       <li>Wait for the two-second poll or press <kbd>r</kbd>. Check any error or metadata warning shown by the dashboard.</li>
       <li>If you use a custom provider data directory, launch Firekeeper with the same environment override as the agent.</li>
@@ -103,6 +103,8 @@ firekeeper --version</code></pre>
       </tbody>
     </table></div>
     <p>Provider formats can change. Check the <a href="/docs/config/providers/">supported layouts</a>, especially if you run an older Kimi CLI or OpenCode version. Do not copy or modify provider databases to make discovery work.</p>
+    <h3 id="rex-resume">Resume does not open a Rex tab</h3>
+    <p>Start Firekeeper inside a Rex pane. Check that <code>rex whoami --json</code> works there and that the original project directory still exists. If a tab opens but the agent exits, check that you can start that agent from the project directory. After a timeout, check for a new tab before pressing <kbd>R</kbd> again.</p>
     <h2 id="wrong-session">The runtime has missing or wrong details</h2>
     <p>Finding a process and finding its conversation are separate steps. A runtime may be visible before Firekeeper can match metadata. Several agents of the same provider in one directory can also make directory-based matching ambiguous.</p>
     <p>Check the session ID, directory, and the agent's own terminal before acting. Separate project worktrees can make directory-based matches less ambiguous, but are not required. On Windows, Codex matches use directory and recency because open-file discovery is unavailable.</p>

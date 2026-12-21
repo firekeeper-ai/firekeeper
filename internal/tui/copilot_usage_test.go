@@ -160,7 +160,7 @@ func TestCopilotUsageViewShowsLocalHistory(t *testing.T) {
 	view := m.View()
 	plain := ansi.Strip(view)
 	for _, expected := range []string{
-		"[ Usage ]", "[ COPILOT ]", "╭─Plan", "╭─Lifetime", "Allowance: GitHub billing",
+		"[3 Usage]", "[ COPILOT ]", "╭─Plan", "╭─Lifetime", "Allowance: GitHub billing",
 		"AI credits", "0 / 7,000", "7.5", "42", "╭─Tokens by day · model", "2.3M",
 		"CLAUDE SONNET 4.6", "12.5M", "GPT 5", "800.0K",
 	} {

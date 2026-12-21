@@ -424,30 +424,34 @@ func TestTUIStartsOnProcessesAndCyclesOnlyTextViews(t *testing.T) {
 	if m.activeTab != processesTab {
 		t.Fatal("TUI must start on Processes")
 	}
-	for _, key := range []tea.KeyType{tea.KeyTab, tea.KeyShiftTab} {
-		m.codexUsageLoading, m.copilotUsageLoading, m.kimiUsageLoading, m.claudeUsageLoading = false, false, false, false
-		updated, cmd := m.Update(tea.KeyMsg{Type: key})
-		m = updated.(model)
-		if m.activeTab != overviewTab || cmd == nil || !m.codexUsageLoading || !m.claudeUsageLoading {
-			t.Fatal("switching to Overview must refresh every provider")
-		}
-		m.codexUsageLoading = false
-		updated, cmd = m.Update(tea.KeyMsg{Type: key})
-		m = updated.(model)
-		if m.activeTab != usageTab || cmd == nil || !m.codexUsageLoading {
-			t.Fatal("switching to Usage must request usage refresh")
-		}
-		updated, cmd = m.Update(tea.KeyMsg{Type: key})
-		m = updated.(model)
-		if m.activeTab != processesTab || cmd == nil {
-			t.Fatal("switching back to Processes must request process refresh")
+	for _, tc := range []struct {
+		key   tea.KeyType
+		order []tab
+	}{
+		{tea.KeyTab, []tab{overviewTab, usageTab, recentTab, processesTab}},
+		{tea.KeyShiftTab, []tab{recentTab, usageTab, overviewTab, processesTab}},
+	} {
+		m = NewModel()
+		for _, want := range tc.order {
+			m.codexUsageLoading, m.copilotUsageLoading, m.kimiUsageLoading, m.claudeUsageLoading = false, false, false, false
+			updated, cmd := m.Update(tea.KeyMsg{Type: tc.key})
+			m = updated.(model)
+			if m.activeTab != want || cmd == nil {
+				t.Fatalf("%v: wanted tab %d and a refresh, got tab %d", tc.key, want, m.activeTab)
+			}
+			if (want == overviewTab || want == usageTab) && (!m.codexUsageLoading || !m.claudeUsageLoading) {
+				t.Fatal("usage sources were not refreshed")
+			}
+			if want == recentTab && !m.history.loading {
+				t.Fatal("Recent did not request history")
+			}
 		}
 	}
 }
 
 func TestTextViewsFitTerminal(t *testing.T) {
 	for _, size := range [][2]int{{20, 6}, {80, 24}, {120, 40}} {
-		for _, active := range []tab{processesTab, overviewTab, usageTab} {
+		for _, active := range []tab{processesTab, overviewTab, usageTab, recentTab} {
 			m := NewModel()
 			m.width, m.height = size[0], size[1]
 			m.activeTab = active
@@ -531,5 +535,69 @@ func TestProcessRefreshDropsClosedCodexSession(t *testing.T) {
 	m = updated.(model)
 	if len(m.processGroups) != 0 {
 		t.Fatalf("closed Codex session still listed: %d runtimes", len(m.processGroups))
+	}
+}
+
+func TestNumberedTabNavigation(t *testing.T) {
+	for start := processesTab; start < tabCount; start++ {
+		for _, tc := range []struct {
+			key   rune
+			want  tab
+			label string
+		}{
+			{'1', processesTab, "1 Processes"},
+			{'2', overviewTab, "2 Overview"},
+			{'3', usageTab, "3 Usage"},
+			{'4', recentTab, "4 Recent"},
+		} {
+			m := NewModel()
+			m.activeTab = start
+			header := ansi.Strip(m.dashHeaderLine())
+			x := strings.Index(header, tc.label)
+			if x < 0 || m.hitTest(x, 0) != (hit{hitTab, int(tc.want)}) {
+				t.Fatalf("missing or misaligned shortcut %q in %q", tc.label, header)
+			}
+			next, cmd := sendKeys(t, m, keyRunes(tc.key))
+			if next.activeTab != tc.want || (cmd != nil) != (start != tc.want) {
+				t.Fatalf("tab %d, key %c: got tab %d, refresh %t", start, tc.key, next.activeTab, cmd != nil)
+			}
+		}
+		for _, key := range []tea.KeyMsg{keyRunes('0'), keyRunes('5'), keyRunes('9'), demoKey("12"), {Type: tea.KeyRunes, Runes: []rune{'2'}, Paste: true}, {Type: tea.KeyRunes, Runes: []rune{'4'}, Alt: true}} {
+			m := NewModel()
+			m.activeTab = start
+			if next, cmd := sendKeys(t, m, key); next.activeTab != start || cmd != nil {
+				t.Fatalf("unexpected navigation with %q on tab %d", key.String(), start)
+			}
+		}
+	}
+}
+
+func TestNumberKeysRespectFiltersAndOverlays(t *testing.T) {
+	for _, m := range []model{filterTestModel(t), recentTabModel()} {
+		next, cmd := sendKeys(t, m, typed("/1234")...)
+		if next.activeTab != m.activeTab || cmd != nil || !next.editingSessionFilter() || next.usageFilter+next.recentFilter != "1234" {
+			t.Fatalf("digits did not stay in the filter on tab %d", m.activeTab)
+		}
+		next, _ = sendKeys(t, next, demoKey("enter"), keyRunes('1'))
+		if next.activeTab != processesTab {
+			t.Fatal("shortcut remained blocked after keeping filter")
+		}
+	}
+	for _, overlay := range []string{"chat", "help", "menu", "setup"} {
+		m := NewModel()
+		switch overlay {
+		case "chat":
+			m.chat.open = true
+		case "help":
+			m.helpOpen = true
+		case "menu":
+			m.menu = &contextMenu{}
+		case "setup":
+			m.iconSetupOpen = true
+		}
+		next, cmd := sendKeys(t, m, keyRunes('4'))
+		if next.activeTab != processesTab || cmd != nil || next.chat.open != m.chat.open || next.iconSetupOpen != m.iconSetupOpen || next.helpOpen || next.menu != nil {
+			t.Fatalf("number key bypassed %s", overlay)
+		}
 	}
 }

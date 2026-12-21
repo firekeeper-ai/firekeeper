@@ -180,7 +180,7 @@
       startButton.disabled = false;
       startButton.textContent = 'Focus terminal';
       pauseButton.hidden = false;
-      caption.textContent = 'The real Firekeeper, compiled to WebAssembly and running on invented sample sessions. Use ↑ ↓, Tab, Enter, c, ? and q.';
+      caption.textContent = 'The real Firekeeper, compiled to WebAssembly and running on invented sample sessions. Use 1–4 to switch tabs. Try ↑ ↓, Enter, c, ? and q.';
       const done = go.run(instance);
       setPaused(reducedMotion || paused);
       resizeObserver = new ResizeObserver(() => requestAnimationFrame(fitTerminal));

@@ -85,8 +85,6 @@ func chipSpans(labels []string) [][2]int {
 	return spans
 }
 
-var tabLabels = []string{"Processes", "Overview", "Usage"}
-
 func chipAt(labels []string, x int) (int, bool) {
 	for index, span := range chipSpans(labels) {
 		if x >= span[0] && x < span[1] {
@@ -103,8 +101,9 @@ func (m model) hitTest(x, y int) hit {
 		return hit{}
 	}
 	if y == 0 {
-		if index, ok := chipAt(tabLabels, x); ok {
-			return hit{hitTab, index}
+		labels, first := m.visibleTabs()
+		if index, ok := chipAt(labels, x); ok {
+			return hit{hitTab, first + index}
 		}
 		return hit{}
 	}
@@ -123,6 +122,11 @@ func (m model) hitTest(x, y int) hit {
 		}
 		if index, ok := m.processIndexAt(x, row); ok {
 			return hit{hitProcess, index}
+		}
+	case recentTab:
+		layout := m.recentLayout(rows)
+		if offset := row - layout.first; offset >= 0 && offset < layout.end-layout.start {
+			return hit{hitRecent, layout.start + offset}
 		}
 	case usageTab:
 		if row == 0 {
@@ -177,12 +181,12 @@ func (m model) processIndexAt(x, row int) (int, bool) {
 func (m model) recentIndexAt(row, rows int) (int, bool) {
 	body := m.idleBody()
 	capacity := min(rows-1-len(body)-2, recentSessionLimit+1)
-	if len(m.recentSessions) == 0 || capacity < 2 {
+	if len(m.idleRecent.sessions) == 0 || capacity < 2 {
 		return 0, false
 	}
 	start, _ := m.idleGeometry(rows)
 	first := start + len(body) + 2 // blank separator and heading
-	windowStart, windowEnd := usageSessionWindow(len(m.recentSessions), m.recentCursor, capacity-1)
+	windowStart, windowEnd := usageSessionWindow(len(m.idleRecent.sessions), m.idleRecent.cursor, capacity-1)
 	if offset := row - first; offset >= 0 && offset < windowEnd-windowStart {
 		return windowStart + offset, true
 	}
@@ -268,7 +272,7 @@ func (m model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if msg.Action == tea.MouseActionPress && (msg.Button == tea.MouseButtonLeft || msg.Button == tea.MouseButtonRight) {
 		// A click ends typing a session filter and keeps it, so menu
 		// entries replay their keys as actions, not as filter edits.
-		m.usageFilterEditing = false
+		m.usageFilterEditing, m.recentFilterEditing = false, false
 	}
 	switch {
 	case msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown:
@@ -305,7 +309,7 @@ func (m model) wheel(delta int) model {
 	case m.activeTab == processesTab && len(m.processGroups) > 0:
 		m.processCursor += delta
 		m.clampProcessSelection()
-	case m.idleListActive():
+	case m.recentListActive():
 		m.moveRecentCursor(delta)
 	case m.activeTab == usageTab:
 		m.moveUsageCursor(delta)
@@ -366,7 +370,7 @@ func (m model) leftPress(at cell) (tea.Model, tea.Cmd) {
 			return m.Update(keyRunes('s'))
 		}
 	case hitRecent:
-		m.recentCursor = target.index
+		m.currentRecent().cursor = target.index
 		if double {
 			cmd = m.openRecentChat()
 			return m, cmd
@@ -417,7 +421,7 @@ func (m model) openMenu(at cell) model {
 		m.clampProcessSelection()
 		items = []menuItem{{"Open chat", keyRunes('c')}, {"Switch to terminal", keyRunes('s')}, refresh}
 	case target.kind == hitRecent:
-		m.recentCursor = target.index
+		m.currentRecent().cursor = target.index
 		items = []menuItem{{"Open chat", tea.KeyMsg{Type: tea.KeyEnter}}, {"Resume in new tab", keyRunes('R')}, refresh}
 	case target.kind == hitUsageSession:
 		*m.usageCursorRef() = target.index

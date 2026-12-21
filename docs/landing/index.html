@@ -270,7 +270,7 @@
         <p><b>Every agent, one list.</b> The terminal dashboard finds your agent processes, groups each runtime with its children, and shows state, model, working directory, Git branch, and tokens. It refreshes every two seconds.</p>
         <p>States (Active, Waiting, Needs input) describe the latest event Firekeeper can see, not ground truth. Not every agent exposes every state.</p>
         <ul class="legend"><li><span class="dot active"></span>Active</li><li><span class="dot"></span>Waiting</li><li><span class="dot input"></span>Needs input</li></ul>
-        <ul class="keys"><li><kbd>↑</kbd><kbd>↓</kbd> Select</li><li><kbd>Enter</kbd> Expand</li><li><kbd>Tab</kbd> Switch view</li><li><kbd>?</kbd> Lists every key</li></ul>
+        <ul class="keys"><li><kbd>↑</kbd><kbd>↓</kbd> Select</li><li><kbd>Enter</kbd> Expand</li><li><kbd>1</kbd>–<kbd>4</kbd> Switch view</li><li><kbd>?</kbd> Lists every key</li></ul>
       </div>
     </div>
     <!-- The real dashboard, compiled to WebAssembly (cmd/demo-wasm) and run on
@@ -339,7 +339,7 @@
       <div><h3>Read-only on provider data</h3><p>Firekeeper never changes your agents' databases, logs, or launch commands.</p></div>
       <div><h3>Ignore whole repos</h3><p>A repository containing <code>.firekeeper-ignore</code>, or an excluded directory, is never read.</p></div>
       <div><h3>Sessions as JSON</h3><p><code>firekeeper snapshot --json</code> prints every discovered session for your own scripts. <code>firekeeper usage --json</code> prints quota windows where a provider reports them.</p></div>
-      <div><h3>Keys for everything</h3><p><kbd>Tab</kbd> switches Processes, Overview, and Usage. <kbd>?</kbd> lists every key. <kbd>q</kbd> quits.</p></div>
+      <div><h3>Keys for everything</h3><p>Press <kbd>1</kbd> for Processes, <kbd>2</kbd> for Overview, <kbd>3</kbd> for Usage, or <kbd>4</kbd> for Recent. <kbd>?</kbd> lists every key. <kbd>q</kbd> quits.</p></div>
       <div><h3>Verified installs</h3><p>The install scripts check the binary against the release's SHA-256 checksums. No <code>sudo</code> or admin rights.</p></div>
       <div><h3>Session HTML export</h3><p>With Firekeeper Server installed locally, press <kbd>e</kbd> in the chat view to save a standalone HTML page. No license key, and nothing is uploaded.</p></div>
     </div>
@@ -571,7 +571,7 @@
     </div>
     <h3 style="margin-top:32px">Always local (Firekeeper CLI)</h3>
     <div class="cli" style="margin-top:8px">
-      <div><code>firekeeper</code><span>Terminal dashboard: Processes, Overview, and Usage</span></div>
+      <div><code>firekeeper</code><span>Terminal dashboard: Processes, Overview, Usage, and Recent</span></div>
       <div><code>firekeeper snapshot --json</code><span>Print discovered sessions as JSON</span></div>
       <div><code>firekeeper usage --json</code><span>Print quota windows and reset times, where a provider reports them</span></div>
       <div><code>firekeeper config show</code><span>Merged configuration, token masked</span></div>

@@ -20,7 +20,8 @@ type helpSection struct {
 
 var helpSections = []helpSection{
 	{"Global", []helpKey{
-		{"Tab / Shift+Tab", "Switch between Processes, Overview and Usage"},
+		{"1 / 2 / 3 / 4", "Processes / Overview / Usage / Recent"},
+		{"Tab / Shift+Tab", "Next / previous tab"},
 		{"?", "Show or hide this help"},
 		{"q / Ctrl+C", "Quit"},
 	}},
@@ -31,9 +32,16 @@ var helpSections = []helpSection{
 		{"Enter", "Expand details inline when the bottom session panel is hidden"},
 		{"s", "Switch to the runtime's terminal"},
 		{"c", "Open the session's chat history"},
-		{"Enter", "With nothing running, open the selected recent session's chat"},
-		{"R", "With nothing running, resume the selected recent session in a new tab (Ghostty, iTerm2, Terminal.app)"},
+		{"Enter", "When idle, open a recent chat"},
+		{"R", "When idle, resume in a new tab"},
 		{"r", "Refresh now"},
+	}},
+	{"Recent", []helpKey{
+		{"↑ ↓ / j k", "Select (PgUp/PgDn/Home/End also work)"},
+		{"/", "Search title, project, agent or ID"},
+		{"Enter / Esc", "Keep / clear filter"},
+		{"Enter / R", "Open chat / resume in a new tab"},
+		{"r", "Refresh recent sessions"},
 	}},
 	{"Chat", []helpKey{
 		{"↑ ↓ / j k", "Scroll a line"},
@@ -41,14 +49,6 @@ var helpSections = []helpSection{
 		{"g / G", "Jump to the first or latest message"},
 		{"r / e / o", "Reload / save as HTML / open the saved page"},
 		{"Esc / c / q", "Back"},
-	}},
-	{"Mouse", []helpKey{
-		{"Click", "Switch tabs and provider chips; select a session row; sort by a Usage column header; show one project"},
-		{"Double-click", "On a row: switch terminal or open chat. Elsewhere: select a token"},
-		{"Right-click", "Context menu for the row, chat, or view under the pointer"},
-		{"Wheel", "Scroll the list or chat"},
-		{"Drag", "Select text; it is copied on release (hold Shift to use the terminal's own selection)"},
-		{"Double-click + drag", "Extend the selection by whole words"},
 	}},
 	{"Overview", []helpKey{
 		{"r", "Refresh every provider"},
@@ -65,6 +65,14 @@ var helpSections = []helpSection{
 		{"Esc", "Clear the filter"},
 		{"r", "Refresh selected provider"},
 	}},
+	{"Mouse", []helpKey{
+		{"Click", "Switch tabs and provider chips; select a session row; sort by a Usage column header; show one project"},
+		{"Double-click", "On a row: switch terminal or open chat. Elsewhere: select a token"},
+		{"Right-click", "Context menu for the row, chat, or view under the pointer"},
+		{"Wheel", "Scroll the list or chat"},
+		{"Drag", "Select text; it is copied on release (hold Shift to use the terminal's own selection)"},
+		{"Double-click + drag", "Extend the selection by whole words"},
+	}},
 }
 
 func (m model) updateHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -75,7 +83,16 @@ func (m model) updateHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func helpLines() []string {
+func helpLines(active tab) []string {
+	// Put the current tab after Global so its shortcuts fit on short screens.
+	sections := append([]helpSection(nil), helpSections...)
+	for i, section := range sections {
+		if section.title == tabLabels[active] {
+			copy(sections[2:i+1], sections[1:i])
+			sections[1] = section
+			break
+		}
+	}
 	keyWidth := 0
 	for _, section := range helpSections {
 		for _, key := range section.keys {
@@ -83,7 +100,7 @@ func helpLines() []string {
 		}
 	}
 	var lines []string
-	for index, section := range helpSections {
+	for index, section := range sections {
 		if index > 0 {
 			lines = append(lines, "")
 		}
@@ -102,8 +119,8 @@ func (m model) viewHelp(contentRows int) string {
 	if contentRows < 1 {
 		return ""
 	}
-	body := helpLines()
-	width := min(m.width, 64)
+	body := helpLines(m.activeTab)
+	width := min(m.width, 80)
 	height := min(contentRows, len(body)+2)
 	box := dashBox("Keys", body, width, height, dashBlue)
 	left := (m.width - width) / 2

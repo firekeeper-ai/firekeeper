@@ -1,6 +1,5 @@
 // Package tui is the Firekeeper terminal dashboard: a Bubble Tea program with
-// Processes, Overview and Usage tabs that show coding-agent runtimes found by
-// internal/session and lets the user switch to their terminals.
+// Processes, Overview, Usage and Recent tabs for live and saved sessions.
 package tui
 
 import (
@@ -37,8 +36,25 @@ const (
 	processesTab tab = iota
 	overviewTab
 	usageTab
+	recentTab
 	tabCount
 )
+
+// tabTarget handles main-view navigation for both the dashboard and the
+// demo. Filters and overlays consume their keys before this runs.
+func (t tab) tabTarget(key string) (tab, bool) {
+	switch key {
+	case "tab":
+		return (t + 1) % tabCount, true
+	case "shift+tab":
+		return (t + tabCount - 1) % tabCount, true
+	}
+	if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+		target := tab(key[0] - '1')
+		return target, target < tabCount
+	}
+	return t, false
+}
 
 type usageProvider int
 
@@ -162,10 +178,10 @@ type model struct {
 	usageFilter             string
 	usageFilterEditing      bool
 	usageSort               usageSort
-	recentSessions          []recentSession
-	recentCursor            int
-	recentLoading           bool
-	recentLoadedAt          time.Time
+	idleRecent, history     recentList
+	historyAll              []recentSession
+	recentFilter            string
+	recentFilterEditing     bool
 	marqueeFrame            int
 }
 
@@ -250,16 +266,22 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.chat.open {
 			return m.updateChat(msg)
 		}
-		if m.activeTab == usageTab && m.usageFilterEditing {
-			return m.updateUsageFilterKey(msg)
+		if m.editingSessionFilter() {
+			return m.updateSessionFilterKey(msg)
 		}
 		if msg.String() == "o" {
 			if cmd := m.openShownExport(); cmd != nil {
 				return m, cmd
 			}
 		}
-		if m.activeTab == processesTab && msg.String() != "s" && msg.String() != "R" {
+		if (m.activeTab == processesTab || m.activeTab == recentTab) && msg.String() != "s" && msg.String() != "R" {
 			m.terminalStatus = ""
+		}
+		if target, ok := m.activeTab.tabTarget(msg.String()); ok {
+			if target == m.activeTab {
+				return m, nil
+			}
+			return m, m.switchTab(target)
 		}
 		switch msg.String() {
 		case "ctrl+c", "q":
@@ -270,8 +292,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.activeTab == processesTab {
 				return m, m.openChat()
 			}
-		case "tab", "shift+tab":
-			return m, m.switchTab((m.activeTab + 1) % tabCount)
 		case "left", "h":
 			if m.activeTab == usageTab {
 				return m, m.cycleUsageProvider(-1)
@@ -281,7 +301,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.cycleUsageProvider(1)
 			}
 		case "up", "k":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				m.moveRecentCursor(-1)
 			} else if m.activeTab == processesTab {
 				m.processCursor--
@@ -290,7 +310,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(-1)
 			}
 		case "down", "j":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				m.moveRecentCursor(1)
 			} else if m.activeTab == processesTab {
 				m.processCursor++
@@ -299,8 +319,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(1)
 			}
 		case "pgup":
-			if m.idleListActive() {
-				m.moveRecentCursor(-recentPage)
+			if m.recentListActive() {
+				m.moveRecentCursor(-m.recentPageSize())
 			} else if m.activeTab == processesTab {
 				m.processCursor -= max(m.processPageSize()/2, 1)
 				m.clampProcessSelection()
@@ -308,8 +328,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(-usageSessionPage)
 			}
 		case "pgdown":
-			if m.idleListActive() {
-				m.moveRecentCursor(recentPage)
+			if m.recentListActive() {
+				m.moveRecentCursor(m.recentPageSize())
 			} else if m.activeTab == processesTab {
 				m.processCursor += max(m.processPageSize()/2, 1)
 				m.clampProcessSelection()
@@ -317,21 +337,25 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(usageSessionPage)
 			}
 		case "home":
-			if m.activeTab == processesTab {
+			if m.recentListActive() {
+				m.currentRecent().cursor = 0
+			} else if m.activeTab == processesTab {
 				m.processCursor = 0
 				m.clampProcessSelection()
 			} else if m.activeTab == usageTab {
 				*m.usageCursorRef() = 0
 			}
 		case "end":
-			if m.activeTab == processesTab {
+			if m.recentListActive() {
+				m.currentRecent().cursor = max(0, len(m.currentRecent().sessions)-1)
+			} else if m.activeTab == processesTab {
 				m.processCursor = len(m.processGroups) - 1
 				m.clampProcessSelection()
 			} else if m.activeTab == usageTab {
 				m.setUsageCursorEnd()
 			}
 		case "enter":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				return m, m.openRecentChat()
 			}
 			if m.activeTab == processesTab && len(m.processGroups) > 0 {
@@ -344,8 +368,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.openUsageSessionChat()
 			}
 		case "r":
+			if m.activeTab == recentTab {
+				m.history.loadedAt = time.Time{}
+				return m, m.maybeLoadRecent()
+			}
 			if m.activeTab == processesTab {
-				m.recentLoadedAt = time.Time{}
+				m.idleRecent.loadedAt = time.Time{}
 				return m, refreshProcesses()
 			}
 			if m.activeTab == overviewTab {
@@ -360,10 +388,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "/":
 			if m.activeTab == usageTab {
 				m.startUsageFilter()
+			} else if m.activeTab == recentTab && len(m.historyAll) > 0 {
+				m.recentFilterEditing = true
 			}
 		case "esc":
 			if m.activeTab == usageTab {
 				m.clearUsageFilter()
+			} else if m.activeTab == recentTab {
+				m.setRecentFilter("")
 			}
 		case "p":
 			if m.activeTab == usageTab {
@@ -378,7 +410,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cycleUsageSort(usageSortUpdated)
 			}
 		case "R":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				return m, m.resumeRecent()
 			}
 		case "s":
@@ -576,6 +608,8 @@ func (m *model) beginUsageRefresh() tea.Cmd {
 func (m *model) switchTab(t tab) tea.Cmd {
 	m.activeTab = t
 	switch t {
+	case recentTab:
+		return m.maybeLoadRecent()
 	case processesTab:
 		return refreshProcesses()
 	case overviewTab:
@@ -613,6 +647,9 @@ func (m model) screen() string {
 	if m.activeTab == overviewTab {
 		help := m.overviewFooter()
 		return strings.Join([]string{m.dashHeaderLine(), m.viewOverview(contentRows), help}, "\n")
+	}
+	if m.activeTab == recentTab {
+		return strings.Join([]string{m.dashHeaderLine(), m.viewRecent(contentRows), m.recentFooter()}, "\n")
 	}
 	help := m.usageFooter()
 	return strings.Join([]string{m.dashHeaderLine(), m.viewUsage(contentRows), help}, "\n")

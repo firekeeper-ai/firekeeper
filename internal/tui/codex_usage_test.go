@@ -89,7 +89,7 @@ func TestCodexUsageViewShowsQuotaAndTokenSummary(t *testing.T) {
 
 	view := ansi.Strip(m.View())
 	for _, expected := range []string{
-		"[ Usage ]",
+		"[3 Usage]",
 		"[ CODEX ]",
 		"╭─Limits",
 		"╭─Lifetime",

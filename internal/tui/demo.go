@@ -32,6 +32,12 @@ func NewDemoModel() tea.Model {
 	m.processGroups = demoGroups(0)
 	m.refreshedAt = time.Now()
 	seedDemoUsage(&m, m.refreshedAt)
+	var rows []recentSession
+	for i, group := range m.processGroups {
+		info := group.sessions[0]
+		rows = append(rows, recentSession{provider: group.provider, id: info.id, project: info.repository, title: info.name, cwd: info.cwd, last: m.refreshedAt.Add(-time.Duration(i+1) * time.Hour)})
+	}
+	m.applyRecentSessions(recentSessionsMsg{tab: recentTab, sessions: rows, loadedAt: m.refreshedAt})
 	return demoModel{model: m}
 }
 
@@ -75,7 +81,7 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case d.model.helpOpen:
 		// Help consumes its own next key.
-	case d.model.activeTab == usageTab && d.model.usageFilterEditing:
+	case d.model.editingSessionFilter():
 		// Typing a session filter: every key is text or a filter edit.
 	case d.model.chat.open:
 		switch key.String() {
@@ -87,6 +93,11 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return d, nil
 		}
 	default:
+		if target, ok := d.model.activeTab.tabTarget(key.String()); ok {
+			d.model.activeTab = target
+			d.model.terminalStatus = ""
+			return d, nil
+		}
 		switch key.String() {
 		case "s", "R", "o":
 			d.model.terminalStatus = "that needs a real terminal and is unavailable in demo"
@@ -95,16 +106,8 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if d.model.activeTab == processesTab {
 				d = d.advance()
 			} else {
-				d.model.terminalStatus = "sample usage is already current"
+				d.model.terminalStatus = "sample data is already current"
 			}
-			return d, nil
-		case "tab", "shift+tab":
-			if key.String() == "shift+tab" {
-				d.model.activeTab = (d.model.activeTab + tabCount - 1) % tabCount
-			} else {
-				d.model.activeTab = (d.model.activeTab + 1) % tabCount
-			}
-			d.model.terminalStatus = ""
 			return d, nil
 		case "left", "h", "right", "l":
 			if d.model.activeTab == usageTab {
@@ -116,6 +119,11 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return d, nil
 			}
 		case "enter":
+			if d.model.activeTab == recentTab {
+				_ = d.model.openRecentChat()
+				d.fillChat()
+				return d, nil
+			}
 			if d.model.activeTab == usageTab {
 				_ = d.model.openUsageSessionChat()
 				d.fillChat()

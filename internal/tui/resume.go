@@ -1,11 +1,15 @@
 package tui
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"regexp"
 	"runtime"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
@@ -138,12 +142,9 @@ func resumeTerminalName(termProgram string) (string, bool) {
 
 // openResumeTab opens line in a new tab of the terminal named by termProgram.
 func openResumeTab(goos, termProgram, line, cwd string, run func(string, ...string) (string, error)) (string, error) {
-	if goos != "darwin" {
-		return "", fmt.Errorf("new-tab resume requires macOS; run: %s", line)
-	}
 	app, ok := resumeTerminalName(termProgram)
-	if !ok {
-		return "", fmt.Errorf("new-tab resume supports Ghostty, iTerm2 and Terminal.app; run: %s", line)
+	if goos != "darwin" || !ok {
+		return "", fmt.Errorf("run: %s", line)
 	}
 	if _, err := run(resumeTerminalScripts[app], line, cwd); err != nil {
 		return app, err
@@ -151,24 +152,49 @@ func openResumeTab(goos, termProgram, line, cwd string, run func(string, ...stri
 	return app, nil
 }
 
+// Rex identifies the enclosing session by pane, even when TERM_PROGRAM
+// names an outer terminal. Keep the agent argv and cwd separate throughout.
+func openRexTab(block, cwd string, args []string) error {
+	if block == "" {
+		return errors.New("missing REX_BLOCK, start Firekeeper inside a Rex pane")
+	}
+	opts := []string{"run", "--autostart=false", "--interactive", "-s", block}
+	if cwd != "" {
+		opts = append(opts, "-c", cwd)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	opts = append(opts, "--")
+	err := exec.CommandContext(ctx, "rex", append(opts, args...)...).Run()
+	switch {
+	case ctx.Err() != nil:
+		return errors.New("Rex timed out, check for a new tab before retrying")
+	case errors.Is(err, exec.ErrNotFound):
+		return errors.New("rex is missing from PATH")
+	case err != nil:
+		return errors.New("Rex could not open a tab, check rex whoami and the project directory")
+	}
+	return nil
+}
+
 func (m *model) resumeRecent() tea.Cmd {
-	if m.recentCursor >= len(m.recentSessions) {
+	recent, ok := m.currentRecent().selected()
+	if !ok {
 		return nil
 	}
-	recent := m.recentSessions[m.recentCursor]
 	args, err := resumeArgs(recent.provider, recent.id)
 	if err != nil {
 		m.terminalStatus = "resume failed: " + err.Error()
 		return nil
 	}
-	line := resumeShellLine(args, recent.cwd)
-	cwd := recent.cwd
-	if cwd == "" {
-		cwd = os.Getenv("HOME")
-	}
 	m.terminalStatus = "resuming " + providerName(recent.provider) + " session…"
 	return func() tea.Msg {
-		app, err := openResumeTab(runtime.GOOS, os.Getenv("TERM_PROGRAM"), line, cwd, runOsascript)
+		term := os.Getenv("TERM_PROGRAM")
+		if block := os.Getenv("REX_BLOCK"); block != "" || strings.EqualFold(term, "rex") {
+			return resumeResultMsg{app: "Rex", err: openRexTab(block, recent.cwd, args)}
+		}
+		line := resumeShellLine(args, recent.cwd)
+		app, err := openResumeTab(runtime.GOOS, term, line, emptyFallback(recent.cwd, os.Getenv("HOME")), runOsascript)
 		return resumeResultMsg{app: app, line: line, err: err}
 	}
 }

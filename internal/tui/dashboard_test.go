@@ -316,13 +316,13 @@ func TestShortcutHintsStayInFooter(t *testing.T) {
 		header      string
 		footerHints []string
 	}{
-		{"processes", processesTab, codexProvider, false, "[ Processes ]", []string{"↑↓ select", "c chat", "r refresh"}},
-		{"overview", overviewTab, codexProvider, false, "[ Overview ]", []string{"r refresh"}},
-		{"usage codex", usageTab, codexProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage copilot", usageTab, copilotProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage kimi", usageTab, kimiProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage claude", usageTab, claudeProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage with history", usageTab, codexProvider, true, "[ Usage ]", []string{"↑↓ session", "enter chat", "/ filter", "r refresh"}},
+		{"processes", processesTab, codexProvider, false, "[1 Processes]", []string{"↑↓ select", "c chat", "r refresh"}},
+		{"overview", overviewTab, codexProvider, false, "[2 Overview]", []string{"r refresh"}},
+		{"usage codex", usageTab, codexProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage copilot", usageTab, copilotProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage kimi", usageTab, kimiProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage claude", usageTab, claudeProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage with history", usageTab, codexProvider, true, "[3 Usage]", []string{"↑↓ session", "enter chat", "/ filter", "r refresh"}},
 	}
 	for _, tt := range tests {
 		for _, width := range []int{80, 140} {
@@ -411,7 +411,7 @@ func TestDashboardShowsSessionsSummaryAndDetail(t *testing.T) {
 	m.processCursor = 1
 	view := ansi.Strip(m.View())
 	for _, expected := range []string{
-		"[ Processes ]", "Summary", "Providers", "Projects", "Sessions (3)",
+		"[1 Processes]", "Summary", "Providers", "Projects", "Sessions (3)",
 		"Codex", "Copilot", "OpenCode", "Copilot metadata support", "◆ NEEDS INPUT", "● ACTIVE",
 		"1.2M", "019fb33c", "/workspace/firekeeper",
 		"SESSION " + testCopilotSessionID, "repo DanBradbury/api", "feature/x",
@@ -697,7 +697,7 @@ func TestDashboardSelectionScrollsPastExpandedRuntime(t *testing.T) {
 }
 
 func TestHelpOverlayTogglesAndListsHotkeys(t *testing.T) {
-	for _, active := range []tab{processesTab, overviewTab, usageTab} {
+	for _, active := range []tab{processesTab, overviewTab, usageTab, recentTab} {
 		m := dashboardTestModel()
 		m.width, m.height = 100, 40
 		m.activeTab = active
@@ -707,7 +707,7 @@ func TestHelpOverlayTogglesAndListsHotkeys(t *testing.T) {
 			t.Fatal("? did not open help")
 		}
 		view := ansi.Strip(m.View())
-		for _, expected := range []string{"Global", "Processes", "Usage", "Switch to the runtime's terminal", "Switch provider", "Quit"} {
+		for _, expected := range []string{"Global", "Processes", "Recent", "resume in a new tab", "Usage", "Switch to the runtime's terminal", "Switch provider", "Quit"} {
 			if !strings.Contains(view, expected) {
 				t.Fatalf("help missing %q:\n%s", expected, view)
 			}
@@ -871,7 +871,7 @@ func TestIdleDashboard(t *testing.T) {
 			}
 		}
 		if width >= 80 {
-			for _, want := range []string{"No agent sessions running", "Scanning every 2s", "last scan", "Start codex", "Overview / Usage"} {
+			for _, want := range []string{"No agent sessions running", "Scanning every 2s", "last scan", "Start codex", "2 Overview   3 Usage   4 Recent"} {
 				if !strings.Contains(view, want) {
 					t.Errorf("missing %q", want)
 				}
@@ -937,7 +937,7 @@ func idleRecentModel(width, height int) model {
 	now := time.Now()
 	for i, provider := range []event.Provider{event.ProviderCopilot, event.ProviderCodex, event.ProviderClaude, event.ProviderGemini, event.ProviderKimi, event.ProviderCursor, event.ProviderOpenCode} {
 		tool := providerName(provider)
-		m.recentSessions = append(m.recentSessions, recentSession{
+		m.idleRecent.sessions = append(m.idleRecent.sessions, recentSession{
 			provider: provider, id: fmt.Sprintf("session-%d-abcdef", i), project: "proj" + tool,
 			title: "title " + tool, last: now.Add(-time.Duration(i+1) * time.Hour),
 		})
@@ -974,11 +974,11 @@ func TestIdleRecentSelectionScrollsAndOpensChat(t *testing.T) {
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
 		m = next.(model)
 	}
-	if m.recentCursor != 6 || !strings.Contains(ansi.Strip(m.View()), "▸ OpenCode") {
-		t.Fatalf("cursor %d not visible:\n%s", m.recentCursor, ansi.Strip(m.View()))
+	if m.idleRecent.cursor != 6 || !strings.Contains(ansi.Strip(m.View()), "▸ OpenCode") {
+		t.Fatalf("cursor %d not visible:\n%s", m.idleRecent.cursor, ansi.Strip(m.View()))
 	}
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	if next.(model).recentCursor != 6 {
+	if next.(model).idleRecent.cursor != 6 {
 		t.Fatal("cursor moved past the last session")
 	}
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -990,7 +990,7 @@ func TestIdleRecentSelectionScrollsAndOpensChat(t *testing.T) {
 
 func TestRecentSessionsLoadWhileIdleOnly(t *testing.T) {
 	m := NewModel()
-	if cmd := m.maybeLoadRecent(); cmd == nil || !m.recentLoading {
+	if cmd := m.maybeLoadRecent(); cmd == nil || !m.idleRecent.loading {
 		t.Fatal("idle model did not start a load")
 	}
 	if m.maybeLoadRecent() != nil {
@@ -1000,7 +1000,7 @@ func TestRecentSessionsLoadWhileIdleOnly(t *testing.T) {
 	if m.maybeLoadRecent() != nil {
 		t.Fatal("reload started inside the refresh interval")
 	}
-	m.recentLoadedAt = time.Now().Add(-time.Hour)
+	m.idleRecent.loadedAt = time.Now().Add(-time.Hour)
 	m.processGroups = dashboardTestModel().processGroups
 	if m.maybeLoadRecent() != nil {
 		t.Fatal("load started while sessions are running")

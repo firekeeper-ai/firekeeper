@@ -397,7 +397,7 @@ func usageSessionLines(page usagePage, width, rows int, now time.Time) []string 
 	layout := usageSessionListLayout(page, rows)
 	var lines []string
 	if layout.filter {
-		lines = append(lines, usageFilterLine(page, width))
+		lines = append(lines, sessionFilterLine(page.Filter, page.FilterEditing, width))
 	}
 	if len(page.Sessions) == 0 {
 		return append(lines, dashPaint(usageNoMatchText(page), usageMutedColor, false))

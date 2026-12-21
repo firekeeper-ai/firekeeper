@@ -99,43 +99,58 @@ func usageProjectList(projects []string) string {
 	return strings.Join(names, " or ")
 }
 
-// updateUsageFilterKey handles keys while the query is being typed: text
-// edits it, arrows still move the selection, Enter keeps it and Esc clears it.
-func (m model) updateUsageFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m model) editingSessionFilter() bool {
+	return m.activeTab == usageTab && m.usageFilterEditing || m.activeTab == recentTab && m.recentFilterEditing
+}
+
+// Both session lists accept the same editing keys, independently of the
+// query and selection kept by the other tab.
+func (m model) updateSessionFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	query, editing := m.usageFilter, &m.usageFilterEditing
+	set, move, page := m.setUsageFilter, m.moveUsageCursor, usageSessionPage
+	if m.activeTab == recentTab {
+		query, editing = m.recentFilter, &m.recentFilterEditing
+		set, move, page = m.setRecentFilter, m.moveRecentCursor, m.recentPageSize()
+	}
 	switch msg.Type {
 	case tea.KeyCtrlC:
 		return m, tea.Quit
 	case tea.KeyEsc:
-		m.clearUsageFilter()
+		if m.activeTab == usageTab {
+			m.clearUsageFilter()
+		} else {
+			*editing = false
+			set("")
+		}
 	case tea.KeyEnter:
-		m.usageFilterEditing = false
-		m.setUsageFilter(strings.TrimSpace(m.usageFilter))
+		*editing = false
+		set(strings.TrimSpace(query))
 	case tea.KeyBackspace:
-		if runes := []rune(m.usageFilter); len(runes) > 0 {
-			m.setUsageFilter(string(runes[:len(runes)-1]))
+		if runes := []rune(query); len(runes) > 0 {
+			set(string(runes[:len(runes)-1]))
 		}
 	case tea.KeyCtrlU:
-		m.setUsageFilter("")
+		set("")
 	case tea.KeyUp:
-		m.moveUsageCursor(-1)
+		move(-1)
 	case tea.KeyDown:
-		m.moveUsageCursor(1)
+		move(1)
 	case tea.KeyPgUp:
-		m.moveUsageCursor(-usageSessionPage)
+		move(-page)
 	case tea.KeyPgDown:
-		m.moveUsageCursor(usageSessionPage)
+		move(page)
 	case tea.KeySpace:
-		m.appendUsageFilter([]rune{' '})
+		set(appendSessionFilter(query, []rune{' '}))
 	case tea.KeyRunes:
-		m.appendUsageFilter(msg.Runes)
+		set(appendSessionFilter(query, msg.Runes))
 	}
 	return m, nil
 }
 
-// appendUsageFilter adds typed or pasted text, dropping control characters
+// appendSessionFilter adds typed or pasted text, dropping control characters
 // and anything past usageFilterMaxRunes.
-func (m *model) appendUsageFilter(runes []rune) {
-	query := []rune(m.usageFilter)
+func appendSessionFilter(text string, runes []rune) string {
+	query := []rune(text)
 	for _, r := range runes {
 		if len(query) >= usageFilterMaxRunes {
 			break
@@ -144,16 +159,16 @@ func (m *model) appendUsageFilter(runes []rune) {
 			query = append(query, r)
 		}
 	}
-	m.setUsageFilter(string(query))
+	return string(query)
 }
 
-// usageFilterLine is the row above the session list that shows the project
+// sessionFilterLine is the row above the session list that shows the project
 // and the query, a caret while it is typed, and how to change them.
-func usageFilterLine(page usagePage, width int) string {
-	// appendUsageFilter keeps the query to printable runes.
-	line := dashPaint("filter ", usageMutedColor, false) + paintUsageQuery(page.Filter)
+func sessionFilterLine(filter string, editing bool, width int) string {
+	// appendSessionFilter keeps the query to printable runes.
+	line := dashPaint("filter ", usageMutedColor, false) + paintUsageQuery(filter)
 	hint := "/ edit · esc clear"
-	if page.FilterEditing {
+	if editing {
 		line += dashPaint("▏", dashOrange, true)
 		hint = "enter keep · esc clear"
 	}

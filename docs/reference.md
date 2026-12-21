@@ -83,7 +83,7 @@ less everyday use than macOS. Please report what you find.
 
 ## Terminal dashboard
 
-Firekeeper opens on Processes. Press Tab to move between three text views:
+Firekeeper opens on Processes. Press the number shown beside a tab to open it directly.
 
 - **Processes** — running agent harnesses and their session details.
 - **Overview** — an at-a-glance panel per provider with data: quota meters and
@@ -93,6 +93,8 @@ Firekeeper opens on Processes. Press Tab to move between three text views:
   for its quota. `r` refreshes every provider. It reads the same sources as Usage.
 - **Usage** — provider limits where available, plus Codex, Copilot CLI, Kimi,
   and Claude Code token history and model usage.
+- **[Recent](#recent)** lists up to 100 local sessions from the last 30 days,
+  newest first, across all supported agents. It works while agents are running.
 
 Provider usage lookups can leave the machine, but none uploads session data.
 Codex usage starts a short-lived `codex app-server` and asks it for your
@@ -106,9 +108,13 @@ launch; set `FIREKEEPER_NO_UPDATE_CHECK=1` to disable that check.
 
 | Key | Action |
 | --- | --- |
-| Tab / Shift+Tab | Switch views |
+| `1` / `2` / `3` / `4` | Open Processes / Overview / Usage / Recent |
+| Tab / Shift+Tab | Next / previous view |
 | `?` | Show all hotkeys; any key closes the list without running its action (Ctrl+C still quits) |
 | `q` / Ctrl+C | Quit |
+
+While editing a Usage or Recent filter, digits are part of the search.
+Press Enter to keep the filter or Esc to clear it before switching tabs.
 
 ### Mouse
 
@@ -158,7 +164,36 @@ drop out; Enter expands details inline only when the bottom panel is hidden.
 | Home / End | Jump to first or last runtime |
 | `r` | Refresh immediately |
 
-#### Chat history
+When idle, Processes shows the first 10 recent sessions. Enter and `R` work
+there too.
+
+### Recent
+
+Press `4` to open Recent. The list refreshes about every
+30 seconds while open. It uses local transcript metadata, so a session can
+appear here while it is still running. Firekeeper skips excluded projects
+and sessions without a known working directory. On larger screens the lower
+panel shows the selected ID, title, directory, and model when available.
+
+| Key | Action |
+| --- | --- |
+| Up / Down or `k` / `j` | Select a session |
+| Page Up / Page Down | Move one page |
+| Home / End | Jump to the newest / oldest listed session |
+| `/` | Filter by title, project, agent or ID. Use `project:NAME` for an exact project match |
+| Enter while filtering / Esc | Keep / clear the filter |
+| Enter | Open the selected chat. Double-click also opens it |
+| `R` | Resume the selected session in a new tab. Also available on right-click |
+| `r` | Refresh immediately |
+
+Resume runs the agent's own CLI in the recorded working directory. In Rex,
+Firekeeper uses `rex run` with the current pane's `REX_BLOCK` to target its
+session. The `rex` command must be on PATH inside the pane. On macOS,
+Ghostty, iTerm2 and Terminal.app use AppleScript. Terminal.app also needs
+Accessibility permission. Other terminals show the command in the footer.
+The agent must still be installed and able to reopen that session.
+
+### Chat history
 
 Press `c` on a Claude Code, Codex, Copilot, Kimi Code, OpenCode, Gemini CLI,
 or Cursor CLI session to
@@ -168,10 +203,10 @@ bottom. Tool calls, tool output, and context the harness injects (environment bl
 is read locally and read-only, nothing is uploaded, and new messages appear on
 the next two-second refresh while the view follows the latest message. Up/Down
 scroll, Page Up/Page Down move a page, `g`/`G` jump to the first or latest
-message, `r` reloads, and Esc, `c`, or `q` return to Processes. The view keeps
+message, `r` reloads, and Esc, `c`, or `q` return to the previous view. The view keeps
 the latest 1,000 messages. An OpenCode reply appears once it finishes.
 
-##### Exporting a session as HTML
+#### Exporting a session as HTML
 
 Press `e` in the chat view to save the whole session as one standalone HTML
 page, the same page the dashboard server's **Export HTML** button gives. The
