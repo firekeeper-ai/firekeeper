@@ -174,7 +174,7 @@ func (m *model) openUsageSessionChat() tea.Cmd {
 		loading: true,
 		follow:  true,
 	}
-	return loadChat(0, m.chat.meta, nil, nil)
+	return m.chat.load(true)
 }
 
 func (m model) viewUsagePage(contentRows int) string {

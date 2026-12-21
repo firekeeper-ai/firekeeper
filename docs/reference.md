@@ -152,12 +152,21 @@ detail panel at the bottom shows the selected runtime's session metadata and
 process tree, without duplicating them in the table. The providers panel hides
 its comparison bar when only one provider is running. On smaller terminals
 the summary and detail panels may be hidden, and lower-priority table columns
-drop out; Enter expands details inline only when the bottom panel is hidden.
+drop out.
+
+Press Enter to inspect the same session that `c` opens. The scrollable view
+shows session metadata and reads the local transcript for the six most recent
+tool names and ten most recent distinct file paths targeted by edits, newest
+first. Coverage depends on what the provider records. A path shows an
+attempted edit and does not confirm that a write succeeded. Use Up / Down
+or Page Up / Page Down to scroll, `r` to reload, `c` to read chat, and Esc
+or Enter to return to Processes.
 
 | Key | Action |
 | --- | --- |
 | Up / Down or `J` / `K` | Select runtime |
-| Enter | Expand session metadata and process tree when the bottom panel is hidden |
+| Enter | Open session details and recent activity |
+| Space | Expand session metadata and process tree when the bottom panel is hidden |
 | `s` | Switch to terminal containing selected runtime |
 | `c` | Open the selected session's chat history |
 | Page Up / Page Down | Move through runtime groups |

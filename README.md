@@ -109,6 +109,7 @@ See [Machine settings](https://firekeeper.ai/docs/config/setup/) for reporting a
 | Key | What to do |
 | --- | --- |
 | Up / Down | Select an agent runtime |
+| Enter on a running session | Inspect session details, recent tools, and edit targets. Esc returns to Processes |
 | `c`, then Esc | Read its conversation, then return |
 | `s` | Jump to its terminal on macOS or Windows |
 | `1` / `2` / `3` / `4` | Jump to Processes / Overview / Usage / Recent |

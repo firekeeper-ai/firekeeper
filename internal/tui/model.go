@@ -358,14 +358,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.recentListActive() {
 				return m, m.openRecentChat()
 			}
-			if m.activeTab == processesTab && len(m.processGroups) > 0 {
-				if m.dashboardLayout().detail == 0 {
-					rootPID := m.processGroups[m.processCursor].root.pid
-					m.expandedGroups[rootPID] = !m.expandedGroups[rootPID]
-					m.ensureSelectedProcessVisible()
-				}
-			} else if m.activeTab == usageTab {
+			if m.activeTab == usageTab {
 				return m, m.openUsageSessionChat()
+			}
+			if m.activeTab == processesTab && len(m.processGroups) > 0 {
+				return m, m.openDetails()
+			}
+		case " ":
+			if m.activeTab == processesTab && len(m.processGroups) > 0 && m.dashboardLayout().detail == 0 {
+				rootPID := m.processGroups[m.processCursor].root.pid
+				m.expandedGroups[rootPID] = !m.expandedGroups[rootPID]
+				m.ensureSelectedProcessVisible()
 			}
 		case "r":
 			if m.activeTab == recentTab {

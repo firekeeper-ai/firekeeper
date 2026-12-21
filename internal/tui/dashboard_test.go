@@ -538,9 +538,9 @@ func TestDashboardDetailsUseSingleLocationAcrossResize(t *testing.T) {
 	m := dashboardTestModel()
 	m.width, m.height = 140, 24
 	id := m.processGroups[0].sessions[0].id
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = updated.(model)
-	if !m.expandedGroups[100] || !strings.Contains(ansi.Strip(m.processFooter()), "enter expand") {
+	if !m.expandedGroups[100] || !strings.Contains(ansi.Strip(m.processFooter()), "space expand") {
 		t.Fatal("small terminals lost inline expansion")
 	}
 	lines, _ := m.processBodyLines()
@@ -558,13 +558,13 @@ func TestDashboardDetailsUseSingleLocationAcrossResize(t *testing.T) {
 	if count := strings.Count(ansi.Strip(m.View()), "SESSION "+id); count != 1 {
 		t.Fatalf("session details shown %d times, want once", count)
 	}
-	if strings.Contains(ansi.Strip(m.processFooter()), "enter expand") {
-		t.Fatal("footer advertises inline expansion while the bottom panel is visible")
+	if !strings.Contains(ansi.Strip(m.processFooter()), "enter details") {
+		t.Fatal("footer missing Enter on large terminals")
 	}
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = updated.(model)
 	if !m.expandedGroups[100] {
-		t.Fatal("Enter changed inline expansion while the bottom panel is visible")
+		t.Fatal("Space changed inline expansion while the bottom panel is visible")
 	}
 
 	updated, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
@@ -573,11 +573,11 @@ func TestDashboardDetailsUseSingleLocationAcrossResize(t *testing.T) {
 	if !strings.Contains(ansi.Strip(strings.Join(lines, "\n")), "SESSION "+id) {
 		t.Fatal("shrinking the terminal did not restore inline details")
 	}
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = updated.(model)
 	lines, _ = m.processBodyLines()
 	if strings.Contains(ansi.Strip(strings.Join(lines, "\n")), "SESSION "+id) {
-		t.Fatal("Enter did not collapse inline details on the smaller terminal")
+		t.Fatal("Space did not collapse inline details on the smaller terminal")
 	}
 }
 
@@ -643,7 +643,7 @@ func TestDashboardDropsColumnsAndPanelsWhenNarrow(t *testing.T) {
 	if !strings.Contains(view, "Directory") || !strings.Contains(view, "/workspace/firekeeper") {
 		t.Fatalf("narrow dashboard lost the session directory:\n%s", view)
 	}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = updated.(model)
 	if view := ansi.Strip(m.View()); !strings.Contains(view, "Dashboard first pass") {
 		t.Fatalf("inline details lost the session title:\n%s", view)
@@ -671,7 +671,7 @@ func TestDashboardSelectionScrollsWithinSessionsPanel(t *testing.T) {
 func TestDashboardSelectionScrollsPastExpandedRuntime(t *testing.T) {
 	m := dashboardTestModel()
 	m.width, m.height = 100, 9
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = updated.(model)
 	_, offsets := m.processBodyLines()
 	if offsets[1] <= 1 {
@@ -688,7 +688,7 @@ func TestDashboardSelectionScrollsPastExpandedRuntime(t *testing.T) {
 	if m.processScroll != 0 {
 		t.Fatalf("returning to expanded runtime left scroll at %d", m.processScroll)
 	}
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = updated.(model)
 	_, offsets = m.processBodyLines()
 	if offsets[1] != 1 {
