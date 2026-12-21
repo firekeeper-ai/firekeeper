@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -194,6 +195,22 @@ func TestEnrichCodexSessionsListsSubagentUnderItsParent(t *testing.T) {
 	}
 }
 
+func FuzzCodexSubagent(f *testing.F) {
+	for _, source := range []string{"guardian_review", "subagent", "cli", `{"subagent":{"other":"guardian"}}`, `{"subagent":null}`, `{"subagent":`} {
+		f.Add(source)
+	}
+	f.Fuzz(func(t *testing.T, source string) {
+		// A title or other unrelated field must never classify a thread.
+		lookalike, _ := json.Marshal(map[string]string{"title": source})
+		if IsCodexSubagent(string(lookalike)) {
+			t.Fatal("classified a title as a subagent")
+		}
+		if !IsCodexSubagent(source) && ParseCodexSpawn([]byte(source)) != (CodexSpawn{}) {
+			t.Fatal("top-level source has spawn metadata")
+		}
+	})
+}
+
 func TestParseCodexSpawn(t *testing.T) {
 	for _, tc := range []struct {
 		raw  string
@@ -282,10 +299,10 @@ func TestDiscoverCodexSubagentMeta(t *testing.T) {
 	for _, m := range metas {
 		byID[m.ID] = m
 	}
-	if m, ok := byID[sub]; !ok || m.ParentID != parent || m.AgentName != "Galileo" || m.AgentRole != "explorer" || m.ForkedFromID != parent {
+	if m, ok := byID[sub]; !ok || !m.Subagent || m.ParentID != parent || m.AgentName != "Galileo" || m.AgentRole != "explorer" || m.ForkedFromID != parent {
 		t.Errorf("subagent meta = %+v (found %v)", m, ok)
 	}
-	if m, ok := byID[parent]; !ok || m.ParentID != "" || m.AgentName != "" || m.AgentRole != "" || m.ForkedFromID != "" {
+	if m, ok := byID[parent]; !ok || m.Subagent || m.ParentID != "" || m.AgentName != "" || m.AgentRole != "" || m.ForkedFromID != "" {
 		t.Errorf("parent meta = %+v (found %v)", m, ok)
 	}
 }
@@ -303,17 +320,20 @@ func TestParseCodexSessionMeta(t *testing.T) {
 		{`{"id":"t","forked_from_id":"f","source":"cli"}`, CodexSessionMeta{ID: "t", ForkedFromID: "f"}},
 		// The source wins; top-level fields fill the gaps.
 		{`{"id":"t","parent_thread_id":"x","agent_nickname":"Other","agent_role":"r2","source":{"subagent":{"thread_spawn":{"parent_thread_id":"p","agent_nickname":"Galileo"}}}}`,
-			CodexSessionMeta{ID: "t", Spawn: CodexSpawn{"p", "Galileo", "r2"}}},
+			CodexSessionMeta{ID: "t", Subagent: true, Spawn: CodexSpawn{"p", "Galileo", "r2"}}},
 		{`{"id":"t","parent_thread_id":"p","agent_nickname":"Galileo","agent_type":"worker","forked_from_id":"p","source":{"subagent":{"thread_spawn":{}}}}`,
-			CodexSessionMeta{ID: "t", ForkedFromID: "p", Spawn: CodexSpawn{"p", "Galileo", "worker"}}},
+			CodexSessionMeta{ID: "t", ForkedFromID: "p", Subagent: true, Spawn: CodexSpawn{"p", "Galileo", "worker"}}},
 		// A subagent source of a shape this version does not know.
 		{`{"id":"t","parent_thread_id":"p","agent_nickname":"Galileo","agent_role":"explorer","source":{"subagent":{"agent_spawn_v2":{}}}}`,
-			CodexSessionMeta{ID: "t", Spawn: CodexSpawn{"p", "Galileo", "explorer"}}},
+			CodexSessionMeta{ID: "t", Subagent: true, Spawn: CodexSpawn{"p", "Galileo", "explorer"}}},
 		// Not spawns: a CLI thread, a review, and other internal subagents
 		// never take a parent from the top-level fields.
 		{`{"id":"t","parent_thread_id":"p","source":"cli"}`, CodexSessionMeta{ID: "t"}},
-		{`{"id":"t","parent_thread_id":"p","source":{"subagent":"review"}}`, CodexSessionMeta{ID: "t"}},
-		{`{"id":"t","parent_thread_id":"p","source":{"subagent":{"other":"guardian"}}}`, CodexSessionMeta{ID: "t"}},
+		{`{"id":"t","parent_thread_id":"p","source":{"subagent":"review"}}`, CodexSessionMeta{ID: "t", Subagent: true}},
+		{`{"id":"t","parent_thread_id":"p","source":{"subagent":{"other":"guardian"}}}`, CodexSessionMeta{ID: "t", Subagent: true}},
+		{`{"id":"t","source":"guardian_review"}`, CodexSessionMeta{ID: "t", Subagent: true}},
+		{`{"id":"t","source":{"subagent":null}}`, CodexSessionMeta{ID: "t"}},
+		{`{"id":"t","source":{"other":"guardian"}}`, CodexSessionMeta{ID: "t"}},
 		{`not json`, CodexSessionMeta{}},
 	} {
 		if got := ParseCodexSessionMeta([]byte(tc.payload)); got != tc.want {

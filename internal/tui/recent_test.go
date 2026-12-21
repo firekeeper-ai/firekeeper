@@ -71,6 +71,68 @@ func TestLoadRecentSessionsReadsProviderTranscripts(t *testing.T) {
 	t.Fatalf("claude session missing from %d results", len(got))
 }
 
+func TestRecentSkipsCodexSubagentsBeforeLimit(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	const (
+		root        = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+		guardian    = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+		spawn       = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+		rolloutOnly = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	)
+	// A user can give an ordinary session the same title as a review.
+	db := filepath.Join(home, "state_5.sqlite")
+	writeUsageDatabase(t, db, `
+		CREATE TABLE threads (id TEXT, title TEXT, cwd TEXT, model TEXT, git_branch TEXT,
+			created_at INTEGER, updated_at INTEGER, thread_source TEXT, source TEXT);
+		INSERT INTO threads VALUES
+			('`+root+`', 'Guardian review', '/repo', 'gpt', 'main', 1, 0, 'cli', 'cli'),
+			('`+guardian+`', 'Guardian review', '/repo', 'gpt', 'main', 1, 0, 'guardian_review', ''),
+			('`+spawn+`', 'Worker', '/repo', 'gpt', 'main', 1, 0, NULL, '{"subagent":{"thread_spawn":{"parent_thread_id":"`+root+`"}}}');
+	`)
+	dir := filepath.Join(home, "archived_sessions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for i, id := range []string{root, guardian, spawn, rolloutOnly} {
+		source := `"cli"`
+		if id == rolloutOnly {
+			source = `{"subagent":{"other":"guardian"}}`
+		}
+		path := filepath.Join(dir, "rollout-2026-01-02T03-04-05-"+id+".jsonl")
+		line := `{"type":"session_meta","payload":{"id":"` + id + `","cwd":"/repo","source":` + source + `}}`
+		if err := os.WriteFile(path, []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		modified := now.Add(time.Duration(i-4) * time.Minute)
+		if err := os.Chtimes(path, modified, modified); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(t *testing.T) {
+		for _, filterActivity := range []bool{false, true} {
+			rows := findRecentSessions(t.Context(), now, recentOptions{
+				providers: map[transcript.Provider]bool{transcript.ProviderCodex: true},
+				limit:     1, since: time.Hour, filterActivity: filterActivity,
+			})
+			if len(rows) != 1 || rows[0].id != root || rows[0].title != "Guardian review" {
+				t.Errorf("filterActivity=%v: expected only the root session", filterActivity)
+			}
+		}
+	}
+	t.Run("thread source label", check)
+	// Older schemas lack thread_source. Even with an otherwise complete
+	// row, a missing source should fall back to the rollout's own header.
+	writeUsageDatabase(t, db, `
+		ALTER TABLE threads RENAME COLUMN thread_source TO old_label;
+		ALTER TABLE threads RENAME COLUMN updated_at TO old_time;
+		UPDATE threads SET source = '{"subagent":{"other":"guardian"}}' WHERE id = '`+guardian+`';
+		INSERT INTO threads VALUES ('`+rolloutOnly+`', '', '/repo', 'gpt', 'main', 1, 0, NULL, NULL);
+	`)
+	t.Run("older schema", check)
+}
+
 func TestBuildRecentReportJSON(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	last := now.Add(-3 * 24 * time.Hour)

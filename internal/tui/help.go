@@ -41,7 +41,7 @@ var helpSections = []helpSection{
 		{"/", "Search title, project, agent or ID"},
 		{"Enter / Esc", "Keep / clear filter"},
 		{"Enter / R", "Open chat / resume in a new tab"},
-		{"r", "Refresh recent sessions"},
+		{"r", "Refresh recent sessions (excludes Codex subagents)"},
 	}},
 	{"Chat", []helpKey{
 		{"↑ ↓ / j k", "Scroll a line"},

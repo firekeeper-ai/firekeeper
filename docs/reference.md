@@ -180,7 +180,9 @@ there too.
 
 Press `4` to open Recent. The list refreshes about every
 30 seconds while open. It uses local transcript metadata, so a session can
-appear here while it is still running. Firekeeper skips excluded projects
+appear here while it is still running. Recent, the idle Processes list, and
+`firekeeper recent` omit Codex subagents, including Guardian reviews, before
+applying the session limit. The dashboard also skips excluded projects
 and sessions without a known working directory. On larger screens the lower
 panel shows the selected ID, title, directory, and model when available.
 
