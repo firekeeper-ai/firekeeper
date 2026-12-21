@@ -537,3 +537,67 @@ func TestProcessRefreshDropsClosedCodexSession(t *testing.T) {
 		t.Fatalf("closed Codex session still listed: %d runtimes", len(m.processGroups))
 	}
 }
+
+func TestNumberedTabNavigation(t *testing.T) {
+	for start := processesTab; start < tabCount; start++ {
+		for _, tc := range []struct {
+			key   rune
+			want  tab
+			label string
+		}{
+			{'1', processesTab, "1 Processes"},
+			{'2', overviewTab, "2 Overview"},
+			{'3', usageTab, "3 Usage"},
+			{'4', recentTab, "4 Recent"},
+		} {
+			m := NewModel()
+			m.activeTab = start
+			header := ansi.Strip(m.dashHeaderLine())
+			x := strings.Index(header, tc.label)
+			if x < 0 || m.hitTest(x, 0) != (hit{hitTab, int(tc.want)}) {
+				t.Fatalf("missing or misaligned shortcut %q in %q", tc.label, header)
+			}
+			next, cmd := sendKeys(t, m, keyRunes(tc.key))
+			if next.activeTab != tc.want || (cmd != nil) != (start != tc.want) {
+				t.Fatalf("tab %d, key %c: got tab %d, refresh %t", start, tc.key, next.activeTab, cmd != nil)
+			}
+		}
+		for _, key := range []tea.KeyMsg{keyRunes('0'), keyRunes('5'), keyRunes('9'), demoKey("12"), {Type: tea.KeyRunes, Runes: []rune{'2'}, Paste: true}, {Type: tea.KeyRunes, Runes: []rune{'4'}, Alt: true}} {
+			m := NewModel()
+			m.activeTab = start
+			if next, cmd := sendKeys(t, m, key); next.activeTab != start || cmd != nil {
+				t.Fatalf("unexpected navigation with %q on tab %d", key.String(), start)
+			}
+		}
+	}
+}
+
+func TestNumberKeysRespectFiltersAndOverlays(t *testing.T) {
+	for _, m := range []model{filterTestModel(t), recentTabModel()} {
+		next, cmd := sendKeys(t, m, typed("/1234")...)
+		if next.activeTab != m.activeTab || cmd != nil || !next.editingSessionFilter() || next.usageFilter+next.recentFilter != "1234" {
+			t.Fatalf("digits did not stay in the filter on tab %d", m.activeTab)
+		}
+		next, _ = sendKeys(t, next, demoKey("enter"), keyRunes('1'))
+		if next.activeTab != processesTab {
+			t.Fatal("shortcut remained blocked after keeping filter")
+		}
+	}
+	for _, overlay := range []string{"chat", "help", "menu", "setup"} {
+		m := NewModel()
+		switch overlay {
+		case "chat":
+			m.chat.open = true
+		case "help":
+			m.helpOpen = true
+		case "menu":
+			m.menu = &contextMenu{}
+		case "setup":
+			m.iconSetupOpen = true
+		}
+		next, cmd := sendKeys(t, m, keyRunes('4'))
+		if next.activeTab != processesTab || cmd != nil || next.chat.open != m.chat.open || next.iconSetupOpen != m.iconSetupOpen || next.helpOpen || next.menu != nil {
+			t.Fatalf("number key bypassed %s", overlay)
+		}
+	}
+}

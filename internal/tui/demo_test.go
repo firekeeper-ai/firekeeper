@@ -58,7 +58,7 @@ func quitsProgram(cmd tea.Cmd) bool {
 // command behind except the one that quits, whatever view it is pressed in.
 func TestDemoKeysNeverStartCommands(t *testing.T) {
 	keys := []string{
-		"up", "down", "left", "right", "pgup", "pgdown", "home", "end", "tab", "shift+tab",
+		"up", "down", "left", "right", "pgup", "pgdown", "home", "end", "tab", "shift+tab", "1", "2", "3", "4",
 		"enter", "esc", "c", "s", "R", "r", "o", "e", "?", "j", "k", "h", "l", "i", "u", "x", "/", "backspace",
 	}
 	for _, start := range [][]string{nil, {"tab"}, {"shift+tab"}, {"shift+tab", "/"}, {"c"}, {"tab", "enter"}, {"?"}} {

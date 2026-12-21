@@ -20,6 +20,7 @@ type helpSection struct {
 
 var helpSections = []helpSection{
 	{"Global", []helpKey{
+		{"1 / 2 / 3 / 4", "Processes / Overview / Usage / Recent"},
 		{"Tab / Shift+Tab", "Next / previous tab"},
 		{"?", "Show or hide this help"},
 		{"q / Ctrl+C", "Quit"},

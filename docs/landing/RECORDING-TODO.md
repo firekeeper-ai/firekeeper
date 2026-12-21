@@ -88,7 +88,7 @@ Shipped clips keep the full recorded window; each media slot's `--ar` matches th
 
 ### 5. `usage-tab`, "Understand usage" — WIRED
 - **Where:** Usage section, full width.
-- **Show:** press `Tab` from Processes to Usage, then step through providers. Show local token history by model and, separately, provider limits (Claude Code and Codex have both), plus a per-session token breakdown if it fits.
+- **Show:** press `3` to open Usage, then step through providers. Show local token history by model and, separately, provider limits (Claude Code and Codex have both), plus a per-session token breakdown if it fits.
 - **Format:** looping WebM + MP4 + poster.
 - **Aspect / size:** 16:9, **2112×1188**.
 - **Length:** 8–12 s.

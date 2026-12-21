@@ -111,7 +111,8 @@ See [Machine settings](https://firekeeper.ai/docs/config/setup/) for reporting a
 | Up / Down | Select an agent runtime |
 | `c`, then Esc | Read its conversation, then return |
 | `s` | Jump to its terminal on macOS or Windows |
-| Tab / Shift+Tab | Move forward / back through Processes, Overview, Usage, and Recent |
+| `1` / `2` / `3` / `4` | Jump to Processes / Overview / Usage / Recent |
+| Tab / Shift+Tab | Next / previous tab |
 | `/` in Recent | Search by title, project, provider, or session ID |
 | Enter / `R` on a recent session | Read its chat / resume it in a new terminal tab |
 | `?` | Show all keyboard shortcuts |
@@ -133,7 +134,7 @@ On Windows it raises the window, not the tab; Linux has no terminal switching.
 Scans run every two seconds. When no agents are running, Processes shows the
 10 most recent sessions from the last 30 days.
 
-**Shift+Tab from Processes** opens **Recent** even while agents are running.
+Press **4** to open **Recent** even while agents are running.
 Browse up to 100 sessions across providers from the last 30 days, newest first.
 Press `/` to filter, Enter to keep the filter, and Esc to clear it.
 On either recent list, select with `↑↓`, press Enter to read the chat, or

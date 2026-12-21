@@ -40,6 +40,22 @@ const (
 	tabCount
 )
 
+// tabTarget handles main-view navigation for both the dashboard and the
+// demo. Filters and overlays consume their keys before this runs.
+func (t tab) tabTarget(key string) (tab, bool) {
+	switch key {
+	case "tab":
+		return (t + 1) % tabCount, true
+	case "shift+tab":
+		return (t + tabCount - 1) % tabCount, true
+	}
+	if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+		target := tab(key[0] - '1')
+		return target, target < tabCount
+	}
+	return t, false
+}
+
 type usageProvider int
 
 const (
@@ -261,6 +277,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if (m.activeTab == processesTab || m.activeTab == recentTab) && msg.String() != "s" && msg.String() != "R" {
 			m.terminalStatus = ""
 		}
+		if target, ok := m.activeTab.tabTarget(msg.String()); ok {
+			if target == m.activeTab {
+				return m, nil
+			}
+			return m, m.switchTab(target)
+		}
 		switch msg.String() {
 		case "ctrl+c", "q":
 			return m, tea.Quit
@@ -270,10 +292,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.activeTab == processesTab {
 				return m, m.openChat()
 			}
-		case "shift+tab":
-			return m, m.switchTab((m.activeTab + tabCount - 1) % tabCount)
-		case "tab":
-			return m, m.switchTab((m.activeTab + 1) % tabCount)
 		case "left", "h":
 			if m.activeTab == usageTab {
 				return m, m.cycleUsageProvider(-1)

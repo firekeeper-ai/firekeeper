@@ -93,6 +93,11 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return d, nil
 		}
 	default:
+		if target, ok := d.model.activeTab.tabTarget(key.String()); ok {
+			d.model.activeTab = target
+			d.model.terminalStatus = ""
+			return d, nil
+		}
 		switch key.String() {
 		case "s", "R", "o":
 			d.model.terminalStatus = "that needs a real terminal and is unavailable in demo"
@@ -103,14 +108,6 @@ func (d demoModel) updateKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			} else {
 				d.model.terminalStatus = "sample data is already current"
 			}
-			return d, nil
-		case "tab", "shift+tab":
-			if key.String() == "shift+tab" {
-				d.model.activeTab = (d.model.activeTab + tabCount - 1) % tabCount
-			} else {
-				d.model.activeTab = (d.model.activeTab + 1) % tabCount
-			}
-			d.model.terminalStatus = ""
 			return d, nil
 		case "left", "h", "right", "l":
 			if d.model.activeTab == usageTab {

@@ -83,7 +83,7 @@ less everyday use than macOS. Please report what you find.
 
 ## Terminal dashboard
 
-Firekeeper opens on Processes. Tab moves forward through four views and Shift+Tab moves back.
+Firekeeper opens on Processes. Press the number shown beside a tab to open it directly.
 
 - **Processes** — running agent harnesses and their session details.
 - **Overview** — an at-a-glance panel per provider with data: quota meters and
@@ -108,9 +108,13 @@ launch; set `FIREKEEPER_NO_UPDATE_CHECK=1` to disable that check.
 
 | Key | Action |
 | --- | --- |
+| `1` / `2` / `3` / `4` | Open Processes / Overview / Usage / Recent |
 | Tab / Shift+Tab | Next / previous view |
 | `?` | Show all hotkeys; any key closes the list without running its action (Ctrl+C still quits) |
 | `q` / Ctrl+C | Quit |
+
+While editing a Usage or Recent filter, digits are part of the search.
+Press Enter to keep the filter or Esc to clear it before switching tabs.
 
 ### Mouse
 
@@ -165,7 +169,7 @@ there too.
 
 ### Recent
 
-Press Shift+Tab from Processes to open Recent. The list refreshes about every
+Press `4` to open Recent. The list refreshes about every
 30 seconds while open. It uses local transcript metadata, so a session can
 appear here while it is still running. Firekeeper skips excluded projects
 and sessions without a known working directory. On larger screens the lower

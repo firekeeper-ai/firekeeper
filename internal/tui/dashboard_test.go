@@ -316,13 +316,13 @@ func TestShortcutHintsStayInFooter(t *testing.T) {
 		header      string
 		footerHints []string
 	}{
-		{"processes", processesTab, codexProvider, false, "[ Processes ]", []string{"↑↓ select", "c chat", "r refresh"}},
-		{"overview", overviewTab, codexProvider, false, "[ Overview ]", []string{"r refresh"}},
-		{"usage codex", usageTab, codexProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage copilot", usageTab, copilotProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage kimi", usageTab, kimiProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage claude", usageTab, claudeProvider, false, "[ Usage ]", []string{"←/→ provider", "r refresh"}},
-		{"usage with history", usageTab, codexProvider, true, "[ Usage ]", []string{"↑↓ session", "enter chat", "/ filter", "r refresh"}},
+		{"processes", processesTab, codexProvider, false, "[1 Processes]", []string{"↑↓ select", "c chat", "r refresh"}},
+		{"overview", overviewTab, codexProvider, false, "[2 Overview]", []string{"r refresh"}},
+		{"usage codex", usageTab, codexProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage copilot", usageTab, copilotProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage kimi", usageTab, kimiProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage claude", usageTab, claudeProvider, false, "[3 Usage]", []string{"←/→ provider", "r refresh"}},
+		{"usage with history", usageTab, codexProvider, true, "[3 Usage]", []string{"↑↓ session", "enter chat", "/ filter", "r refresh"}},
 	}
 	for _, tt := range tests {
 		for _, width := range []int{80, 140} {
@@ -411,7 +411,7 @@ func TestDashboardShowsSessionsSummaryAndDetail(t *testing.T) {
 	m.processCursor = 1
 	view := ansi.Strip(m.View())
 	for _, expected := range []string{
-		"[ Processes ]", "Summary", "Providers", "Projects", "Sessions (3)",
+		"[1 Processes]", "Summary", "Providers", "Projects", "Sessions (3)",
 		"Codex", "Copilot", "OpenCode", "Copilot metadata support", "◆ NEEDS INPUT", "● ACTIVE",
 		"1.2M", "019fb33c", "/workspace/firekeeper",
 		"SESSION " + testCopilotSessionID, "repo DanBradbury/api", "feature/x",
@@ -871,7 +871,7 @@ func TestIdleDashboard(t *testing.T) {
 			}
 		}
 		if width >= 80 {
-			for _, want := range []string{"No agent sessions running", "Scanning every 2s", "last scan", "Start codex", "Overview / Usage"} {
+			for _, want := range []string{"No agent sessions running", "Scanning every 2s", "last scan", "Start codex", "2 Overview   3 Usage   4 Recent"} {
 				if !strings.Contains(view, want) {
 					t.Errorf("missing %q", want)
 				}

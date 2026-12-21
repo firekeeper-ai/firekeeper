@@ -131,7 +131,7 @@ func TestRecentMouseAndSize(t *testing.T) {
 	for _, size := range [][2]int{{20, 6}, {32, 10}, {50, 14}, {80, 24}, {142, 40}} {
 		m.width, m.height = size[0], size[1]
 		lines := strings.Split(m.View(), "\n")
-		if !strings.Contains(ansi.Strip(lines[0]), "[ Recent ]") {
+		if !strings.Contains(ansi.Strip(lines[0]), "[4 Recent]") {
 			t.Fatalf("missing active tab at %v", size)
 		}
 		if len(lines) != m.height {

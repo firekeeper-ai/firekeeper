@@ -122,7 +122,7 @@ func (m model) idleBody() []string {
 		dashPaint(message, color, false),
 		dashPaint("Start codex, copilot or opencode in a terminal.", usageMutedColor, false),
 		dashPaint("Supported agents appear here automatically.", usageMutedColor, false),
-		dashPaint("Press Tab for Overview / Usage / Recent.", usageMutedColor, false),
+		dashPaint("2 Overview   3 Usage   4 Recent", usageMutedColor, false),
 	}
 	// A metadata warning is left out: with no session on screen it can only
 	// be about a runtime that is not shown, such as an idle server.
@@ -868,10 +868,12 @@ func (m model) dashHeaderLine() string {
 	left := dashPaint(" ", usageTextColor, false)
 	labels, first := m.visibleTabs()
 	for index, label := range labels {
+		// The number uses existing padding so the mouse targets stay fixed.
+		numbered := fmt.Sprintf("%d %s", first+index+1, label)
 		if tab(first+index) == m.activeTab {
-			left += usagePaint("[ "+label+" ]", dashOrange, true, usageHighlightColor) + dashPaint(" ", usageTextColor, false)
+			left += usagePaint("["+numbered+"]", dashOrange, true, usageHighlightColor) + dashPaint(" ", usageTextColor, false)
 		} else {
-			left += dashPaint("  "+label+"   ", usageMutedColor, false)
+			left += dashPaint(" "+numbered+"  ", usageMutedColor, false)
 		}
 	}
 	right := ""
