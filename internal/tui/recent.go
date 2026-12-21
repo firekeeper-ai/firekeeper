@@ -100,6 +100,9 @@ func findRecentSessions(ctx context.Context, now time.Time, opts recentOptions) 
 		}
 		metas, _ := enumerator.Enumerate(ctx, enumerateOpts)
 		for _, meta := range metas {
+			if meta.Subagent {
+				continue
+			}
 			recent := newRecentSession(provider, meta)
 			if (opts.filterActivity && recent.last.Before(now.Add(-opts.since))) || (opts.project != "" && recent.project != opts.project) {
 				continue

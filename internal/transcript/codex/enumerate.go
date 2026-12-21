@@ -35,7 +35,8 @@ type threadRow struct {
 	UpdatedMS int64  `json:"updated_ms"`
 	// Source is the thread's session source. For a subagent it is JSON
 	// naming the parent thread, the agent's nickname and its role.
-	Source string `json:"source"`
+	Source       string `json:"source"`
+	ThreadSource string `json:"thread_source"`
 }
 
 // Enumerate lists every rollout under sessions/*/*/*/ and archived_sessions/.
@@ -118,6 +119,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 		sourceKnown := false
 		if row, ok := rows[strings.ToLower(c.id)]; ok {
 			sourceKnown = strings.TrimSpace(row.Source) != ""
+			meta.Subagent = session.IsCodexSubagent(row.ThreadSource) || session.IsCodexSubagent(row.Source)
 			meta.Title = clean(row.Title)
 			meta.CWD = clean(row.CWD)
 			meta.Model = clean(row.Model)
@@ -127,7 +129,8 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 			setSpawn(&meta, session.ParseCodexSpawn([]byte(row.Source)))
 		}
 		checked := false
-		headRead, forkedFrom := false, ""
+		var own session.CodexSessionMeta
+		headRead := false
 		if meta.CWD != "" && opts.Skip != nil {
 			checked = true
 			if opts.Skip(finish(meta)) {
@@ -143,9 +146,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 			// A first line longer than the head (a large session_meta) leaves
 			// no header; it is read on its own below.
 			headRead = h.sawMeta
-			if h.forkedKnown {
-				forkedFrom = h.forkedFrom
-			}
+			own = h.own
 			if !sourceKnown {
 				setSpawn(&meta, h.spawn)
 			}
@@ -162,12 +163,13 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 		// not record it, so a thread whose head was not read above has its
 		// first line, where Codex writes its own session_meta, read here.
 		if !headRead {
-			if own, ok := s.readOwnMeta(c.path, c.id); ok {
-				forkedFrom = own.ForkedFromID
-			}
+			own, _ = s.readOwnMeta(c.path, c.id)
 		}
-		if forkedFrom != "" && forkedFrom != meta.ID {
-			meta.ForkedFromID = clean(forkedFrom)
+		if !sourceKnown && own.Subagent {
+			meta.Subagent = true
+		}
+		if own.ForkedFromID != "" && own.ForkedFromID != meta.ID {
+			meta.ForkedFromID = clean(own.ForkedFromID)
 		}
 		meta = finish(meta)
 		if !checked && opts.Skip != nil && opts.Skip(meta) {
@@ -252,9 +254,10 @@ func (s *Source) readThreads(ctx context.Context, home string) (map[string]threa
 	if !columns["id"] {
 		return nil, errors.New("codex: state database has no threads table")
 	}
-	query := fmt.Sprintf(`SELECT id, %s AS title, %s AS cwd, %s AS model, %s AS git_branch, %s AS created_ms, %s AS updated_ms, %s AS source FROM threads`,
+	query := fmt.Sprintf(`SELECT id, %s AS title, %s AS cwd, %s AS model, %s AS git_branch, %s AS created_ms, %s AS updated_ms, %s AS source, %s AS thread_source FROM threads`,
 		textColumn(columns, "name", "title"), textColumn(columns, "cwd"), textColumn(columns, "model"),
-		textColumn(columns, "git_branch"), timeColumn(columns, "created"), timeColumn(columns, "updated"), textColumn(columns, "source"))
+		textColumn(columns, "git_branch"), timeColumn(columns, "created"), timeColumn(columns, "updated"),
+		textColumn(columns, "source"), textColumn(columns, "thread_source"))
 	output, err = s.sqlite(ctx, path, query)
 	if err != nil {
 		return nil, errors.New("codex: read state database failed")
@@ -279,6 +282,9 @@ func textColumn(columns map[string]bool, candidates ...string) string {
 			parts = append(parts, "NULLIF("+c+", '')")
 		}
 	}
+	if len(parts) == 0 {
+		return "''"
+	}
 	return "COALESCE(" + strings.Join(append(parts, "''"), ", ") + ")"
 }
 
@@ -290,6 +296,9 @@ func timeColumn(columns map[string]bool, prefix string) string {
 	}
 	if columns[prefix+"_at"] {
 		parts = append(parts, "NULLIF("+prefix+"_at, 0) * 1000")
+	}
+	if len(parts) == 0 {
+		return "0"
 	}
 	return "COALESCE(" + strings.Join(append(parts, "0"), ", ") + ")"
 }
@@ -321,10 +330,7 @@ type head struct {
 	cwd, branch, model string
 	started            time.Time
 	spawn              session.CodexSpawn
-	// forkedFrom is the own header's forked_from_id; forkedKnown says the
-	// own header was found.
-	forkedFrom  string
-	forkedKnown bool
+	own                session.CodexSessionMeta
 	// sawMeta says the head held a session_meta at all.
 	sawMeta bool
 }
@@ -351,9 +357,8 @@ func (s *Source) readHead(path, id string) (head, error) {
 	type metaHead struct {
 		cwd, branch string
 		started     time.Time
-		spawn       session.CodexSpawn
-		forkedFrom  string
-		noID, ok    bool
+		meta        session.CodexSessionMeta
+		ok          bool
 	}
 	var h head
 	var first, own metaHead
@@ -385,7 +390,7 @@ func (s *Source) readHead(path, id string) (head, error) {
 			}
 			_ = json.Unmarshal(scanner.Bytes(), &raw)
 			parsed := session.ParseCodexSessionMeta(raw.Payload)
-			m := metaHead{cwd: r.Payload.CWD, started: parseTime(r.Payload.Timestamp), spawn: parsed.Spawn, forkedFrom: parsed.ForkedFromID, noID: parsed.ID == "", ok: true}
+			m := metaHead{cwd: r.Payload.CWD, started: parseTime(r.Payload.Timestamp), meta: parsed, ok: true}
 			if r.Payload.Git != nil {
 				m.branch = r.Payload.Git.Branch
 			}
@@ -418,11 +423,11 @@ func (s *Source) readHead(path, id string) (head, error) {
 	}
 	h.cwd = session.FirstNonEmpty(m.cwd, turnCWD)
 	h.branch = m.branch
-	h.spawn = m.spawn
-	// A fork is known only from the thread's own header (or one without an
-	// id); a copied header names the source's fork, not this thread's.
-	if own.ok || m.noID {
-		h.forkedFrom, h.forkedKnown = m.forkedFrom, true
+	h.spawn = m.meta.Spawn
+	// A copied header describes the source thread. It cannot tell us
+	// whether this thread is a fork or a subagent.
+	if own.ok || m.meta.ID == "" {
+		h.own = m.meta
 	}
 	h.started = m.started
 	if h.started.IsZero() {

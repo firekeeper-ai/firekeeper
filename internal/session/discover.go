@@ -62,6 +62,8 @@ type Meta struct {
 	// Origin is "cloud" for a session that ran on a hosted service and was
 	// imported, and empty for one that ran on this machine.
 	Origin string `json:"-"`
+	// Subagent includes Codex reviews even when no ParentID is recorded.
+	Subagent bool `json:"-"`
 	// ParentID is the session that spawned this one (a Codex subagent
 	// thread's parent), AgentName and AgentRole the agent's name and role.
 	// They are empty for a top-level session and when the provider does not
@@ -290,7 +292,7 @@ func Discover(ctx context.Context, opts Options) ([]Meta, error) {
 				cwd = rootCWDs[i]
 			}
 			project := projects[cwd]
-			metas = append(metas, Meta{ID: s.ID, PID: g.Root.PID, TTY: g.Root.TTY, MachineID: machine, Project: project, Provider: g.Provider, Title: s.Name, Branch: s.GitBranch, StartedAt: optionalTime(s.StartedAt), LastActivityAt: optionalTime(s.UpdatedAt), Name: s.Name, State: s.State, CWD: cwd, Model: s.Model, Source: s.Source, Repository: s.Repository, GitBranch: s.GitBranch, RolloutPath: s.RolloutPath, UpdatedAt: s.UpdatedAt, TokensUsed: s.TokensUsed, UndercountWarning: s.UndercountWarning, ParentID: s.ParentID, AgentName: s.AgentName, AgentRole: s.AgentRole, ForkedFromID: s.ForkedFrom, Runtime: *g})
+			metas = append(metas, Meta{ID: s.ID, PID: g.Root.PID, TTY: g.Root.TTY, MachineID: machine, Project: project, Provider: g.Provider, Title: s.Name, Branch: s.GitBranch, StartedAt: optionalTime(s.StartedAt), LastActivityAt: optionalTime(s.UpdatedAt), Name: s.Name, State: s.State, CWD: cwd, Model: s.Model, Source: s.Source, Repository: s.Repository, GitBranch: s.GitBranch, RolloutPath: s.RolloutPath, UpdatedAt: s.UpdatedAt, TokensUsed: s.TokensUsed, UndercountWarning: s.UndercountWarning, Subagent: s.Subagent, ParentID: s.ParentID, AgentName: s.AgentName, AgentRole: s.AgentRole, ForkedFromID: s.ForkedFrom, Runtime: *g})
 		}
 	}
 	if err := ctx.Err(); err != nil {

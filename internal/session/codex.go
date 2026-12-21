@@ -727,14 +727,33 @@ func normalizeDirectory(path string) string {
 	return strings.ToLower(path)
 }
 
-// isSubagent reports whether the thread was spawned by another one rather than
-// started by a person: a subagent, or the guardian review.
 func (r ThreadMetadataRow) isSubagent() bool {
-	switch r.Source {
-	case "subagent", "guardian_review":
-		return true
+	return IsCodexSubagent(r.Source) || IsCodexSubagent(r.RawSource)
+}
+
+// IsCodexSubagent recognizes both thread_source labels and structured
+// sources. Guardian reviews need not name a parent thread.
+func IsCodexSubagent(source string) bool {
+	return len(codexSubagent([]byte(source))) != 0
+}
+
+// codexSubagent returns the subagent kind, or nil for a top-level source.
+func codexSubagent(raw []byte) json.RawMessage {
+	raw = bytes.TrimSpace(raw)
+	switch string(raw) {
+	case "subagent", "guardian_review", `"subagent"`, `"guardian_review"`:
+		return raw
 	}
-	return strings.HasPrefix(r.Source, "{") || strings.HasPrefix(r.RawSource, "{")
+	var decoded struct {
+		Subagent json.RawMessage `json:"subagent"`
+	}
+	if len(raw) == 0 || raw[0] != '{' || json.Unmarshal(raw, &decoded) != nil || len(decoded.Subagent) == 0 {
+		return nil
+	}
+	if decoded.Subagent[0] == '{' || decoded.Subagent[0] == '"' {
+		return decoded.Subagent
+	}
+	return nil
 }
 
 // CodexSpawn is what a Codex subagent thread's source says about who spawned
@@ -755,7 +774,7 @@ type CodexSpawn struct {
 // role agent_type, which Codex still accepts as an alias. Any other source,
 // such as "cli" or {"subagent":"review"}, gives the zero CodexSpawn.
 func ParseCodexSpawn(raw []byte) CodexSpawn {
-	spawn, _ := parseCodexSpawn(raw)
+	spawn, _ := parseCodexSpawn(codexSubagent(raw))
 	return spawn
 }
 
@@ -763,15 +782,9 @@ func ParseCodexSpawn(raw []byte) CodexSpawn {
 // marks a spawned subagent: a thread_spawn, or a subagent object of a shape
 // this version does not know (so a newer source still counts). Strings such
 // as "review" and {"other":...} are not spawns.
-func parseCodexSpawn(raw []byte) (CodexSpawn, bool) {
-	var decoded struct {
-		Subagent json.RawMessage `json:"subagent"`
-	}
-	if json.Unmarshal(raw, &decoded) != nil || len(decoded.Subagent) == 0 {
-		return CodexSpawn{}, false
-	}
+func parseCodexSpawn(kind json.RawMessage) (CodexSpawn, bool) {
 	var kinds map[string]json.RawMessage
-	if json.Unmarshal(decoded.Subagent, &kinds) != nil || kinds == nil {
+	if len(kind) == 0 || kind[0] != '{' || json.Unmarshal(kind, &kinds) != nil {
 		return CodexSpawn{}, false
 	}
 	threadSpawn, ok := kinds["thread_spawn"]
@@ -806,7 +819,8 @@ func parseCodexSpawn(raw []byte) (CodexSpawn, bool) {
 // thread: who spawned it and which thread it was forked from.
 type CodexSessionMeta struct {
 	// ID is the thread id the session_meta describes.
-	ID string
+	ID       string
+	Subagent bool
 	// ForkedFromID is the thread this one was forked from (a user fork, or a
 	// subagent spawned with its parent's context). A forked rollout starts
 	// with a copy of that thread's records, token counts included.
@@ -841,7 +855,9 @@ func ParseCodexSessionMeta(payload []byte) CodexSessionMeta {
 		return CodexSessionMeta{}
 	}
 	meta := CodexSessionMeta{ID: strings.TrimSpace(p.ID), ForkedFromID: strings.TrimSpace(p.ForkedFromID)}
-	spawn, spawned := parseCodexSpawn(p.Source)
+	kind := codexSubagent(p.Source)
+	meta.Subagent = len(kind) != 0
+	spawn, spawned := parseCodexSpawn(kind)
 	if spawned {
 		spawn.ParentID = FirstNonEmpty(spawn.ParentID, strings.TrimSpace(p.ParentThreadID))
 		spawn.AgentName = FirstNonEmpty(spawn.AgentName, strings.TrimSpace(p.AgentNickname))

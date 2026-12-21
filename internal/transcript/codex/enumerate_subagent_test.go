@@ -62,8 +62,8 @@ func TestEnumerateSubagents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(query, "NULLIF(source, '')") {
-		t.Errorf("query does not read the source column: %s", query)
+	if !strings.Contains(query, "NULLIF(source, '')") || !strings.Contains(query, "NULLIF(thread_source, '')") {
+		t.Errorf("query does not read both source columns: %s", query)
 	}
 	byID := map[string]session.Meta{}
 	for _, m := range metas {
@@ -81,6 +81,9 @@ func TestEnumerateSubagents(t *testing.T) {
 		m, ok := byID[tc.id]
 		if !ok {
 			t.Fatalf("%s not enumerated", tc.id)
+		}
+		if m.Subagent != (tc.id != parent) {
+			t.Errorf("%s: subagent = %t", tc.id, m.Subagent)
 		}
 		if m.ParentID != tc.parent || m.AgentName != tc.name || m.AgentRole != tc.role {
 			t.Errorf("%s: parent %q name %q role %q, want %q %q %q", tc.id, m.ParentID, m.AgentName, m.AgentRole, tc.parent, tc.name, tc.role)
@@ -156,6 +159,9 @@ func TestEnumerateForkedSubagents(t *testing.T) {
 		m, ok := byID[tc.id]
 		if !ok {
 			t.Fatalf("%s not enumerated", tc.id)
+		}
+		if m.Subagent != (tc.parent != "") {
+			t.Errorf("%s: subagent = %t", tc.id, m.Subagent)
 		}
 		if m.ParentID != tc.parent || m.AgentName != tc.name || m.AgentRole != tc.role {
 			t.Errorf("%s: parent %q name %q role %q, want %q %q %q", tc.id, m.ParentID, m.AgentName, m.AgentRole, tc.parent, tc.name, tc.role)
