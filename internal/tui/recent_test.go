@@ -44,11 +44,26 @@ func TestLoadRecentSessionsReadsProviderTranscripts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := loadRecentSessions(context.Background(), time.Now())
+	t.Setenv("FIREKEEPER_CONFIG", "")
+	got, err := loadRecentSessions(context.Background(), time.Now(), recentSessionLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, s := range got {
 		if s.provider == transcript.ProviderClaude && s.id == id {
 			if providerName(s.provider) != "Claude" || s.project != "repo" || s.path != path || s.last.IsZero() {
 				t.Fatalf("recent session fields wrong: %+v", s)
+			}
+			if err := os.WriteFile(filepath.Join(project, ".firekeeper-ignore"), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			rows, err := loadRecentSessions(context.Background(), time.Now(), recentTabLimit)
+			if err != nil || len(rows) != 0 {
+				t.Fatal("ignored session appeared in Recent")
+			}
+			t.Setenv("FIREKEEPER_CONFIG", filepath.Join(home, "missing-config"))
+			if rows, err := loadRecentSessions(context.Background(), time.Now(), recentTabLimit); err == nil || len(rows) != 0 || strings.Contains(err.Error(), home) {
+				t.Fatal("invalid configuration did not fail safely")
 			}
 			return
 		}

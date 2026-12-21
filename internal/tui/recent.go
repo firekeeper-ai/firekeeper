@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -16,18 +18,19 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/firekeeper-ai/firekeeper/internal/config"
 	"github.com/firekeeper-ai/firekeeper/internal/parallel"
+	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
 	"github.com/firekeeper-ai/firekeeper/internal/window"
 )
 
-// recent.go lists recently active sessions across providers in the idle
-// Processes view. They are read from each provider's transcript enumerator,
-// loaded only while nothing is running, and open in the chat view.
+// recent.go lists recently active sessions across providers in Recent and
+// the idle Processes view. Both use local transcript metadata only.
 
 const (
 	recentSessionLimit = 10
+	recentTabLimit     = 100
 	recentSessionAge   = 30 * 24 * time.Hour
 	recentRefreshEvery = 30 * time.Second
 	recentPage         = 5
@@ -45,6 +48,8 @@ type recentSession struct {
 }
 
 type recentSessionsMsg struct {
+	err      error
+	tab      tab
 	sessions []recentSession
 	loadedAt time.Time
 }
@@ -54,11 +59,20 @@ var recentSessionsSource = loadRecentSessions
 
 // loadRecentSessions enumerates every provider concurrently. A provider that
 // fails or has nothing is left out so one adapter never blocks the rest.
-func loadRecentSessions(ctx context.Context, now time.Time) []recentSession {
-	return findRecentSessions(ctx, now, recentOptions{limit: recentSessionLimit, since: recentSessionAge})
+func loadRecentSessions(ctx context.Context, now time.Time, limit int) ([]recentSession, error) {
+	cfg, err := config.Load(config.Options{})
+	if err != nil {
+		return nil, errors.New("Cannot check exclusions. Check Firekeeper config and press r.")
+	}
+	return findRecentSessions(ctx, now, recentOptions{
+		limit: limit,
+		since: recentSessionAge,
+		skip:  func(meta session.Meta) bool { return reporter.SkipReason(meta, cfg.Exclude) != "" },
+	}), nil
 }
 
 type recentOptions struct {
+	skip           func(session.Meta) bool
 	limit          int
 	since          time.Duration
 	providers      map[transcript.Provider]bool
@@ -80,7 +94,7 @@ func findRecentSessions(ctx context.Context, now time.Time, opts recentOptions) 
 		if !ok {
 			return
 		}
-		var enumerateOpts reader.EnumerateOptions
+		enumerateOpts := reader.EnumerateOptions{Skip: opts.skip}
 		if !opts.filterActivity {
 			enumerateOpts.ModifiedAfter = now.Add(-opts.since)
 		}
@@ -129,73 +143,99 @@ func newRecentSession(provider transcript.Provider, meta session.Meta) recentSes
 }
 
 func sortRecentSessions(sessions []recentSession) {
-	for i := 1; i < len(sessions); i++ {
-		for j := i; j > 0 && recentBefore(sessions[j-1], sessions[j]); j-- {
-			sessions[j-1], sessions[j] = sessions[j], sessions[j-1]
+	slices.SortStableFunc(sessions, func(a, b recentSession) int {
+		if order := b.last.Compare(a.last); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.id, b.id)
+	})
+}
+
+// Each view keeps its own selection and refresh interval. A slow idle
+// refresh must never replace a longer, filtered list after a tab switch.
+type recentList struct {
+	err      error
+	sessions []recentSession
+	cursor   int
+	loading  bool
+	loadedAt time.Time
+}
+
+func (l recentList) selected() (recentSession, bool) {
+	if l.cursor < 0 || l.cursor >= len(l.sessions) {
+		return recentSession{}, false
+	}
+	return l.sessions[l.cursor], true
+}
+
+func (l *recentList) replace(rows []recentSession) {
+	selected, ok := l.selected()
+	l.sessions, l.cursor = rows, 0
+	if ok {
+		for i, row := range rows {
+			if row.provider == selected.provider && row.id == selected.id {
+				l.cursor = i
+				break
+			}
 		}
 	}
 }
 
-// recentBefore reports whether a sorts after b (older, ties by id).
-func recentBefore(a, b recentSession) bool {
-	if !a.last.Equal(b.last) {
-		return a.last.Before(b.last)
+func (m *model) currentRecent() *recentList {
+	if m.activeTab == recentTab {
+		return &m.history
 	}
-	return a.id > b.id
+	return &m.idleRecent
 }
 
-func loadRecentSessionsCmd() tea.Cmd {
+func (m model) recentListActive() bool {
+	return m.activeTab == recentTab || (m.activeTab == processesTab && len(m.processGroups) == 0)
+}
+
+func (m *model) maybeLoadRecent() tea.Cmd {
+	if !m.recentListActive() || (m.activeTab == processesTab && m.processErr != "") {
+		return nil
+	}
+	list := m.currentRecent()
+	if list.loading || time.Since(list.loadedAt) < recentRefreshEvery {
+		return nil
+	}
+	list.loading = true
+	target, limit := m.activeTab, recentSessionLimit
+	if target == recentTab {
+		limit = recentTabLimit
+	}
 	return func() tea.Msg {
 		now := time.Now()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return recentSessionsMsg{sessions: recentSessionsSource(ctx, now), loadedAt: now}
+		sessions, err := recentSessionsSource(ctx, now, limit)
+		return recentSessionsMsg{tab: target, sessions: sessions, loadedAt: now, err: err}
 	}
-}
-
-// maybeLoadRecent starts a load when the idle view needs fresh data.
-func (m *model) maybeLoadRecent() tea.Cmd {
-	if len(m.processGroups) != 0 || m.processErr != "" || m.recentLoading {
-		return nil
-	}
-	if !m.recentLoadedAt.IsZero() && time.Since(m.recentLoadedAt) < recentRefreshEvery {
-		return nil
-	}
-	m.recentLoading = true
-	return loadRecentSessionsCmd()
 }
 
 func (m *model) applyRecentSessions(msg recentSessionsMsg) {
-	selected := ""
-	if m.recentCursor < len(m.recentSessions) {
-		selected = m.recentSessions[m.recentCursor].id
+	list := &m.idleRecent
+	rows := msg.sessions
+	if msg.tab == recentTab {
+		list = &m.history
+		m.historyAll = rows
+		rows = filterRecent(rows, m.recentFilter)
 	}
-	m.recentLoading = false
-	m.recentLoadedAt = msg.loadedAt
-	m.recentSessions = msg.sessions
-	m.recentCursor = 0
-	for index, recent := range msg.sessions {
-		if recent.id == selected {
-			m.recentCursor = index
-			break
-		}
-	}
-}
-
-// idleListActive reports whether the idle recent list takes the cursor keys.
-func (m model) idleListActive() bool {
-	return m.activeTab == processesTab && len(m.processGroups) == 0 && len(m.recentSessions) > 0
+	list.loading, list.loadedAt, list.err = false, msg.loadedAt, msg.err
+	list.replace(rows)
 }
 
 func (m *model) moveRecentCursor(delta int) {
-	m.recentCursor = min(max(m.recentCursor+delta, 0), len(m.recentSessions)-1)
+	list := m.currentRecent()
+	list.cursor = min(max(list.cursor+delta, 0), max(len(list.sessions)-1, 0))
 }
 
 func (m *model) openRecentChat() tea.Cmd {
-	if m.recentCursor >= len(m.recentSessions) {
+	recent, ok := m.currentRecent().selected()
+	if !ok {
 		return nil
 	}
-	recent := m.recentSessions[m.recentCursor]
 	m.chat = chatState{
 		open:     true,
 		provider: recent.provider,
@@ -215,24 +255,24 @@ func (m *model) openRecentChat() tea.Cmd {
 // recentLines renders the list as one block centered in width, windowed
 // around the cursor to capacity rows (one of which is the heading).
 func (m model) recentLines(capacity int) []string {
-	if len(m.recentSessions) == 0 || capacity < 2 {
+	if len(m.idleRecent.sessions) == 0 || capacity < 2 {
 		return nil
 	}
 	const fixed = 2 + 9 + 16 + 5 // marker, tool, project, age
 	titleWidth := 0
-	for _, recent := range m.recentSessions {
+	for _, recent := range m.idleRecent.sessions {
 		titleWidth = max(titleWidth, ansi.StringWidth(recentTitle(recent)))
 	}
 	titleWidth = min(titleWidth, 32, max(m.width-fixed-2, 0))
 	pad := dashPaint(strings.Repeat(" ", max((m.width-fixed-titleWidth)/2, 0)), usageTextColor, false)
 	heading := "Recent sessions"
 	lines := []string{dashPaint(strings.Repeat(" ", max((m.width-len(heading))/2, 0)), usageTextColor, false) + dashPaint(heading, usageBrightColor, true)}
-	start, end := usageSessionWindow(len(m.recentSessions), m.recentCursor, capacity-1)
+	start, end := usageSessionWindow(len(m.idleRecent.sessions), m.idleRecent.cursor, capacity-1)
 	now := time.Now()
 	for index := start; index < end; index++ {
-		recent := m.recentSessions[index]
+		recent := m.idleRecent.sessions[index]
 		marker, markerColor := "  ", usageMutedColor
-		if index == m.recentCursor {
+		if index == m.idleRecent.cursor {
 			marker, markerColor = "▸ ", dashOrange
 		}
 		lines = append(lines, pad+

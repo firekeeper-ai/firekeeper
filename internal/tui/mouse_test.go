@@ -123,8 +123,8 @@ func TestIdleRecentRowsClickAndDoubleClick(t *testing.T) {
 	m := idleRecentModel(100, 30)
 	row := rowOf(t, m, "Gemini")
 	m = press(m, 20, row)
-	if m.recentCursor != 3 {
-		t.Fatalf("cursor = %d after clicking Gemini", m.recentCursor)
+	if m.idleRecent.cursor != 3 {
+		t.Fatalf("cursor = %d after clicking Gemini", m.idleRecent.cursor)
 	}
 	*now = now.Add(50 * time.Millisecond)
 	next, cmd := pressCmd(m, 20, row)
@@ -196,8 +196,8 @@ func TestWheelScrollsLists(t *testing.T) {
 	}
 	idle := idleRecentModel(100, 30)
 	idle = wheelMsg(idle, tea.MouseButtonWheelDown)
-	if idle.recentCursor != 1 {
-		t.Fatalf("recent cursor = %d", idle.recentCursor)
+	if idle.idleRecent.cursor != 1 {
+		t.Fatalf("recent cursor = %d", idle.idleRecent.cursor)
 	}
 	chat := dashboardTestModel()
 	chat.width, chat.height = 60, 12
@@ -215,8 +215,8 @@ func TestRightClickMenuRunsShortcut(t *testing.T) {
 	m := idleRecentModel(100, 30)
 	row := rowOf(t, m, "Codex")
 	m = rightClick(m, 20, row)
-	if m.menu == nil || len(m.menu.items) != 3 || m.recentCursor != 1 {
-		t.Fatalf("recent menu = %+v cursor %d", m.menu, m.recentCursor)
+	if m.menu == nil || len(m.menu.items) != 3 || m.idleRecent.cursor != 1 {
+		t.Fatalf("recent menu = %+v cursor %d", m.menu, m.idleRecent.cursor)
 	}
 	view := ansi.Strip(m.View())
 	for _, want := range []string{"Open chat", "Resume in new tab", "Refresh"} {

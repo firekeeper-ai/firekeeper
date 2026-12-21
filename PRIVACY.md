@@ -57,6 +57,11 @@ described in section 1.3.
   does not contain transcript text.
 - On macOS, switching to a session's terminal uses AppleScript to ask
   Ghostty, Terminal.app, or iTerm2 which window holds it.
+- The dashboard's recent lists use local session metadata. Choosing **Resume**
+  passes the agent command, session ID and working directory to the terminal.
+  In Rex, Firekeeper uses the pane ID in `REX_BLOCK` and runs `rex run`.
+  Firekeeper sends no chat text to the terminal. The agent you reopen uses
+  its usual settings and network connections.
 - **Opt-in `telemetry`**, only after `firekeeper telemetry enable`: the
   daemon listens on 127.0.0.1 and appends Claude Code `api_request` usage
   (time, session id, model, query source, token counts, cost) to

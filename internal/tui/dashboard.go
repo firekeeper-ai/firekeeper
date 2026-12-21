@@ -122,7 +122,7 @@ func (m model) idleBody() []string {
 		dashPaint(message, color, false),
 		dashPaint("Start codex, copilot or opencode in a terminal.", usageMutedColor, false),
 		dashPaint("Supported agents appear here automatically.", usageMutedColor, false),
-		dashPaint("Press Tab for Overview / Usage history.", usageMutedColor, false),
+		dashPaint("Press Tab for Overview / Usage / Recent.", usageMutedColor, false),
 	}
 	// A metadata warning is left out: with no session on screen it can only
 	// be about a runtime that is not shown, such as an idle server.
@@ -844,18 +844,34 @@ func (s dashSummary) projectLines(width int) []string {
 	return lines
 }
 
+var tabLabels = []string{"Processes", "Overview", "Usage", "Recent"}
+
+// Keep the active tab visible when the whole strip does not fit.
+func (m model) visibleTabs() (labels []string, first int) {
+	width := 1
+	for i, label := range tabLabels {
+		width += len(label) + 5
+		if tab(i) == m.activeTab {
+			break
+		}
+	}
+	for width > m.width && first < int(m.activeTab) {
+		width -= len(tabLabels[first]) + 5
+		first++
+	}
+	return tabLabels[first:], first
+}
+
 // dashHeaderLine is the top row shared by all tabs, with live state counts on
 // the right.
 func (m model) dashHeaderLine() string {
 	left := dashPaint(" ", usageTextColor, false)
-	for _, item := range []struct {
-		tab   tab
-		label string
-	}{{processesTab, "Processes"}, {overviewTab, "Overview"}, {usageTab, "Usage"}} {
-		if item.tab == m.activeTab {
-			left += usagePaint("[ "+item.label+" ]", dashOrange, true, usageHighlightColor) + dashPaint(" ", usageTextColor, false)
+	labels, first := m.visibleTabs()
+	for index, label := range labels {
+		if tab(first+index) == m.activeTab {
+			left += usagePaint("[ "+label+" ]", dashOrange, true, usageHighlightColor) + dashPaint(" ", usageTextColor, false)
 		} else {
-			left += dashPaint("  "+item.label+"   ", usageMutedColor, false)
+			left += dashPaint("  "+label+"   ", usageMutedColor, false)
 		}
 	}
 	right := ""
@@ -926,7 +942,10 @@ func (m model) processFooter() string {
 		return statusFooter(m.terminalStatus, m.width)
 	}
 	if len(m.processGroups) == 0 {
-		if len(m.recentSessions) > 0 {
+		if m.idleRecent.err != nil {
+			return statusFooter(m.idleRecent.err.Error(), m.width)
+		}
+		if len(m.idleRecent.sessions) > 0 {
 			return renderFooterKeys([]footerKey{{"↑↓", "select"}, {"enter", "chat"}, {"R", "resume"}, {"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"}}, m.width)
 		}
 		return renderFooterKeys([]footerKey{{"r", "refresh"}, {"tab", "switch"}, {"?", "help"}, {"q", "quit"}}, m.width)

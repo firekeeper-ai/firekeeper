@@ -70,10 +70,12 @@ firekeeper/
 │   │   ├── cli.go: subcommand dispatch and usage
 │   │   └── cmd_*.go: one file per subcommand (report, daemon, login, version, ...)
 │   ├── tui/
-│   │   ├── model.go: Bubble Tea model/update/view, Processes and Usage tabs,
+│   │   ├── model.go: Bubble Tea model/update/view, Processes, Overview, Usage and Recent tabs,
 │   │   │   process polling through session.Discover, retention of known
 │   │   │   session metadata, macOS terminal switching
 │   │   ├── dashboard.go: dashboard layout for the Processes tab
+│   │   ├── recent.go, recent_tab.go: idle history and the searchable Recent tab
+│   │   ├── resume.go: reopen a session in Rex or a supported macOS terminal
 │   │   ├── chat.go: the c view, the selected session's chat history
 │   │   ├── export.go: e in the chat view, the session as HTML through
 │   │   │   `firekeeper-server share` (local, never installs the server)
@@ -475,7 +477,7 @@ The reporter and daemon keep per-file read offsets in `~/.firekeeper/state.json`
 ## Terminal layout
 
 - `chromeRows` reserves tab bar plus footer rows. View content must fit remaining height and handle minimum terminal size.
-- The TUI has only Processes and Usage views; it contains no artwork or graphics renderers.
+- The TUI has Processes, Overview, Usage and Recent views. It contains no artwork or graphics renderers.
 
 ## Testing style
 

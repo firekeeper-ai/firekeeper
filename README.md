@@ -90,7 +90,7 @@ Linux (amd64 and arm64) is best effort.
 ## First run
 
 1. Start a supported agent in your project using its usual command, or leave
-   an existing session running. Firekeeper does not install or launch agents.
+   an existing session running. Firekeeper only launches an agent when you choose Resume.
 2. Open another terminal window, tab, or pane on the same machine, as the same
    user, and run `firekeeper` from any directory.
 3. On your first interactive launch, **Machine settings** shows which Firekeeper
@@ -111,7 +111,9 @@ See [Machine settings](https://firekeeper.ai/docs/config/setup/) for reporting a
 | Up / Down | Select an agent runtime |
 | `c`, then Esc | Read its conversation, then return |
 | `s` | Jump to its terminal on macOS or Windows |
-| Tab | Switch between Processes, Overview, and Usage |
+| Tab / Shift+Tab | Move forward / back through Processes, Overview, Usage, and Recent |
+| `/` in Recent | Search by title, project, provider, or session ID |
+| Enter / `R` on a recent session | Read its chat / resume it in a new terminal tab |
 | `?` | Show all keyboard shortcuts |
 | `q` | Quit from a main view; your agents keep running |
 
@@ -128,14 +130,18 @@ equivalent, and nothing is sent anywhere.
 
 Terminal switching supports Ghostty 1.3+, Terminal.app, and iTerm2 on macOS.
 On Windows it raises the window, not the tab; Linux has no terminal switching.
-When no agents are running, Processes shows a compact idle state with the last
-scan time, a launch hint, and your 10 most recent sessions across providers
-(last 30 days), centered. Use `↑↓` to select, `Enter` to read a session's chat, and
-`R` to resume it in a new tab of the current terminal (Ghostty, iTerm2, or Terminal.app on macOS;
-elsewhere the resume command is shown to copy). Terminal.app needs Accessibility permission to open the tab.
-Scans run every two seconds; session actions appear when sessions are available.
-An empty list usually means no supported agent is running where Firekeeper
-can see it. See the [missing-session checklist](https://firekeeper.ai/docs/troubleshooting/#missing-session).
+Scans run every two seconds. When no agents are running, Processes shows the
+10 most recent sessions from the last 30 days.
+
+**Shift+Tab from Processes** opens **Recent** even while agents are running.
+Browse up to 100 sessions across providers from the last 30 days, newest first.
+Press `/` to filter, Enter to keep the filter, and Esc to clear it.
+On either recent list, select with `↑↓`, press Enter to read the chat, or
+press `R` to resume in a new tab. In Rex, Firekeeper opens the tab in the
+same Rex session. On macOS it also supports Ghostty, iTerm2, and Terminal.app
+(which needs Accessibility permission). Other terminals show the resume command.
+
+If a running agent is missing from Processes, see the [missing-session checklist](https://firekeeper.ai/docs/troubleshooting/#missing-session).
 You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
 
 ![Firekeeper Processes view — sessions across Claude, Codex, and Copilot](docs/firekeeper-tui.gif)

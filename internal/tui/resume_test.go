@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -82,13 +83,13 @@ func TestOpenResumeTab(t *testing.T) {
 
 func TestResumeKeyOnIdleList(t *testing.T) {
 	m := idleRecentModel(90, 22)
-	m.recentSessions[0].provider = transcript.ProviderClaude
-	m.recentSessions[0].id = "abc-123"
+	m.idleRecent.sessions[0].provider = transcript.ProviderClaude
+	m.idleRecent.sessions[0].id = "abc-123"
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'R'}})
 	if cmd == nil || !strings.Contains(next.(model).terminalStatus, "resuming Claude") {
 		t.Fatalf("R did not start a resume: %q", next.(model).terminalStatus)
 	}
-	m.recentSessions[0].id = "bad id"
+	m.idleRecent.sessions[0].id = "bad id"
 	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'R'}})
 	if cmd == nil || !strings.Contains(next.(model).terminalStatus, "resume failed") {
 		t.Fatalf("bad id resumed: %q", next.(model).terminalStatus)
@@ -96,5 +97,57 @@ func TestResumeKeyOnIdleList(t *testing.T) {
 	next, _ = next.(model).Update(resumeResultMsg{app: "Ghostty"})
 	if got := next.(model).terminalStatus; got != "resumed in a new Ghostty tab" {
 		t.Fatalf("status = %q", got)
+	}
+}
+
+// Run as a stand-in for the CLI. Compare complete arguments, including
+// boundaries, without invoking a shell or opening real terminals.
+func runRexHelper() {
+	if want := os.Getenv("FIREKEEPER_TEST_REX_ARGS"); want != "" && len(os.Args) > 1 && os.Args[1] == "run" {
+		if strings.Join(os.Args[1:], "\n") != want {
+			os.Stderr.WriteString("private diagnostic")
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+}
+
+func TestResumeThroughRex(t *testing.T) {
+	installTestExecutable(t, "rex")
+	t.Setenv("REX_BLOCK", "block:abc")
+	t.Setenv("TERM_PROGRAM", "ghostty")
+	m := idleRecentModel(80, 24)
+	row := recentSession{provider: transcript.ProviderClaude, id: "chosen", cwd: "/work/it's here; echo hello"}
+	m.activeTab = recentTab
+	m.applyRecentSessions(recentSessionsMsg{tab: recentTab, sessions: []recentSession{m.idleRecent.sessions[0], row}})
+	m.setRecentFilter("chosen")
+	opts := []string{"run", "--autostart=false", "--interactive", "-s", "block:abc"}
+	t.Setenv("FIREKEEPER_TEST_REX_ARGS", strings.Join(append(opts, "-c", row.cwd, "--", "claude", "--resume", row.id), "\n"))
+	next, cmd := m.update(keyRunes('R'))
+	if cmd == nil {
+		t.Fatal("R did not launch a command")
+	}
+	result := cmd().(resumeResultMsg)
+	updated, _ := next.(model).Update(result)
+	if result.err != nil || !strings.Contains(updated.View(), "resumed in a new Rex tab") {
+		t.Fatalf("recent resume: %v", result.err)
+	}
+	m.activeTab = processesTab
+	t.Setenv("TERM_PROGRAM", "rex")
+	t.Setenv("FIREKEEPER_TEST_REX_ARGS", strings.Join(append(opts, "--", "copilot", "--resume="+m.idleRecent.sessions[0].id), "\n"))
+	if got := m.resumeRecent()().(resumeResultMsg); got.err != nil || got.app != "Rex" {
+		t.Fatalf("idle resume: %v", got.err)
+	}
+	t.Setenv("FIREKEEPER_TEST_REX_ARGS", "reject")
+	if got := m.resumeRecent()().(resumeResultMsg); got.err == nil || strings.Contains(got.status(), "private") {
+		t.Fatal("failed launcher exposed diagnostics or returned success")
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := m.resumeRecent()().(resumeResultMsg); got.err == nil || !strings.Contains(got.status(), "PATH") {
+		t.Fatal("missing Rex CLI was not reported")
+	}
+	t.Setenv("REX_BLOCK", "")
+	if got := m.resumeRecent()().(resumeResultMsg); got.err == nil || !strings.Contains(got.status(), "REX_BLOCK") {
+		t.Fatal("missing pane was not reported")
 	}
 }

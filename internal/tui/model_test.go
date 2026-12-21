@@ -424,30 +424,34 @@ func TestTUIStartsOnProcessesAndCyclesOnlyTextViews(t *testing.T) {
 	if m.activeTab != processesTab {
 		t.Fatal("TUI must start on Processes")
 	}
-	for _, key := range []tea.KeyType{tea.KeyTab, tea.KeyShiftTab} {
-		m.codexUsageLoading, m.copilotUsageLoading, m.kimiUsageLoading, m.claudeUsageLoading = false, false, false, false
-		updated, cmd := m.Update(tea.KeyMsg{Type: key})
-		m = updated.(model)
-		if m.activeTab != overviewTab || cmd == nil || !m.codexUsageLoading || !m.claudeUsageLoading {
-			t.Fatal("switching to Overview must refresh every provider")
-		}
-		m.codexUsageLoading = false
-		updated, cmd = m.Update(tea.KeyMsg{Type: key})
-		m = updated.(model)
-		if m.activeTab != usageTab || cmd == nil || !m.codexUsageLoading {
-			t.Fatal("switching to Usage must request usage refresh")
-		}
-		updated, cmd = m.Update(tea.KeyMsg{Type: key})
-		m = updated.(model)
-		if m.activeTab != processesTab || cmd == nil {
-			t.Fatal("switching back to Processes must request process refresh")
+	for _, tc := range []struct {
+		key   tea.KeyType
+		order []tab
+	}{
+		{tea.KeyTab, []tab{overviewTab, usageTab, recentTab, processesTab}},
+		{tea.KeyShiftTab, []tab{recentTab, usageTab, overviewTab, processesTab}},
+	} {
+		m = NewModel()
+		for _, want := range tc.order {
+			m.codexUsageLoading, m.copilotUsageLoading, m.kimiUsageLoading, m.claudeUsageLoading = false, false, false, false
+			updated, cmd := m.Update(tea.KeyMsg{Type: tc.key})
+			m = updated.(model)
+			if m.activeTab != want || cmd == nil {
+				t.Fatalf("%v: wanted tab %d and a refresh, got tab %d", tc.key, want, m.activeTab)
+			}
+			if (want == overviewTab || want == usageTab) && (!m.codexUsageLoading || !m.claudeUsageLoading) {
+				t.Fatal("usage sources were not refreshed")
+			}
+			if want == recentTab && !m.history.loading {
+				t.Fatal("Recent did not request history")
+			}
 		}
 	}
 }
 
 func TestTextViewsFitTerminal(t *testing.T) {
 	for _, size := range [][2]int{{20, 6}, {80, 24}, {120, 40}} {
-		for _, active := range []tab{processesTab, overviewTab, usageTab} {
+		for _, active := range []tab{processesTab, overviewTab, usageTab, recentTab} {
 			m := NewModel()
 			m.width, m.height = size[0], size[1]
 			m.activeTab = active

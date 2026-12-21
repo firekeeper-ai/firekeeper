@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
+
 	"strings"
 	"testing"
 	"time"
@@ -53,26 +53,7 @@ func runCodexUsageHelper() {
 }
 
 func TestCodexUsageExecutableWithoutShell(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "Codex bin #1")
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	content, err := os.ReadFile(exe)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := "codex"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	if err := os.WriteFile(filepath.Join(bin, name), content, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
+	installTestExecutable(t, "codex")
 	t.Setenv("CODEX_HOME", t.TempDir())
 	for _, mode := range []string{"success", "timeout"} {
 		t.Run(mode, func(t *testing.T) {

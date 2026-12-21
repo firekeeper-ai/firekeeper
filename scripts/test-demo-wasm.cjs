@@ -53,6 +53,10 @@ async function press(keys, text, what) {
   await press('x', 'atlas-studio', 'close help');
   await press('\t', 'Copilot', 'overview tab');
   await press('\t', 'Usage', 'usage tab');
+  await press('\t', 'Recent sessions', 'recent tab');
+  await press('\r', 'plan the next release', 'recent chat');
+  await press('\x1b', 'Recent sessions', 'leave recent chat');
+  await press('R', 'unavailable in demo', 'resume blocked');
   await press('\t', 'atlas-studio', 'back to processes');
   await press('s', 'unavailable in demo', 'terminal switching blocked');
   globalThis.firekeeperPause(true);

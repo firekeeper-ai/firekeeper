@@ -1,6 +1,5 @@
 // Package tui is the Firekeeper terminal dashboard: a Bubble Tea program with
-// Processes, Overview and Usage tabs that show coding-agent runtimes found by
-// internal/session and lets the user switch to their terminals.
+// Processes, Overview, Usage and Recent tabs for live and saved sessions.
 package tui
 
 import (
@@ -37,6 +36,7 @@ const (
 	processesTab tab = iota
 	overviewTab
 	usageTab
+	recentTab
 	tabCount
 )
 
@@ -162,10 +162,10 @@ type model struct {
 	usageFilter             string
 	usageFilterEditing      bool
 	usageSort               usageSort
-	recentSessions          []recentSession
-	recentCursor            int
-	recentLoading           bool
-	recentLoadedAt          time.Time
+	idleRecent, history     recentList
+	historyAll              []recentSession
+	recentFilter            string
+	recentFilterEditing     bool
 	marqueeFrame            int
 }
 
@@ -250,15 +250,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.chat.open {
 			return m.updateChat(msg)
 		}
-		if m.activeTab == usageTab && m.usageFilterEditing {
-			return m.updateUsageFilterKey(msg)
+		if m.editingSessionFilter() {
+			return m.updateSessionFilterKey(msg)
 		}
 		if msg.String() == "o" {
 			if cmd := m.openShownExport(); cmd != nil {
 				return m, cmd
 			}
 		}
-		if m.activeTab == processesTab && msg.String() != "s" && msg.String() != "R" {
+		if (m.activeTab == processesTab || m.activeTab == recentTab) && msg.String() != "s" && msg.String() != "R" {
 			m.terminalStatus = ""
 		}
 		switch msg.String() {
@@ -270,7 +270,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.activeTab == processesTab {
 				return m, m.openChat()
 			}
-		case "tab", "shift+tab":
+		case "shift+tab":
+			return m, m.switchTab((m.activeTab + tabCount - 1) % tabCount)
+		case "tab":
 			return m, m.switchTab((m.activeTab + 1) % tabCount)
 		case "left", "h":
 			if m.activeTab == usageTab {
@@ -281,7 +283,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.cycleUsageProvider(1)
 			}
 		case "up", "k":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				m.moveRecentCursor(-1)
 			} else if m.activeTab == processesTab {
 				m.processCursor--
@@ -290,7 +292,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(-1)
 			}
 		case "down", "j":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				m.moveRecentCursor(1)
 			} else if m.activeTab == processesTab {
 				m.processCursor++
@@ -299,8 +301,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(1)
 			}
 		case "pgup":
-			if m.idleListActive() {
-				m.moveRecentCursor(-recentPage)
+			if m.recentListActive() {
+				m.moveRecentCursor(-m.recentPageSize())
 			} else if m.activeTab == processesTab {
 				m.processCursor -= max(m.processPageSize()/2, 1)
 				m.clampProcessSelection()
@@ -308,8 +310,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(-usageSessionPage)
 			}
 		case "pgdown":
-			if m.idleListActive() {
-				m.moveRecentCursor(recentPage)
+			if m.recentListActive() {
+				m.moveRecentCursor(m.recentPageSize())
 			} else if m.activeTab == processesTab {
 				m.processCursor += max(m.processPageSize()/2, 1)
 				m.clampProcessSelection()
@@ -317,21 +319,25 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.moveUsageCursor(usageSessionPage)
 			}
 		case "home":
-			if m.activeTab == processesTab {
+			if m.recentListActive() {
+				m.currentRecent().cursor = 0
+			} else if m.activeTab == processesTab {
 				m.processCursor = 0
 				m.clampProcessSelection()
 			} else if m.activeTab == usageTab {
 				*m.usageCursorRef() = 0
 			}
 		case "end":
-			if m.activeTab == processesTab {
+			if m.recentListActive() {
+				m.currentRecent().cursor = max(0, len(m.currentRecent().sessions)-1)
+			} else if m.activeTab == processesTab {
 				m.processCursor = len(m.processGroups) - 1
 				m.clampProcessSelection()
 			} else if m.activeTab == usageTab {
 				m.setUsageCursorEnd()
 			}
 		case "enter":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				return m, m.openRecentChat()
 			}
 			if m.activeTab == processesTab && len(m.processGroups) > 0 {
@@ -344,8 +350,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.openUsageSessionChat()
 			}
 		case "r":
+			if m.activeTab == recentTab {
+				m.history.loadedAt = time.Time{}
+				return m, m.maybeLoadRecent()
+			}
 			if m.activeTab == processesTab {
-				m.recentLoadedAt = time.Time{}
+				m.idleRecent.loadedAt = time.Time{}
 				return m, refreshProcesses()
 			}
 			if m.activeTab == overviewTab {
@@ -360,10 +370,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "/":
 			if m.activeTab == usageTab {
 				m.startUsageFilter()
+			} else if m.activeTab == recentTab && len(m.historyAll) > 0 {
+				m.recentFilterEditing = true
 			}
 		case "esc":
 			if m.activeTab == usageTab {
 				m.clearUsageFilter()
+			} else if m.activeTab == recentTab {
+				m.setRecentFilter("")
 			}
 		case "p":
 			if m.activeTab == usageTab {
@@ -378,7 +392,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cycleUsageSort(usageSortUpdated)
 			}
 		case "R":
-			if m.idleListActive() {
+			if m.recentListActive() {
 				return m, m.resumeRecent()
 			}
 		case "s":
@@ -576,6 +590,8 @@ func (m *model) beginUsageRefresh() tea.Cmd {
 func (m *model) switchTab(t tab) tea.Cmd {
 	m.activeTab = t
 	switch t {
+	case recentTab:
+		return m.maybeLoadRecent()
 	case processesTab:
 		return refreshProcesses()
 	case overviewTab:
@@ -613,6 +629,9 @@ func (m model) screen() string {
 	if m.activeTab == overviewTab {
 		help := m.overviewFooter()
 		return strings.Join([]string{m.dashHeaderLine(), m.viewOverview(contentRows), help}, "\n")
+	}
+	if m.activeTab == recentTab {
+		return strings.Join([]string{m.dashHeaderLine(), m.viewRecent(contentRows), m.recentFooter()}, "\n")
 	}
 	help := m.usageFooter()
 	return strings.Join([]string{m.dashHeaderLine(), m.viewUsage(contentRows), help}, "\n")
