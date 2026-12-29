@@ -164,6 +164,9 @@ type SessionInfo struct {
 	// Repo is the GitHub repository the session worked on, "owner/name", or
 	// empty when it had none or the API gave an unusable value.
 	Repo string `json:"repo"`
+	// ParentID is the project chat's session for a thread of a Claude
+	// project, or empty. Set by Sync.
+	ParentID string `json:"parent_id,omitempty"`
 	// Events is how many transcript lines the cache holds; set by Sync.
 	Events int `json:"events"`
 	// Schema is the cache layout version; entries from an older one are
@@ -227,6 +230,26 @@ func (c *Client) Sessions(ctx context.Context) ([]SessionInfo, error) {
 		return out[i].ID < out[j].ID
 	})
 	return out, nil
+}
+
+// Session returns one session by id. It also answers for sessions the list
+// leaves out.
+func (c *Client) Session(ctx context.Context, id string) (SessionInfo, error) {
+	if !safeID(id) {
+		return SessionInfo{}, errors.New("claudecloud: invalid session id")
+	}
+	var item listItem
+	if _, err := c.get(ctx, "/sessions/"+id, url.Values{}, &item, maxResponseBytes); err != nil {
+		return SessionInfo{}, err
+	}
+	if got, ok := sessionID(item.ID); ok {
+		item.ID = got
+	}
+	info, ok := item.info()
+	if !ok || info.ID != id {
+		return SessionInfo{}, errors.New("claudecloud: unexpected session reply; the internal API may have changed")
+	}
+	return info, nil
 }
 
 func (item listItem) info() (SessionInfo, bool) {

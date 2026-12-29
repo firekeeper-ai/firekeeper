@@ -41,7 +41,7 @@ var claudeCloudSync = func(ctx context.Context, home, dir string, after time.Tim
 	if err != nil {
 		return claudecloud.SyncResult{}, err
 	}
-	return claudecloud.Sync(ctx, claudecloud.NewClient(creds), claudecloud.SyncOptions{Dir: dir, After: after, Progress: progress})
+	return claudecloud.Sync(ctx, claudecloud.NewClient(creds), claudecloud.SyncOptions{Dir: dir, After: after, Progress: progress, Projects: true})
 }
 
 // claudeCloudDir is where cloud sessions are cached: Firekeeper's own
@@ -236,8 +236,15 @@ func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, stdou
 	for _, failure := range res.Failed {
 		fmt.Fprintf(stderr, "firekeeper backfill warning: cloud session %s\n", failure)
 	}
-	fmt.Fprintf(stdout, "Cloud sessions: %d listed, %d downloaded, %d already cached, %d older than the cutoff\n",
-		res.Listed, res.Fetched, res.Current, res.Skipped)
+	for _, warning := range res.Warnings {
+		fmt.Fprintf(stderr, "firekeeper backfill warning: %s\n", warning)
+	}
+	projects := ""
+	if res.Projects > 0 {
+		projects = fmt.Sprintf(" and %d from Claude projects", res.Projects)
+	}
+	fmt.Fprintf(stdout, "Cloud sessions: %d listed%s, %d downloaded, %d already cached, %d older than the cutoff\n",
+		res.Listed, projects, res.Fetched, res.Current, res.Skipped)
 	source := &claudecloud.Source{Dir: dir}
 	only := func(provider transcript.Provider) bool { return provider == transcript.ProviderClaude }
 	cfg.Providers = []transcript.Provider{transcript.ProviderClaude}

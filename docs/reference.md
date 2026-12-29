@@ -953,6 +953,28 @@ How it works, and what you should know first:
   and `exclude` match local paths, so they do not apply to cloud sessions,
   and local Git metadata is not attached.
 
+#### Claude projects
+
+`--claude-cloud` also imports the sessions of your Claude projects (the beta
+with a project chat and threads). Claude's session list leaves them out, so
+Firekeeper asks for your projects, then for the sessions in each one:
+
+- **What is imported.** Each project's chat and the sessions of its threads,
+  archived projects included. The first 200 projects and the first 200 threads
+  of each are read; a warning says when either limit was reached.
+- **Grouping.** A thread carries its project chat as parent session, so a
+  dashboard that shows session trees groups threads under the chat.
+- **Messages read as you saw them.** Prompts are shown without the project's
+  markup, posted replies are shown as assistant messages, and text the project
+  adds for Claude is shown as system. The original record is still uploaded,
+  redacted, with each event.
+- **Requests.** One for the projects, one per project, and one per session in
+  them on every run, plus downloads for what changed.
+- **Problems stay separate.** If projects cannot be read, for example because
+  your account has none, a warning says so and the other sessions are imported.
+- **The daemon does not import project sessions yet.** Run the backfill again
+  to update them.
+
 #### Keeping cloud sessions in sync from the daemon
 
 The daemon can import cloud sessions as they happen. It is off until you

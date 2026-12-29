@@ -265,6 +265,21 @@ func TestBackfillClaudeCloudNeedsNoOtherProviderFlags(t *testing.T) {
 	}
 }
 
+func TestBackfillClaudeCloudReportsProjects(t *testing.T) {
+	stubBackfill(t, "", false)
+	stubClaudeCloud(t, claudecloud.SyncResult{Listed: 1, Projects: 2, Fetched: 3, Warnings: []string{"a project was skipped"}}, nil)
+	var stdout, stderr bytes.Buffer
+	if code := runBackfill([]string{"--claude-cloud", "--yes"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "1 listed and 2 from Claude projects, 3 downloaded") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "warning: a project was skipped") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
 func TestBackfillClaudeCloudFailureUploadsNothing(t *testing.T) {
 	cfg, confirmed := stubBackfill(t, "", false)
 	stubClaudeCloud(t, claudecloud.SyncResult{}, claudecloud.ErrNoLogin)

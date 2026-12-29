@@ -29,12 +29,19 @@ type SyncOptions struct {
 	// downloaded in one Sync. The rest are counted in Remaining and left
 	// for a later Sync, so one daemon pass stays short and polite.
 	MaxFetch int
+	// Projects also syncs the sessions of Claude projects, which the list
+	// leaves out. It costs one request for the projects, one per project,
+	// and one per session in them.
+	Projects bool
 }
 
 // SyncResult counts what one Sync did. It holds no transcript data.
 type SyncResult struct {
 	// Listed is the number of sessions the API reported.
 	Listed int
+	// Projects is the number of sessions found through Claude projects.
+	// They count in the fields below like listed ones.
+	Projects int
 	// Fetched sessions had their events downloaded; Current were already
 	// cached at the same update time; Skipped fell before After.
 	Fetched, Current, Skipped int
@@ -44,6 +51,8 @@ type SyncResult struct {
 	// Failed holds one message per session that could not be cached. The
 	// rest of the pass still ran.
 	Failed []string
+	// Warnings holds messages about projects that could not be read.
+	Warnings []string
 }
 
 // Sync caches every cloud session newer than opts.After as JSONL files in
@@ -81,46 +90,65 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (SyncResult, error) 
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		if !opts.After.IsZero() && !info.UpdatedAt.After(opts.After) {
-			res.Skipped++
-			continue
-		}
-		if cached, ok := readCached(opts.Dir, info.ID); ok && cached.UpdatedAt.Equal(info.UpdatedAt) {
-			res.Current++
-			continue
-		}
-		if opts.MaxFetch > 0 && res.Fetched+len(res.Failed) >= opts.MaxFetch {
-			res.Remaining++
-			continue
-		}
-		events, err := c.Events(ctx, info.ID)
-		if err != nil {
-			if ctx.Err() != nil {
-				return res, ctx.Err()
-			}
+		if err := syncSession(ctx, c, opts, info, &res); err != nil {
 			if AccountWide(err) {
 				// The login or the API is the problem, not this session:
 				// every further request would fail the same way. Stop here
 				// so the caller backs off. Sessions cached so far stay.
 				res.Remaining += remainingAfter(sessions, info.ID)
-				return res, err
 			}
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", info.ID, err))
-			continue
-		}
-		lines := transcriptLines(events)
-		info.Events = len(lines)
-		info.Schema = cacheSchema
-		if err := writeCached(opts.Dir, info, lines); err != nil {
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", info.ID, err))
-			continue
-		}
-		res.Fetched++
-		if opts.Progress != nil {
-			fmt.Fprintf(opts.Progress, "fetched cloud session %s (%d events)\n", info.ID, info.Events)
+			return res, err
 		}
 	}
-	return res, nil
+	if !opts.Projects {
+		return res, nil
+	}
+	return res, syncProjects(ctx, c, opts, sessions, &res)
+}
+
+// syncSession brings one session's cache entry up to date and counts the
+// outcome in res. It returns an error only when the Sync must stop.
+func syncSession(ctx context.Context, c *Client, opts SyncOptions, info SessionInfo, res *SyncResult) error {
+	if !opts.After.IsZero() && !info.UpdatedAt.After(opts.After) {
+		res.Skipped++
+		return nil
+	}
+	if cached, ok := readCached(opts.Dir, info.ID); ok && cached.UpdatedAt.Equal(info.UpdatedAt) {
+		res.Current++
+		return nil
+	}
+	if opts.MaxFetch > 0 && res.Fetched+len(res.Failed) >= opts.MaxFetch {
+		res.Remaining++
+		return nil
+	}
+	events, err := c.Events(ctx, info.ID)
+	if err != nil {
+		return sessionFailed(ctx, info.ID, err, res)
+	}
+	lines := transcriptLines(events)
+	info.Events = len(lines)
+	info.Schema = cacheSchema
+	if err := writeCached(opts.Dir, info, lines); err != nil {
+		return sessionFailed(ctx, info.ID, err, res)
+	}
+	res.Fetched++
+	if opts.Progress != nil {
+		fmt.Fprintf(opts.Progress, "fetched cloud session %s (%d events)\n", info.ID, info.Events)
+	}
+	return nil
+}
+
+// sessionFailed records a failure that concerns only this session, and
+// returns one that must stop the Sync.
+func sessionFailed(ctx context.Context, id string, err error, res *SyncResult) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if AccountWide(err) {
+		return err
+	}
+	res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", id, err))
+	return nil
 }
 
 // remainingAfter counts the sessions listed after id, which a stopped Sync

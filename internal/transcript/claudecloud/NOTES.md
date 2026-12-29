@@ -29,7 +29,7 @@ here.
 | Request | Reply |
 | --- | --- |
 | `GET /sessions` | `{data: [...], first_id, last_id, has_more}`. 29 sessions came back in one page with `has_more: false`. `?limit=1` was a 400, so the client sends no limit and follows `after_id` when `has_more` is true. |
-| `GET /sessions/{id}` | One session object, same shape as a list item. Not used. |
+| `GET /sessions/{id}` | One session object, same shape as a list item. Used for the sessions of Claude projects. |
 | `GET /sessions/{id}/events?limit=N&after_id=<uuid>` | `{data: [event...], first_id, last_id, has_more}`. Oldest first. `limit` up to 1000 works (default 50). `after_id` continues after that event's `uuid`; `before_id` pages backward. A 1,545-event session paged completely with unique uuids. |
 
 ## Session object (fields used)
@@ -76,6 +76,33 @@ set), to `~/.firekeeper/cloud/claude/<id>.jsonl`, with metadata in
 the file name is not a UUID). `seq` is the line index, so a transcript is only
 ever rewritten with its earlier lines unchanged, which keeps saved offsets
 valid.
+
+## Claude projects
+
+Inspected December 2026 with a Claude Code login and the same headers as
+above. Only field names and types were recorded.
+
+A project is a "channel": a chat session (the coordinator) and a session per
+thread. None of them is in `GET /sessions`, but `GET /sessions/{id}` and
+`/events` answer for them in the shapes above.
+
+| Request | Reply |
+| --- | --- |
+| `GET /code/channels?scope=joined&include_archived=true&limit=200` | `{data: [...], offered_runtimes}`. Used: `id` (`chan_...`) and `channel_session_id` (the chat's session, as `cse_...`). |
+| `GET /code/channels/{id}/timeline?thread_roots_only=true&omit_reactions_and_attachments=true&limit=200` | `{data: [...], linked_sessions}`. One item per thread. Used: `bound_sessions[].id` (`cse_...`). |
+
+- `cse_X` and `session_X` name the same session.
+- A prompt is a `user` event whose string content is XML (`<wake ...>`), with
+  the same data in `wake_envelope.messages[]` (`from`, `trigger`, `body`).
+  Text the project adds for Claude has `isSynthetic: true`.
+- Replies are `mcp__hearthbot__post_message` tool calls, with the text in
+  `input.text`.
+- The cache keeps events as received; `readable` changes role and text when
+  they are read. Raw, tokens and `seq` are untouched.
+- Not known: how either list continues past its limit, and what
+  `linked_sessions` holds (it was empty). A full page gives a warning.
+- `/code/sessions/{id}` and its `/events` also answer, in other shapes
+  (events nest under `payload`). Not used.
 
 ## Known gaps
 
