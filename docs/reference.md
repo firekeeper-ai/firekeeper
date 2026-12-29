@@ -881,6 +881,7 @@ that is still running keeps the state discovery reports for it.
 | `--provider NAME` | Import this provider's sessions. Repeatable. `codex`, `copilot`, and `claude` can be backfilled. |
 | `--all` | Import all supported providers found locally, for this pass only. |
 | `--claude-cloud` | Import Claude Code on the web sessions instead of local ones. See [Cloud sessions](#claude-code-on-the-web-cloud-sessions). Not with `--all` or `--provider`. |
+| `--cloud-session ID` | With `--claude-cloud`, also import this Claude project session and the threads it started. Repeatable. See [Claude projects](#claude-projects). |
 | `--since DURATION` | Only import transcripts modified within the duration, for example `720h`. |
 | `--after YYYY-MM-DD` | Only import transcripts modified after this local date. Use `--since` or `--after`, not both. |
 | `--limit N` | Import at most N sessions, newest first. Run again to continue. |
@@ -952,6 +953,31 @@ How it works, and what you should know first:
   `--since`, `--after`, and `--limit` work as above; `.firekeeper-ignore`
   and `exclude` match local paths, so they do not apply to cloud sessions,
   and local Git metadata is not attached.
+
+#### Claude projects
+
+Claude's session list leaves out the sessions of Claude projects (the beta
+with a project chat and threads), so `--claude-cloud` alone does not find
+them. Name the project chat's session once:
+
+```sh
+firekeeper backfill --claude-cloud --cloud-session session_... --dry-run
+```
+
+- **Threads come with it.** Firekeeper imports the project chat and every
+  thread that chat started. A session you moved into the project is not found
+  this way; pass its own id with another `--cloud-session`.
+- **It is remembered.** Later `backfill --claude-cloud` runs refresh the
+  project sessions already in the cache and pick up new threads, without the
+  flag. Each one costs one extra request per run.
+- **Threads carry their project chat as parent session**, so a dashboard that
+  shows session trees groups them under it.
+- **Messages read as you saw them.** Prompts are shown without the project's
+  markup, posted replies are shown as assistant messages, and text the project
+  adds for Claude is shown as system. The original record is still uploaded,
+  redacted, with each event.
+- **The daemon does not look for project sessions yet.** Run the backfill
+  again to update them.
 
 #### Keeping cloud sessions in sync from the daemon
 

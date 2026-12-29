@@ -29,12 +29,21 @@ type SyncOptions struct {
 	// downloaded in one Sync. The rest are counted in Remaining and left
 	// for a later Sync, so one daemon pass stays short and polite.
 	MaxFetch int
+	// Projects also syncs Claude project sessions, which the list leaves
+	// out: SessionIDs, those cached by an earlier Sync, and every thread
+	// their transcripts started. Each costs one extra request.
+	Projects bool
+	// SessionIDs are sessions to look up by id. Used only with Projects.
+	SessionIDs []string
 }
 
 // SyncResult counts what one Sync did. It holds no transcript data.
 type SyncResult struct {
 	// Listed is the number of sessions the API reported.
 	Listed int
+	// Projects is the number of project sessions found by id. They count in
+	// the fields below like listed ones.
+	Projects int
 	// Fetched sessions had their events downloaded; Current were already
 	// cached at the same update time; Skipped fell before After.
 	Fetched, Current, Skipped int
@@ -81,46 +90,112 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (SyncResult, error) 
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		if !opts.After.IsZero() && !info.UpdatedAt.After(opts.After) {
-			res.Skipped++
-			continue
-		}
-		if cached, ok := readCached(opts.Dir, info.ID); ok && cached.UpdatedAt.Equal(info.UpdatedAt) {
-			res.Current++
-			continue
-		}
-		if opts.MaxFetch > 0 && res.Fetched+len(res.Failed) >= opts.MaxFetch {
-			res.Remaining++
-			continue
-		}
-		events, err := c.Events(ctx, info.ID)
-		if err != nil {
-			if ctx.Err() != nil {
-				return res, ctx.Err()
-			}
+		if err := syncSession(ctx, c, opts, info, &res); err != nil {
 			if AccountWide(err) {
 				// The login or the API is the problem, not this session:
 				// every further request would fail the same way. Stop here
 				// so the caller backs off. Sessions cached so far stay.
 				res.Remaining += remainingAfter(sessions, info.ID)
-				return res, err
 			}
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", info.ID, err))
-			continue
-		}
-		lines := transcriptLines(events)
-		info.Events = len(lines)
-		info.Schema = cacheSchema
-		if err := writeCached(opts.Dir, info, lines); err != nil {
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", info.ID, err))
-			continue
-		}
-		res.Fetched++
-		if opts.Progress != nil {
-			fmt.Fprintf(opts.Progress, "fetched cloud session %s (%d events)\n", info.ID, info.Events)
+			return res, err
 		}
 	}
-	return res, nil
+	if !opts.Projects {
+		return res, nil
+	}
+	return res, syncProjects(ctx, c, opts, sessions, &res)
+}
+
+// syncSession brings one session's cache entry up to date and counts the
+// outcome in res. It returns an error only when the Sync must stop.
+func syncSession(ctx context.Context, c *Client, opts SyncOptions, info SessionInfo, res *SyncResult) error {
+	if !opts.After.IsZero() && !info.UpdatedAt.After(opts.After) {
+		res.Skipped++
+		return nil
+	}
+	if cached, ok := readCached(opts.Dir, info.ID); ok && cached.UpdatedAt.Equal(info.UpdatedAt) {
+		res.Current++
+		return nil
+	}
+	if opts.MaxFetch > 0 && res.Fetched+len(res.Failed) >= opts.MaxFetch {
+		res.Remaining++
+		return nil
+	}
+	events, err := c.Events(ctx, info.ID)
+	if err != nil {
+		return sessionFailed(ctx, info.ID, err, res)
+	}
+	lines := transcriptLines(events)
+	info.Events = len(lines)
+	info.Schema = cacheSchema
+	if err := writeCached(opts.Dir, info, lines); err != nil {
+		return sessionFailed(ctx, info.ID, err, res)
+	}
+	res.Fetched++
+	if opts.Progress != nil {
+		fmt.Fprintf(opts.Progress, "fetched cloud session %s (%d events)\n", info.ID, info.Events)
+	}
+	return nil
+}
+
+// sessionFailed records a failure that concerns only this session, and
+// returns one that must stop the Sync.
+func sessionFailed(ctx context.Context, id string, err error, res *SyncResult) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if AccountWide(err) {
+		return err
+	}
+	res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", id, err))
+	return nil
+}
+
+// syncProjects looks up project sessions by id and follows the threads they
+// started. listed sessions are already done.
+func syncProjects(ctx context.Context, c *Client, opts SyncOptions, listed []SessionInfo, res *SyncResult) error {
+	seen := make(map[string]bool, len(listed))
+	for _, info := range listed {
+		seen[info.ID] = true
+	}
+	cached, err := cachedUnlisted(opts.Dir)
+	if err != nil {
+		return err
+	}
+	queue := append(append([]string{}, opts.SessionIDs...), cached...)
+	for len(queue) > 0 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		id := queue[0]
+		queue = queue[1:]
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		info, err := c.Session(ctx, id)
+		if err != nil {
+			if err := sessionFailed(ctx, id, err, res); err != nil {
+				return err
+			}
+			continue
+		}
+		res.Projects++
+		info.Unlisted = true
+		if err := syncSession(ctx, c, opts, info, res); err != nil {
+			return err
+		}
+		if _, ok := readCached(opts.Dir, id); !ok {
+			continue // skipped or failed: no transcript to follow
+		}
+		threads, err := startedThreads(transcriptPath(opts.Dir, id))
+		if err != nil {
+			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", id, err))
+			continue
+		}
+		queue = append(queue, threads...)
+	}
+	return nil
 }
 
 // remainingAfter counts the sessions listed after id, which a stopped Sync

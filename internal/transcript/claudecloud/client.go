@@ -164,6 +164,12 @@ type SessionInfo struct {
 	// Repo is the GitHub repository the session worked on, "owner/name", or
 	// empty when it had none or the API gave an unusable value.
 	Repo string `json:"repo"`
+	// ParentID is the session that started this one, such as the project chat
+	// of a project thread, or empty.
+	ParentID string `json:"parent_id,omitempty"`
+	// Unlisted means the session was fetched by id because the list leaves
+	// it out, as it does Claude project sessions. Set by Sync.
+	Unlisted bool `json:"unlisted,omitempty"`
 	// Events is how many transcript lines the cache holds; set by Sync.
 	Events int `json:"events"`
 	// Schema is the cache layout version; entries from an older one are
@@ -200,6 +206,7 @@ type listItem struct {
 		Model    string            `json:"last_served_model"`
 	} `json:"external_metadata"`
 	Configured string `json:"configured_model"`
+	Parent     string `json:"parent_session_id"`
 }
 
 type page[T any] struct {
@@ -229,6 +236,26 @@ func (c *Client) Sessions(ctx context.Context) ([]SessionInfo, error) {
 	return out, nil
 }
 
+// Session returns one session by id. It also answers for sessions the list
+// leaves out.
+func (c *Client) Session(ctx context.Context, sessionID string) (SessionInfo, error) {
+	if !safeID(sessionID) {
+		return SessionInfo{}, errors.New("claudecloud: invalid session id")
+	}
+	var item listItem
+	if _, err := c.get(ctx, "/sessions/"+sessionID, url.Values{}, &item, maxResponseBytes); err != nil {
+		return SessionInfo{}, err
+	}
+	if id, err := ParseSessionID(item.ID); err == nil {
+		item.ID = id
+	}
+	info, ok := item.info()
+	if !ok || info.ID != sessionID {
+		return SessionInfo{}, errors.New("claudecloud: unexpected session reply; the internal API may have changed")
+	}
+	return info, nil
+}
+
 func (item listItem) info() (SessionInfo, bool) {
 	if !safeID(item.ID) {
 		return SessionInfo{}, false
@@ -236,6 +263,9 @@ func (item listItem) info() (SessionInfo, bool) {
 	info := SessionInfo{ID: item.ID, Title: item.Title, Status: item.Status}
 	if info.Title == "" && item.Summary != nil {
 		info.Title = item.Summary.Title
+	}
+	if parent, err := ParseSessionID(item.Parent); err == nil && parent != info.ID {
+		info.ParentID = parent
 	}
 	info.Model = item.Configured
 	var outcomeBranch string

@@ -199,6 +199,7 @@ type cloudCall struct {
 	home   string
 	dir    string
 	after  time.Time
+	ids    []string
 }
 
 func stubClaudeCloud(t *testing.T, result claudecloud.SyncResult, err error) *cloudCall {
@@ -207,8 +208,8 @@ func stubClaudeCloud(t *testing.T, result claudecloud.SyncResult, err error) *cl
 	previousSync, previousHome := claudeCloudSync, configHome
 	home := t.TempDir()
 	configHome = func() (string, error) { return home, nil }
-	claudeCloudSync = func(_ context.Context, h, dir string, after time.Time, _ io.Writer) (claudecloud.SyncResult, error) {
-		*call = cloudCall{called: true, home: h, dir: dir, after: after}
+	claudeCloudSync = func(_ context.Context, h, dir string, after time.Time, ids []string, _ io.Writer) (claudecloud.SyncResult, error) {
+		*call = cloudCall{called: true, home: h, dir: dir, after: after, ids: ids}
 		return result, err
 	}
 	t.Cleanup(func() { claudeCloudSync, configHome = previousSync, previousHome })
@@ -261,6 +262,31 @@ func TestBackfillClaudeCloudNeedsNoOtherProviderFlags(t *testing.T) {
 		}
 		if call.called {
 			t.Fatalf("%v: downloaded before rejecting the flags", args)
+		}
+	}
+}
+
+func TestBackfillCloudSessionFlag(t *testing.T) {
+	stubBackfill(t, "", false)
+	call := stubClaudeCloud(t, claudecloud.SyncResult{Listed: 1, Projects: 2, Fetched: 3}, nil)
+	var stdout, stderr bytes.Buffer
+	args := []string{"--claude-cloud", "--cloud-session", "session_a", "--cloud-session", "cse_b", "--yes"}
+	if code := runBackfill(args, &stdout, &stderr); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	if !slices.Equal(call.ids, []string{"session_a", "session_b"}) {
+		t.Fatalf("ids = %v", call.ids)
+	}
+	if !strings.Contains(stdout.String(), "1 listed and 2 from projects, 3 downloaded") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	for _, args := range [][]string{
+		{"--cloud-session", "session_a"},
+		{"--claude-cloud", "--cloud-session", "../../etc/passwd"},
+	} {
+		call := stubClaudeCloud(t, claudecloud.SyncResult{}, nil)
+		if code := runBackfill(args, &stdout, &stderr); code != 2 || call.called {
+			t.Fatalf("%v: code = %d, called = %v", args, code, call.called)
 		}
 	}
 }

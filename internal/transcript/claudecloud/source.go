@@ -53,7 +53,9 @@ func (s *Source) Read(path string, fromOffset int64) ([]transcript.Event, int64,
 	if !safeID(id) {
 		return nil, fromOffset, errors.New("claudecloud: invalid transcript name")
 	}
-	return claude.ReadAs(path, fromOffset, id)
+	events, offset, err := claude.ReadAs(path, fromOffset, id)
+	readable(events)
+	return events, offset, err
 }
 
 // Enumerate lists the cached sessions, newest update first. Sessions with no
@@ -129,6 +131,7 @@ func metaFor(dir string, info SessionInfo) session.Meta {
 		GitBranch:   info.Branch,
 		RolloutPath: transcriptPath(dir, info.ID),
 		UpdatedAt:   updated,
+		ParentID:    info.ParentID,
 	}
 	if !created.IsZero() {
 		meta.StartedAt = &created

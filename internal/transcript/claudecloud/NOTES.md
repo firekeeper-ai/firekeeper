@@ -29,7 +29,7 @@ here.
 | Request | Reply |
 | --- | --- |
 | `GET /sessions` | `{data: [...], first_id, last_id, has_more}`. 29 sessions came back in one page with `has_more: false`. `?limit=1` was a 400, so the client sends no limit and follows `after_id` when `has_more` is true. |
-| `GET /sessions/{id}` | One session object, same shape as a list item. Not used. |
+| `GET /sessions/{id}` | One session object, same shape as a list item. Used for Claude project sessions, which the list leaves out. |
 | `GET /sessions/{id}/events?limit=N&after_id=<uuid>` | `{data: [event...], first_id, last_id, has_more}`. Oldest first. `limit` up to 1000 works (default 50). `after_id` continues after that event's `uuid`; `before_id` pages backward. A 1,545-event session paged completely with unique uuids. |
 
 ## Session object (fields used)
@@ -76,6 +76,30 @@ set), to `~/.firekeeper/cloud/claude/<id>.jsonl`, with metadata in
 the file name is not a UUID). `seq` is the line index, so a transcript is only
 ever rewritten with its earlier lines unchanged, which keeps saved offsets
 valid.
+
+## Claude projects
+
+Inspected December 2026 through Claude's own session tools, which wrap the
+same sessions, not through this client with a user's login. Still to confirm
+on the real API: that `GET /sessions/{id}` and `/events` answer for project
+sessions, and that events are flat there as they are for other sessions.
+
+- A project is a coordinator session (the project chat) and one session per
+  thread. `origin` is `claude-in-hearth`. Neither kind is in the session list;
+  both open by id.
+- A thread's session has `parent_session_id`, the coordinator's id.
+- The coordinator starts a thread with the tool
+  `mcp__hearthbot__start_thread`. Its result is JSON text whose `session_id`
+  is `cse_X`; the session is `session_X`. A session moved into a project has
+  no such call, so it is not found by following the chat.
+- A prompt is a `user` event whose string content is XML (`<wake ...>`), with
+  the same data in `wake_envelope.messages[]` (`from`, `trigger`, `body`).
+  Text the project adds for Claude has `isSynthetic: true`.
+- Replies are `mcp__hearthbot__post_message` tool calls, with the text in
+  `input.text`.
+- The cache keeps events as received; `readable` changes role and text when
+  they are read. Raw, tokens and `seq` are untouched.
+- No endpoint that lists projects or their threads is known.
 
 ## Known gaps
 
