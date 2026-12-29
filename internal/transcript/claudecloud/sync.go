@@ -33,6 +33,9 @@ type SyncOptions struct {
 	// leaves out. It costs one request for the projects, one per project,
 	// and one per session in them.
 	Projects bool
+	// checks, when set, spreads those per-session requests over several
+	// Syncs. Nil asks about every session.
+	checks *projectChecks
 }
 
 // SyncResult counts what one Sync did. It holds no transcript data.
@@ -45,14 +48,22 @@ type SyncResult struct {
 	// Fetched sessions had their events downloaded; Current were already
 	// cached at the same update time; Skipped fell before After.
 	Fetched, Current, Skipped int
-	// Remaining counts sessions that needed a download but were left for a
-	// later Sync by MaxFetch.
+	// Remaining counts sessions left for a later Sync: by MaxFetch, or
+	// project sessions a daemon pass had no room to ask about.
 	Remaining int
 	// Failed holds one message per session that could not be cached. The
 	// rest of the pass still ran.
 	Failed []string
 	// Warnings holds messages about projects that could not be read.
 	Warnings []string
+	// NoProjectAccess is set when the API refused the list of projects or
+	// has none for this account. Warnings says so too.
+	NoProjectAccess bool
+}
+
+// full reports whether res used up MaxFetch.
+func (o SyncOptions) full(res *SyncResult) bool {
+	return o.MaxFetch > 0 && res.Fetched+len(res.Failed) >= o.MaxFetch
 }
 
 // Sync caches every cloud session newer than opts.After as JSONL files in
@@ -117,7 +128,7 @@ func syncSession(ctx context.Context, c *Client, opts SyncOptions, info SessionI
 		res.Current++
 		return nil
 	}
-	if opts.MaxFetch > 0 && res.Fetched+len(res.Failed) >= opts.MaxFetch {
+	if opts.full(res) {
 		res.Remaining++
 		return nil
 	}

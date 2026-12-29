@@ -90,7 +90,8 @@ None sends session data, and none goes to me:
   --claude-cloud`, or turn on `[claude_cloud] enabled = true` for the daemon
   (off by default), Firekeeper reads your Claude Code login (the macOS
   keychain on macOS; `~/.claude/.credentials.json` on Linux and Windows) and
-  the organization id in `~/.claude.json`, and requests your cloud sessions
+  the organization id in `~/.claude.json`, and requests your cloud sessions,
+  including those of your Claude projects,
   from `api.anthropic.com`, an undocumented API governed by Anthropic's terms
   and privacy policy. Those files are read, never written, and the token is
   never refreshed. The token stays in memory and is never stored, logged, or
