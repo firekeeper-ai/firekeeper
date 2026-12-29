@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/providerdir"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 var credNow = time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
@@ -334,7 +335,7 @@ func TestSafeIDRejectsWindowsDevices(t *testing.T) {
 		{strings.Repeat("x", 129), false},
 	}
 	for _, tc := range tests {
-		if got := safeID(tc.id); got != tc.want {
+		if got := cloudsync.SafeID(tc.id); got != tc.want {
 			t.Errorf("safeID(%q) = %v, want %v", tc.id, got, tc.want)
 		}
 	}
@@ -347,7 +348,7 @@ func FuzzSafeID(f *testing.F) {
 	allowed := regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	devices := regexp.MustCompile(`(?i)^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$`)
 	f.Fuzz(func(t *testing.T, id string) {
-		if safeID(id) && (!allowed.MatchString(id) || devices.MatchString(id)) {
+		if cloudsync.SafeID(id) && (!allowed.MatchString(id) || devices.MatchString(id)) {
 			t.Fatal("unsafe session ID accepted")
 		}
 	})

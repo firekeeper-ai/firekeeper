@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -17,7 +18,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/daemon"
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
-	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 	"golang.org/x/term"
 )
 
@@ -266,11 +267,10 @@ func setupDetails(v setupView, c config.Config, r daemon.Reporting, state, path,
 		}
 	}
 	if c.ClaudeCloud {
-		interval := c.ClaudeCloudInterval
-		if interval == 0 {
-			interval = claudecloud.DefaultPollInterval
-		}
-		fmt.Fprintf(v, "Claude cloud · %s with Claude reporting\n", interval)
+		fmt.Fprintf(v, "Claude cloud · %s with Claude reporting\n", cmp.Or(c.ClaudeCloudInterval, cloudsync.DefaultPollInterval))
+	}
+	if c.CodexCloud {
+		fmt.Fprintf(v, "Codex cloud · %s with Codex reporting\n", cmp.Or(c.CodexCloudInterval, cloudsync.DefaultPollInterval))
 	}
 	v.section("Configuration file")
 	fmt.Fprintln(v, strings.Map(func(r rune) rune {

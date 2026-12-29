@@ -19,6 +19,17 @@ func TestClaudeCloudIsOffByDefault(t *testing.T) {
 	}
 }
 
+func TestCodexCloudTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[codex_cloud]\nenabled = true\ninterval = \"30m\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadFile(t, path)
+	if err != nil || !got.CodexCloud || got.CodexCloudInterval != 30*time.Minute || got.ClaudeCloud || got.Sources["codex_cloud"] != "file" {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+}
+
 func TestClaudeCloudTable(t *testing.T) {
 	for name, tc := range map[string]struct {
 		body     string

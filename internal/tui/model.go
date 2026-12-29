@@ -145,6 +145,7 @@ type model struct {
 	refreshedAt             time.Time
 	codexUsage              codexUsageSnapshot
 	codexUsageErr           string
+	codexCloudSyncWarn      string
 	codexUsageLoading       bool
 	codexUsageRefreshedAt   time.Time
 	codexHistoryErr         string
@@ -490,6 +491,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case codexUsageResultMsg:
 		m.codexUsageLoading = false
 		m.codexUsageRefreshedAt = msg.refreshed
+		m.codexCloudSyncWarn = msg.cloudSyncWarn
 		if msg.err != nil {
 			m.codexUsageErr = sanitizeProcessCommand(msg.err.Error())
 		} else {

@@ -18,7 +18,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/daemon"
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
-	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // daemonRun is replaced in tests so daemon never takes the real lock.
@@ -99,9 +99,15 @@ func parseDaemonFlags(name string, fs *flag.FlagSet, f *daemonFlags, args []stri
 		fmt.Fprintf(stderr, "%s: --interval must be at least %s\n", name, daemon.MinInterval)
 		return 2, false
 	}
-	if c.ClaudeCloud && c.ClaudeCloudInterval != 0 && c.ClaudeCloudInterval < claudecloud.MinPollInterval {
-		fmt.Fprintf(stderr, "%s: claude_cloud.interval must be at least %s\n", name, claudecloud.MinPollInterval)
-		return 2, false
+	for _, cloud := range []struct {
+		table    string
+		on       bool
+		interval time.Duration
+	}{{"claude_cloud", c.ClaudeCloud, c.ClaudeCloudInterval}, {"codex_cloud", c.CodexCloud, c.CodexCloudInterval}} {
+		if cloud.on && cloud.interval != 0 && cloud.interval < cloudsync.MinPollInterval {
+			fmt.Fprintf(stderr, "%s: %s.interval must be at least %s\n", name, cloud.table, cloudsync.MinPollInterval)
+			return 2, false
+		}
 	}
 	if len(c.Providers) == 0 && !c.TelemetryEnabled {
 		fmt.Fprintf(stderr, "%s: no --provider given (or providers in the config file); the daemon uploads nothing without one\n", name)
@@ -154,9 +160,13 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 			Enabled: flags.cfg.TelemetryEnabled,
 			Port:    flags.cfg.TelemetryPort,
 		},
-		ClaudeCloud: daemon.ClaudeCloudConfig{
+		ClaudeCloud: daemon.CloudConfig{
 			Enabled:  flags.cfg.ClaudeCloud,
 			Interval: flags.cfg.ClaudeCloudInterval,
+		},
+		CodexCloud: daemon.CloudConfig{
+			Enabled:  flags.cfg.CodexCloud,
+			Interval: flags.cfg.CodexCloudInterval,
 		},
 	}
 	if !*quiet {

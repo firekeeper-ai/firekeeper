@@ -10,6 +10,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claude"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
 	"github.com/firekeeper-ai/firekeeper/pkg/contract"
 )
@@ -36,7 +37,7 @@ func (s *Source) Locate(meta session.Meta) ([]string, error) {
 	if meta.Provider != "" && meta.Provider != transcript.ProviderClaude {
 		return nil, nil
 	}
-	if !safeID(meta.ID) {
+	if !cloudsync.SafeID(meta.ID) {
 		return nil, nil
 	}
 	path := transcriptPath(s.Dir, meta.ID)
@@ -50,7 +51,7 @@ func (s *Source) Locate(meta session.Meta) ([]string, error) {
 // cloud session id taken from the file name.
 func (s *Source) Read(path string, fromOffset int64) ([]transcript.Event, int64, error) {
 	id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
-	if !safeID(id) {
+	if !cloudsync.SafeID(id) {
 		return nil, fromOffset, errors.New("claudecloud: invalid transcript name")
 	}
 	events, offset, err := claude.ReadAs(path, fromOffset, id)

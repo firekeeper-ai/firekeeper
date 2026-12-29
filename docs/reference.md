@@ -922,6 +922,7 @@ that is still running keeps the state discovery reports for it.
 | `--provider NAME` | Import this provider's sessions. Repeatable. `codex`, `copilot`, and `claude` can be backfilled. |
 | `--all` | Import all supported providers found locally, for this pass only. |
 | `--claude-cloud` | Import Claude Code on the web sessions instead of local ones. See [Cloud sessions](#claude-code-on-the-web-cloud-sessions). Not with `--all` or `--provider`. |
+| `--codex-cloud` | Import Codex cloud threads instead of local sessions. See [Codex cloud threads](#codex-cloud-threads). Not with `--claude-cloud`, `--all` or `--provider`. |
 | `--since DURATION` | Only import transcripts modified within the duration, for example `720h`. |
 | `--after YYYY-MM-DD` | Only import transcripts modified after this local date. Use `--since` or `--after`, not both. |
 | `--limit N` | Import at most N sessions, newest first. Run again to continue. |
@@ -1063,6 +1064,50 @@ with one session only (deleted, HTTP 404, or unreadable) is a warning: the
 rest of the pass continues, and that session is asked for once per pass,
 after the normal interval, never the one-minute catch-up. The same credential rules apply as for
 `backfill --claude-cloud` above.
+
+#### Codex cloud threads
+
+Threads you run with `codex --cloud` live on OpenAI's servers, so plain
+`backfill` and the daemon's normal pass cannot see them. Import them once:
+
+```sh
+firekeeper backfill --codex-cloud --dry-run    # download, then print the plan
+firekeeper backfill --codex-cloud              # print the plan, ask, upload
+```
+
+or let the daemon keep them in sync. It is off until you turn it on, and
+`codex` must also be in `providers`:
+
+```toml
+providers = ["codex"]
+
+[codex_cloud]
+enabled = true      # default false
+interval = "15m"    # default 15m, minimum 10m
+```
+
+- **Undocumented service.** Firekeeper reads your threads from the internal
+  service the Codex CLI uses, `codex-cloud-backend.chatgpt.com`. OpenAI does
+  not document it and can change it without notice; then the import fails with
+  an error. Firekeeper only calls the methods that list threads and read their
+  items.
+- **Login.** It uses the ChatGPT login `codex login` saved in
+  `~/.codex/auth.json` (or `CODEX_HOME`). An API key does not work, and a login
+  kept in the system keyring cannot be read. The file is never written and the
+  token never refreshed: when it expires, run `codex` once.
+- **What is imported.** Prompts, replies, commands with their output, file
+  changes and MCP tool calls, for active and archived threads. Other item
+  types are kept as empty markers. The service sends no token counts, so these
+  sessions show none, and long command output may arrive already shortened.
+- **Running threads.** A command or reply still in progress is uploaded once
+  it has finished.
+- **Schedule and failures** work as for Claude: at most 25 threads per pass,
+  backoff up to 6 hours, and a "Cloud sync" note on the Codex card. The two
+  syncs back off separately. The status file is
+  `~/.firekeeper/codex-cloud-status.json`.
+- **Cache.** Threads are cached, not redacted, in `~/.firekeeper/cloud/codex/`
+  with the same permissions as the Claude cache. `exclude` and local Git
+  metadata do not apply, since the paths are not on this machine.
 
 ### Linking a machine
 

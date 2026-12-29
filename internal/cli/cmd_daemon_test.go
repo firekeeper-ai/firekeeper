@@ -450,6 +450,14 @@ func isolateDaemonConfig(t *testing.T) string {
 	return home
 }
 
+func TestDaemonCodexCloudFromConfig(t *testing.T) {
+	withConfigFile(t, "providers = [\"codex\"]\n\n[codex_cloud]\nenabled = true\ninterval = \"1m\"\n")
+	var stdout, stderr bytes.Buffer
+	if code := runDaemon(nil, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "codex_cloud.interval must be at least 10m") {
+		t.Fatalf("code %d, stderr %q", code, stderr.String())
+	}
+}
+
 func TestDaemonClaudeCloudFromConfig(t *testing.T) {
 	cfg := stubDaemon(t, nil)
 	var stdout, stderr bytes.Buffer

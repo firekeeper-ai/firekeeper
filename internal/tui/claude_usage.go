@@ -18,6 +18,8 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/config"
 	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/codexcloud"
 )
 
 // claudeUsageHistoryLimit bounds the session browser, like the Codex and
@@ -120,19 +122,28 @@ var claudeLimitsSource = func() (limits claudelimits.Limits, enabled bool, err e
 	return limits, true, err
 }
 
-// claudeCloudStatusSource returns the daemon's last cloud sync warning, or
-// "" when cloud sync is off or clean. It reads only Firekeeper's own status
-// file, never the Claude Code login, and is a variable for tests.
-var claudeCloudStatusSource = func() string {
+// claudeCloudStatusSource and codexCloudStatusSource return the daemon's last
+// cloud sync warning, or "" when that sync is off or clean. They read only
+// Firekeeper's own status files, never a login, and are variables for tests.
+var (
+	claudeCloudStatusSource = func() string {
+		return cloudSyncWarning(claudecloud.StatusFile, func(c config.Config) bool { return c.ClaudeCloud })
+	}
+	codexCloudStatusSource = func() string {
+		return cloudSyncWarning(codexcloud.StatusFile, func(c config.Config) bool { return c.CodexCloud })
+	}
+)
+
+func cloudSyncWarning(file string, on func(config.Config) bool) string {
 	cfg, err := config.Load(config.Options{Getenv: os.Getenv})
-	if err != nil || !cfg.ClaudeCloud {
+	if err != nil || !on(cfg) {
 		return ""
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	status, ok := claudecloud.ReadStatus(filepath.Join(home, ".firekeeper", claudecloud.StatusFile))
+	status, ok := cloudsync.ReadStatus(filepath.Join(home, ".firekeeper", file))
 	if !ok {
 		return ""
 	}

@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -32,6 +31,7 @@ import (
 	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/providerdir"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // Credentials authenticate API requests as the signed-in Claude Code user.
@@ -168,7 +168,7 @@ func loadCredentialsWithTimeout(ctx context.Context, home string, opts Credentia
 		if dir == "" {
 			dir = filepath.Join(home, ".claude")
 		}
-		raw, err := readCapped(filepath.Join(dir, credentialsFile), maxCredentialBytes)
+		raw, err := cloudsync.ReadCapped(filepath.Join(dir, credentialsFile), maxCredentialBytes)
 		switch {
 		case err == nil:
 			tok, found = parseLogin(raw)
@@ -276,7 +276,7 @@ func organization(home, configDir string) (string, error) {
 		paths = append([]string{filepath.Join(configDir, ".claude.json")}, paths...)
 	}
 	for _, path := range paths {
-		data, err := readCapped(path, maxConfigBytes)
+		data, err := cloudsync.ReadCapped(path, maxConfigBytes)
 		if err != nil {
 			continue
 		}
@@ -288,54 +288,10 @@ func organization(home, configDir string) (string, error) {
 		if json.Unmarshal(data, &cfg) != nil || cfg.Account.OrganizationUUID == "" {
 			continue
 		}
-		if !safeID(cfg.Account.OrganizationUUID) {
+		if !cloudsync.SafeID(cfg.Account.OrganizationUUID) {
 			return "", fmt.Errorf("%w (unexpected format)", ErrNoOrganization)
 		}
 		return cfg.Account.OrganizationUUID, nil
 	}
 	return "", ErrNoOrganization
-}
-
-// readCapped reads at most limit bytes of path. It accepts any file mode:
-// Claude Code writes .credentials.json as 0600, but a looser mode is the
-// user's choice and does not stop the import.
-func readCapped(path string, limit int64) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > limit {
-		return nil, errors.New("file too large")
-	}
-	return data, nil
-}
-
-// safeID reports whether id is safe to use as a file name and header value:
-// 1 to 128 ASCII letters, digits, '-' or '_', excluding Windows device names.
-func safeID(id string) bool {
-	if id == "" || len(id) > 128 {
-		return false
-	}
-	for _, c := range id {
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_':
-		default:
-			return false
-		}
-	}
-	upper := strings.ToUpper(id)
-	switch upper {
-	case "CON", "PRN", "AUX", "NUL":
-		return false
-	}
-	if len(upper) == 4 && (strings.HasPrefix(upper, "COM") || strings.HasPrefix(upper, "LPT")) &&
-		upper[3] >= '0' && upper[3] <= '9' {
-		return false
-	}
-	return true
 }
