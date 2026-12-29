@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 const (
@@ -235,7 +237,7 @@ func (c *Client) Sessions(ctx context.Context) ([]SessionInfo, error) {
 // Session returns one session by id. It also answers for sessions the list
 // leaves out.
 func (c *Client) Session(ctx context.Context, id string) (SessionInfo, error) {
-	if !safeID(id) {
+	if !cloudsync.SafeID(id) {
 		return SessionInfo{}, errors.New("claudecloud: invalid session id")
 	}
 	var item listItem
@@ -253,7 +255,7 @@ func (c *Client) Session(ctx context.Context, id string) (SessionInfo, error) {
 }
 
 func (item listItem) info() (SessionInfo, bool) {
-	if !safeID(item.ID) {
+	if !cloudsync.SafeID(item.ID) {
 		return SessionInfo{}, false
 	}
 	info := SessionInfo{ID: item.ID, Title: item.Title, Status: item.Status}
@@ -362,7 +364,7 @@ type Event struct {
 
 // Events returns every event of a session in the API's order, oldest first.
 func (c *Client) Events(ctx context.Context, sessionID string) ([]Event, error) {
-	if !safeID(sessionID) {
+	if !cloudsync.SafeID(sessionID) {
 		return nil, errors.New("claudecloud: invalid session id")
 	}
 	var out []Event

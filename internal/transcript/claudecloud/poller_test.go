@@ -16,6 +16,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/testenv/fakeapi"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // pollHarness wires a Poller to the fake cloud API, the fake dashboard, the
@@ -28,7 +29,7 @@ type pollHarness struct {
 	now   time.Time
 	logs  []string
 	creds func(context.Context) (Credentials, error)
-	p     *Poller
+	p     *cloudsync.Poller
 }
 
 func newPollHarness(t *testing.T, mutate func(*PollerConfig)) *pollHarness {
@@ -78,9 +79,9 @@ func (h *pollHarness) statusPath() string {
 	return filepath.Join(h.home, ".firekeeper", StatusFile)
 }
 
-func (h *pollHarness) status() Status {
+func (h *pollHarness) status() cloudsync.Status {
 	h.t.Helper()
-	s, ok := ReadStatus(h.statusPath())
+	s, ok := cloudsync.ReadStatus(h.statusPath())
 	if !ok {
 		h.t.Fatal("no status file")
 	}
@@ -123,7 +124,7 @@ func TestPollerImportsIncrementallyWithoutDuplicates(t *testing.T) {
 	if stored, ok := h.api.Session(testMachine, sid); !ok || stored.Origin != "cloud" || stored.CWD != "/claude-cloud/octo/demo" {
 		t.Fatalf("stored = %+v", stored)
 	}
-	if !first.Next.Equal(h.now.Add(DefaultPollInterval)) {
+	if !first.Next.Equal(h.now.Add(cloudsync.DefaultPollInterval)) {
 		t.Fatalf("next = %v, want one interval later", first.Next)
 	}
 
@@ -136,7 +137,7 @@ func TestPollerImportsIncrementallyWithoutDuplicates(t *testing.T) {
 
 	// Due, but nothing changed: the list is read, no events are downloaded
 	// and nothing is uploaded.
-	h.now = h.now.Add(DefaultPollInterval)
+	h.now = h.now.Add(cloudsync.DefaultPollInterval)
 	second := h.p.Poll(context.Background())
 	if !second.Ran || second.Err != nil || second.Events != 0 || second.Sync.Current != 1 || h.cloud.eventCalls[sid] != 4 {
 		t.Fatalf("second pass = %+v, event calls %d", second, h.cloud.eventCalls[sid])
@@ -147,7 +148,7 @@ func TestPollerImportsIncrementallyWithoutDuplicates(t *testing.T) {
 	h.cloud.events[sid] = append(h.cloud.events[sid], map[string]any{"type": "assistant", "uuid": "e8", "session_id": sid,
 		"created_at": "2026-10-01T12:20:00.000000Z", "timestamp": "2026-10-01T12:20:00.500Z",
 		"message": map[string]any{"id": "m4", "role": "assistant", "model": "claude-sonnet-5-5", "content": []map[string]any{{"type": "text", "text": "more"}}}})
-	h.now = h.now.Add(DefaultPollInterval)
+	h.now = h.now.Add(cloudsync.DefaultPollInterval)
 	third := h.p.Poll(context.Background())
 	if third.Err != nil || third.Events != 1 {
 		t.Fatalf("third pass = %+v, want one new event", third)
@@ -213,7 +214,7 @@ func TestPollerBacksOffAndWarns(t *testing.T) {
 		return Credentials{token: testToken, OrgUUID: testOrg}, nil
 	}
 	res := h.p.Poll(context.Background())
-	if res.Err != nil || res.Next.Sub(h.now) != DefaultPollInterval {
+	if res.Err != nil || res.Next.Sub(h.now) != cloudsync.DefaultPollInterval {
 		t.Fatalf("recovery = %+v", res)
 	}
 	if s := h.status(); s.Warning != "" || s.LastSuccess.IsZero() {
@@ -237,7 +238,7 @@ func TestPollerReportsKeychainTimeout(t *testing.T) {
 		}, 30*time.Millisecond)
 	}
 	res := h.p.Poll(context.Background())
-	if !errors.Is(res.Err, ErrKeychainTimeout) || res.Next.Sub(h.now) != DefaultPollInterval {
+	if !errors.Is(res.Err, ErrKeychainTimeout) || res.Next.Sub(h.now) != cloudsync.DefaultPollInterval {
 		t.Fatalf("pass = %+v", res)
 	}
 	if s := h.status(); s.Warning != ErrKeychainTimeout.Error() {
@@ -258,7 +259,7 @@ func TestPollerBacksOffOnPaginationCycle(t *testing.T) {
 	h := newPollHarness(t, func(c *PollerConfig) { c.BaseURL = srv.URL })
 	res := h.p.Poll(context.Background())
 	if res.Err == nil || !strings.Contains(res.Err.Error(), "repeated pagination cursor") ||
-		res.Next.Sub(h.now) != DefaultPollInterval || calls != 2 {
+		res.Next.Sub(h.now) != cloudsync.DefaultPollInterval || calls != 2 {
 		t.Fatalf("pass = %+v, requests = %d", res, calls)
 	}
 	if s := h.status(); !strings.Contains(s.Warning, "repeated pagination cursor") {
@@ -291,7 +292,7 @@ func TestPollerSurfacesAPIRefusalAndShapeChange(t *testing.T) {
 			if strings.Contains(warning, "secret detail") || strings.Contains(warning, testToken) {
 				t.Fatalf("warning leaks the response or token: %q", warning)
 			}
-			if res.Next.Sub(h.now) != DefaultPollInterval {
+			if res.Next.Sub(h.now) != cloudsync.DefaultPollInterval {
 				t.Fatalf("first failure waits %s", res.Next.Sub(h.now))
 			}
 		})
@@ -304,12 +305,12 @@ func TestPollerLeavesWorkForASoonerPass(t *testing.T) {
 	h.cloud.sessions = []map[string]any{cloudSession(sid, "2026-10-01T11:00:00Z"), cloudSession(other, "2026-10-01T11:30:00Z")}
 	h.cloud.events[sid], h.cloud.events[other] = conversation(sid), conversation(other)
 	res := h.p.Poll(context.Background())
-	if res.Err != nil || res.Sync.Fetched != 1 || res.Sync.Remaining != 1 || res.Next.Sub(h.now) != MoreWorkDelay {
+	if res.Err != nil || res.Sync.Fetched != 1 || res.Sync.Remaining != 1 || res.Next.Sub(h.now) != cloudsync.MoreWorkDelay {
 		t.Fatalf("pass = %+v", res)
 	}
 	h.now = res.Next
 	res = h.p.Poll(context.Background())
-	if res.Err != nil || res.Sync.Fetched != 1 || res.Sync.Remaining != 0 || res.Next.Sub(h.now) != DefaultPollInterval {
+	if res.Err != nil || res.Sync.Fetched != 1 || res.Sync.Remaining != 0 || res.Next.Sub(h.now) != cloudsync.DefaultPollInterval {
 		t.Fatalf("second pass = %+v", res)
 	}
 	if len(h.api.Events(testMachine, sid)) != 5 || len(h.api.Events(testMachine, other)) != 5 {
@@ -331,7 +332,7 @@ func manySessions(f *fakeCloud, n int) []string {
 }
 
 // A rate limit or refused login on /events must back off the whole pass:
-// one request per pass, the interval doubling, never MoreWorkDelay, however
+// one request per pass, the interval doubling, never cloudsync.MoreWorkDelay, however
 // much work is pending (review of #45).
 func TestPollerBacksOffOnAccountWideEventErrors(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -358,13 +359,13 @@ func TestPollerBacksOffOnAccountWideEventErrors(t *testing.T) {
 					t.Fatalf("pass %d = %+v, warning %q", i, res, h.status().Warning)
 				}
 				if got := res.Next.Sub(h.now); got != wait {
-					t.Fatalf("pass %d waits %s, want %s (MoreWorkDelay must not apply)", i, got, wait)
+					t.Fatalf("pass %d waits %s, want %s (cloudsync.MoreWorkDelay must not apply)", i, got, wait)
 				}
 				if calls := h.cloud.totalEventCalls(); calls != i+1 {
 					t.Fatalf("after pass %d: %d events requests, want %d (one per pass)", i, calls, i+1)
 				}
 				// Nothing runs before the wait is over, even a minute later.
-				h.now = h.now.Add(MoreWorkDelay)
+				h.now = h.now.Add(cloudsync.MoreWorkDelay)
 				if again := h.p.Poll(context.Background()); again.Ran {
 					t.Fatal("a pass ran during backoff")
 				}
@@ -375,10 +376,10 @@ func TestPollerBacksOffOnAccountWideEventErrors(t *testing.T) {
 			}
 
 			// The API recovers: the cap applies, and leftover work comes back
-			// after MoreWorkDelay.
+			// after cloudsync.MoreWorkDelay.
 			h.cloud.failEvents = map[string]int{}
 			res := h.p.Poll(context.Background())
-			if res.Err != nil || res.Sync.Fetched != DefaultMaxFetch || res.Sync.Remaining != 5 || res.Next.Sub(h.now) != MoreWorkDelay {
+			if res.Err != nil || res.Sync.Fetched != cloudsync.DefaultMaxFetch || res.Sync.Remaining != 5 || res.Next.Sub(h.now) != cloudsync.MoreWorkDelay {
 				t.Fatalf("recovery = %+v next %s", res, res.Next.Sub(h.now))
 			}
 		})
@@ -391,7 +392,7 @@ func TestPollerUploadsWhatItGotBeforeARateLimit(t *testing.T) {
 	ids := manySessions(h.cloud, 3) // newest is ids[2]
 	h.cloud.failEvents[ids[1]] = http.StatusTooManyRequests
 	res := h.p.Poll(context.Background())
-	if res.Err == nil || res.Sync.Fetched != 1 || res.Next.Sub(h.now) != DefaultPollInterval {
+	if res.Err == nil || res.Sync.Fetched != 1 || res.Next.Sub(h.now) != cloudsync.DefaultPollInterval {
 		t.Fatalf("pass = %+v", res)
 	}
 	if len(h.api.Events(testMachine, ids[2])) != 5 || h.cloud.eventCalls[ids[0]] != 0 {
@@ -400,13 +401,13 @@ func TestPollerUploadsWhatItGotBeforeARateLimit(t *testing.T) {
 }
 
 // A session-level failure (404: deleted) is a warning, not a backoff, but it
-// never earns the sooner MoreWorkDelay retry.
+// never earns the sooner cloudsync.MoreWorkDelay retry.
 func TestPollerSessionFailureWaitsTheInterval(t *testing.T) {
 	h := newPollHarness(t, func(c *PollerConfig) { c.MaxFetch = 1 })
 	ids := manySessions(h.cloud, 2)
 	h.cloud.failEvents[ids[1]] = http.StatusNotFound
 	res := h.p.Poll(context.Background())
-	if res.Err != nil || len(res.Sync.Failed) != 1 || res.Sync.Remaining != 1 || res.Next.Sub(h.now) != DefaultPollInterval {
+	if res.Err != nil || len(res.Sync.Failed) != 1 || res.Sync.Remaining != 1 || res.Next.Sub(h.now) != cloudsync.DefaultPollInterval {
 		t.Fatalf("pass = %+v next %s", res, res.Next.Sub(h.now))
 	}
 	if !strings.Contains(h.status().Warning, "will be retried") {
@@ -421,11 +422,11 @@ func TestNewPollerChecks(t *testing.T) {
 	}
 	codexOnly := base
 	codexOnly.Providers = []transcript.Provider{transcript.ProviderCodex}
-	if _, err := NewPoller(PollerConfig{Reporter: codexOnly}); !errors.Is(err, ErrClaudeNotAllowed) {
+	if _, err := NewPoller(PollerConfig{Reporter: codexOnly}); err == nil || !strings.Contains(err.Error(), "claude is not in providers") {
 		t.Fatalf("err = %v; the provider allowlist must include claude", err)
 	}
 	p, err := NewPoller(PollerConfig{Reporter: base})
-	if err != nil || p.Interval() != DefaultPollInterval {
+	if err != nil || p.Interval() != cloudsync.DefaultPollInterval {
 		t.Fatalf("p = %v, err = %v", p, err)
 	}
 }
@@ -476,9 +477,9 @@ func TestPollerSpreadsProjectChecks(t *testing.T) {
 	var checked int
 	for i, want := range []int{50, 50, 20} { // 119 threads and the chat
 		res := h.p.Poll(context.Background())
-		wait := MoreWorkDelay
+		wait := cloudsync.MoreWorkDelay
 		if i == 2 {
-			wait = DefaultPollInterval
+			wait = cloudsync.DefaultPollInterval
 		}
 		if checked = res.Sync.Projects; res.Err != nil || checked != want || res.Next.Sub(h.now) != wait {
 			t.Fatalf("pass %d checked %d, next in %s: %+v", i, checked, res.Next.Sub(h.now), res)
@@ -513,7 +514,7 @@ func TestPollerProjectDownloadsShareTheCap(t *testing.T) {
 	h := newPollHarness(t, nil)
 	ids := h.addProject(30, "2026-10-01T11:00:00Z")
 	res := h.p.Poll(context.Background())
-	if res.Err != nil || res.Sync.Fetched != DefaultMaxFetch || res.Sync.Projects != DefaultMaxFetch || res.Sync.Remaining != 6 || res.Next.Sub(h.now) != MoreWorkDelay {
+	if res.Err != nil || res.Sync.Fetched != cloudsync.DefaultMaxFetch || res.Sync.Projects != cloudsync.DefaultMaxFetch || res.Sync.Remaining != 6 || res.Next.Sub(h.now) != cloudsync.MoreWorkDelay {
 		t.Fatalf("first pass = %+v", res)
 	}
 	h.now = res.Next
@@ -545,7 +546,7 @@ func TestPollerProjectWarnings(t *testing.T) {
 			h.cloud.failPaths = map[string]int{tc.path: tc.status}
 			for range 2 {
 				res := h.p.Poll(context.Background())
-				if res.Err != nil || res.Next.Sub(h.now) != DefaultPollInterval || (h.status().Warning != "") != tc.shown {
+				if res.Err != nil || res.Next.Sub(h.now) != cloudsync.DefaultPollInterval || (h.status().Warning != "") != tc.shown {
 					t.Fatalf("pass = %+v, status %+v", res, h.status())
 				}
 				h.now = res.Next

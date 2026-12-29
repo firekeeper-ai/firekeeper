@@ -97,7 +97,11 @@ paths = [&quot;~/clients&quot;]            # also scrubbed to [REDACTED:path] in
 
 [claude_cloud]
 enabled = false                  # daemon: import Claude Code on the web sessions (off by default)
-interval = &quot;15m&quot;                 # time between cloud passes, at least 10m</code></pre>
+interval = &quot;15m&quot;                 # time between cloud passes, at least 10m
+
+[codex_cloud]
+enabled = false                  # daemon: import Codex cloud threads (off by default)
+interval = &quot;15m&quot;</code></pre>
 <h2 id="excluding-directories-and-repositories">Excluding directories and repositories</h2>
 <p><code>exclude</code> entries that start with <code>/</code> or <code>~</code> are directory globs, matched against a session's working directory and its Git root and their parents. Anything else is a Git remote pattern, matched against every <code>url</code> in the repository's <code>.git/config</code> after both are reduced to <code>host/owner/repo</code>, so <code>git@github.com:acme/api.git</code> and <code>https://github.com/acme/api</code> both read as <code>github.com/acme/api</code>. <code>.firekeeper-ignore</code> still works as before. Keys that only the separate dashboard server reads (<code>prices</code>, <code>repo_url_template</code>, <code>trusted_proxies</code>, and the <code>[github]</code> table) are accepted and ignored here, so one file can serve both programs.</p>
 <h2 id="check-the-merged-configuration">Check the merged configuration</h2>
@@ -137,6 +141,11 @@ interval = &quot;15m&quot;                 # time between cloud passes, at least
 <td><code>~/.firekeeper/claude-cloud-status.json</code></td>
 <td><code>daemon</code> with <code>[claude_cloud]</code></td>
 <td>time and warning of the last cloud pass, no secrets (mode <code>0600</code>)</td>
+</tr>
+<tr>
+<td><code>~/.firekeeper/cloud/codex/</code>, <code>codex-cloud-status.json</code></td>
+<td><code>backfill --codex-cloud</code>, <code>daemon</code> with <code>[codex_cloud]</code></td>
+<td>the same for Codex cloud threads</td>
 </tr>
 <tr>
 <td><code>~/.firekeeper/config.toml</code></td>

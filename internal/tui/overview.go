@@ -110,6 +110,9 @@ func (m model) codexOverview(now time.Time) overviewProvider {
 	if len(provider.Meters) == 0 && provider.HasData {
 		provider.Notes = append(provider.Notes, "No ChatGPT-backed quota data")
 	}
+	if m.codexCloudSyncWarn != "" {
+		provider.Notes = append(provider.Notes, "Cloud sync: "+m.codexCloudSyncWarn)
+	}
 	return provider
 }
 

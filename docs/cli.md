@@ -219,7 +219,7 @@ sent without opening a connection. Full workflow:
 | Command | What it does |
 | --- | --- |
 | `report` | Upload session metadata and redacted transcripts once |
-| `backfill` | Upload sessions already on this machine once (`--all`, `--provider`, or `--claude-cloud`) |
+| `backfill` | Upload sessions already on this machine once (`--all`, `--provider`, `--claude-cloud`, or `--codex-cloud`) |
 | `daemon` | Upload continuously; `install`, `uninstall`, `status`, `logs` |
 | `login` | Link this machine to a dashboard server (`--server URL`) |
 | `logout` | Revoke and remove this machine's stored token |
@@ -256,6 +256,8 @@ Provider names are `codex`, `copilot`, `kimi`, `claude`, `opencode`,
     	import all supported providers found locally for this pass
   -claude-cloud
     	import Claude Code on the web sessions instead of local ones (uses your Claude Code login and Anthropic's internal API)
+  -codex-cloud
+    	import Codex cloud threads instead of local sessions (uses your Codex login and OpenAI's internal service)
   -dry-run
     	print the plan without uploading
   -limit int
@@ -272,9 +274,11 @@ Provider names are `codex`, `copilot`, `kimi`, `claude`, `opencode`,
     	upload without asking for confirmation
 ```
 
-`--claude-cloud` downloads from Anthropic even with `--dry-run`, because
-the plan needs the events. Nothing goes to the dashboard until you
-confirm. See [cloud sessions](reference.md#claude-code-on-the-web-cloud-sessions).
+`--claude-cloud` and `--codex-cloud` download from Anthropic and OpenAI even
+with `--dry-run`, because the plan needs the events. Nothing goes to the
+dashboard until you confirm. See
+[cloud sessions](reference.md#claude-code-on-the-web-cloud-sessions) and
+[Codex cloud threads](reference.md#codex-cloud-threads).
 
 ### `daemon`
 

@@ -280,6 +280,14 @@ func TestOverviewShowsClaudeCloudSyncWarning(t *testing.T) {
 	}
 }
 
+func TestOverviewShowsCodexCloudSyncWarning(t *testing.T) {
+	m := overviewTestModel(time.Now())
+	updated, _ := m.Update(codexUsageResultMsg{snapshot: m.codexUsage, refreshed: time.Now(), cloudSyncWarn: "codexcloud: the Codex login has expired"})
+	if view := ansi.Strip(updated.(model).viewOverview(30)); !strings.Contains(view, "Cloud sync: codexcloud: the Codex login") {
+		t.Fatalf("cloud warning not shown:\n%s", view)
+	}
+}
+
 func TestOverviewProviderIcons(t *testing.T) {
 	for _, mode := range []iconMode{iconsFont, iconsUnicode, iconsOff} {
 		withIconMode(t, mode)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // Claude projects run a coordinator session (the project chat) and one session
@@ -51,7 +52,7 @@ func sessionID(raw string) (string, bool) {
 	if rest, ok := strings.CutPrefix(id, altPrefix); ok {
 		id = sessionPrefix + rest
 	}
-	return id, len(id) > len(sessionPrefix) && strings.HasPrefix(id, sessionPrefix) && safeID(id)
+	return id, len(id) > len(sessionPrefix) && strings.HasPrefix(id, sessionPrefix) && cloudsync.SafeID(id)
 }
 
 // projects lists the user's Claude projects, archived ones included, and
@@ -67,7 +68,7 @@ func (c *Client) projects(ctx context.Context) ([]project, bool, error) {
 	}
 	var out []project
 	for _, item := range items {
-		if !strings.HasPrefix(item.ID, channelPrefix) || !safeID(item.ID) {
+		if !strings.HasPrefix(item.ID, channelPrefix) || !cloudsync.SafeID(item.ID) {
 			return nil, false, errProjectShape
 		}
 		chat, _ := sessionID(item.Chat)
@@ -134,7 +135,7 @@ const (
 	maxQuietChecks = 25
 	// minRecheck keeps a catch-up pass from asking again about a session
 	// the pass before it already checked.
-	minRecheck = MinPollInterval / 2
+	minRecheck = cloudsync.MinPollInterval / 2
 )
 
 // projectChecks remembers, between the passes of one daemon run, when each
@@ -216,7 +217,7 @@ func syncProjects(ctx context.Context, c *Client, opts SyncOptions, listed []Ses
 	projects, full, err := c.projects(ctx)
 	if err != nil {
 		var status *StatusError
-		res.NoProjectAccess = errors.As(err, &status) &&
+		res.LogOnly = errors.As(err, &status) &&
 			(status.Status == http.StatusForbidden || status.Status == http.StatusNotFound)
 		return warn("Claude projects could not be listed", err)
 	}
