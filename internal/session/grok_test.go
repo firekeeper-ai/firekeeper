@@ -87,7 +87,7 @@ func TestEnrichGrokSessions(t *testing.T) {
 		"id on the command line":    {"", "grok --resume " + otherUUID, "00:40", otherUUID},
 		"unknown id is not guessed": {"", "grok --resume 11111111-1111-4111-8111-111111111111", "00:40", ""},
 		"headless run":              {"", "grok -p hello", "00:40", sessionUUID},
-		"another directory":         {"", "grok -p hello --cwd /elsewhere", "00:40", ""},
+		"another directory":         {"", "grok -p hello --cwd " + filepath.Join(os.TempDir(), "elsewhere"), "00:40", ""},
 		"nothing written since":     {"", "grok", "00:01", sessionUUID},
 		"continue":                  {"", "grok -c", "30:00", otherUUID},
 		"server is not guessed":     {"", "grok agent leader", "00:40", ""},
