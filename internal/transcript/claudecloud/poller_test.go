@@ -429,3 +429,133 @@ func TestNewPollerChecks(t *testing.T) {
 		t.Fatalf("p = %v, err = %v", p, err)
 	}
 }
+
+// addProject gives the harness one project with a chat and n threads, all
+// last updated at updated, and returns the thread ids.
+func (h *pollHarness) addProject(n int, updated string) []string {
+	h.cloud.unlisted = map[string]map[string]any{chatID: cloudSession(chatID, updated)}
+	h.cloud.events[chatID] = conversation(chatID)
+	ids := make([]string, n)
+	rows := make([]map[string]any, n)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("session_thread%03d", i)
+		rows[i] = threadRow(ids[i])
+		h.cloud.unlisted[ids[i]] = cloudSession(ids[i], updated)
+		h.cloud.events[ids[i]] = conversation(ids[i])
+	}
+	h.cloud.replies = map[string]any{
+		projectsPath: list(map[string]any{"id": "chan_a", "channel_session_id": "cse_chat"}),
+		timelinePath: list(rows...),
+	}
+	return ids
+}
+
+func TestPollerSyncsProjects(t *testing.T) {
+	h := newPollHarness(t, nil)
+	thread := h.addProject(1, "2026-10-01T11:00:00Z")[0]
+	res := h.p.Poll(context.Background())
+	if res.Err != nil || res.Warning != "" || res.Sync.Projects != 2 || res.Sync.Fetched != 2 {
+		t.Fatalf("first pass = %+v", res)
+	}
+	if len(h.api.Events(testMachine, chatID)) != 5 || len(h.api.Events(testMachine, thread)) != 5 {
+		t.Fatal("the project chat and its thread should be uploaded")
+	}
+
+	h.cloud.unlisted[thread] = cloudSession(thread, "2026-10-01T12:10:00Z")
+	h.cloud.events[thread] = append(h.cloud.events[thread], toolCall("e8", "p1", toolPostMessage, map[string]any{"text": "more"}))
+	h.now = res.Next
+	if res = h.p.Poll(context.Background()); res.Err != nil || res.Sync.Fetched != 1 || res.Events != 1 {
+		t.Fatalf("second pass = %+v, want one new event", res)
+	}
+}
+
+func TestPollerSpreadsProjectChecks(t *testing.T) {
+	h := newPollHarness(t, nil)
+	// All too old to download, so only the checks themselves count.
+	ids := h.addProject(119, "2026-09-01T11:00:00Z")
+	var checked int
+	for i, want := range []int{50, 50, 20} { // 119 threads and the chat
+		res := h.p.Poll(context.Background())
+		wait := MoreWorkDelay
+		if i == 2 {
+			wait = DefaultPollInterval
+		}
+		if checked = res.Sync.Projects; res.Err != nil || checked != want || res.Next.Sub(h.now) != wait {
+			t.Fatalf("pass %d checked %d, next in %s: %+v", i, checked, res.Next.Sub(h.now), res)
+		}
+		h.now = res.Next
+	}
+
+	// From now on the quiet ones take turns, and a thread that wakes up is
+	// found within one round of 120 sessions.
+	woken := ids[118]
+	h.cloud.unlisted[woken] = cloudSession(woken, h.now.Format(time.RFC3339))
+	fetched := 0
+	for range 5 {
+		res := h.p.Poll(context.Background())
+		if res.Err != nil || res.Sync.Projects > maxQuietChecks+1 {
+			t.Fatalf("quiet pass = %+v", res)
+		}
+		fetched += res.Sync.Fetched
+		h.now = res.Next
+	}
+	if fetched != 1 || len(h.api.Events(testMachine, woken)) != 5 {
+		t.Fatalf("the woken thread was downloaded %d times", fetched)
+	}
+	// It is busy now, so its next change is seen on the next pass.
+	h.cloud.unlisted[woken] = cloudSession(woken, h.now.Format(time.RFC3339))
+	if res := h.p.Poll(context.Background()); res.Sync.Fetched != 1 {
+		t.Fatalf("busy pass = %+v", res)
+	}
+}
+
+func TestPollerProjectDownloadsShareTheCap(t *testing.T) {
+	h := newPollHarness(t, nil)
+	ids := h.addProject(30, "2026-10-01T11:00:00Z")
+	res := h.p.Poll(context.Background())
+	if res.Err != nil || res.Sync.Fetched != DefaultMaxFetch || res.Sync.Projects != DefaultMaxFetch || res.Sync.Remaining != 6 || res.Next.Sub(h.now) != MoreWorkDelay {
+		t.Fatalf("first pass = %+v", res)
+	}
+	h.now = res.Next
+	if res = h.p.Poll(context.Background()); res.Err != nil || res.Sync.Fetched != 6 || res.Sync.Projects != 6 || res.Sync.Remaining != 0 {
+		t.Fatalf("catch-up = %+v", res)
+	}
+	for _, id := range ids {
+		if len(h.api.Events(testMachine, id)) != 5 {
+			t.Fatalf("%s was not uploaded", id)
+		}
+	}
+}
+
+func TestPollerProjectWarnings(t *testing.T) {
+	for name, tc := range map[string]struct {
+		path   string
+		status int
+		shown  bool
+	}{
+		"no access to projects": {projectsPath, http.StatusForbidden, false},
+		"no projects endpoint":  {projectsPath, http.StatusNotFound, false},
+		"one project gone":      {timelinePath, http.StatusNotFound, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newPollHarness(t, nil)
+			h.addProject(1, "2026-10-01T11:00:00Z")
+			h.cloud.sessions = []map[string]any{cloudSession(sid, "2026-10-01T11:00:00Z")}
+			h.cloud.events[sid] = conversation(sid)
+			h.cloud.failPaths = map[string]int{tc.path: tc.status}
+			for range 2 {
+				res := h.p.Poll(context.Background())
+				if res.Err != nil || res.Next.Sub(h.now) != DefaultPollInterval || (h.status().Warning != "") != tc.shown {
+					t.Fatalf("pass = %+v, status %+v", res, h.status())
+				}
+				h.now = res.Next
+			}
+			if len(h.api.Events(testMachine, sid)) != 5 {
+				t.Fatal("ordinary sessions must still sync")
+			}
+			if n := strings.Count(strings.Join(h.logs, "\n"), "Claude project"); n != 1 {
+				t.Fatalf("warned %d times: %q", n, h.logs)
+			}
+		})
+	}
+}

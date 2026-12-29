@@ -1010,11 +1010,12 @@ Firekeeper asks for your projects, then for the sessions in each one:
   adds for Claude is shown as system. The original record is still uploaded,
   redacted, with each event.
 - **Requests.** One for the projects, one per project, and one per session in
-  them on every run, plus downloads for what changed.
+  them on every backfill, plus downloads for what changed. The daemon asks
+  about fewer sessions at a time; see below.
 - **Problems stay separate.** If projects cannot be read, for example because
   your account has none, a warning says so and the other sessions are imported.
-- **The daemon does not import project sessions yet.** Run the backfill again
-  to update them.
+- **The daemon keeps them in sync** whenever `[claude_cloud]` is on, as the
+  next section describes. There is no separate switch.
 
 #### Keeping cloud sessions in sync from the daemon
 
@@ -1031,13 +1032,22 @@ interval = "15m"    # time between cloud passes; default 15m, minimum 10m
 ```
 
 Restart the daemon after editing the file. Each cloud pass lists your
-sessions once, downloads at most 25 that are new or changed since the last
+sessions once, looks through your Claude projects, downloads at most 25
+sessions that are new or changed since the last
 pass (a session updated before the daemon started is included when it falls
 within `scan_lookback`; use `backfill --claude-cloud` for older history), and
 uploads only the new events through the same redaction and batching as
 everything else. A pass that leaves sessions for later runs again after a
-minute. Sessions that did not change cost one list request and no
+minute. Ordinary sessions that did not change cost one list request and no
 downloads.
+
+Claude gives no update times for the sessions in a project, so each one has to
+be asked about. A pass asks for the projects, for the threads of each, and then
+about at most 50 sessions that are new or changed in the last 24 hours and 25
+quieter ones, which take turns. A thread that wakes up after a quiet day can
+therefore take a few passes to appear when you have many. Project warnings,
+such as reaching the 200-thread limit, are logged once and shown on the
+Overview tab. If your account has no access to projects, that is only logged.
 
 Failures never stop the daemon. No login, an expired login, a refused login
 (HTTP 401 or 403), rate limiting (429), a server error (5xx), no reply, and an

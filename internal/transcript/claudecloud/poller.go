@@ -78,6 +78,10 @@ type Poller struct {
 	next     time.Time
 	failures int
 	lastLog  string
+	// checks spreads the requests for project sessions over passes, and
+	// lastWarnings keeps a lasting project warning from filling the log.
+	checks       projectChecks
+	lastWarnings string
 }
 
 // PollResult is what one Poll did. It holds counts and sanitized messages
@@ -229,7 +233,8 @@ func (p *Poller) pass(ctx context.Context) PollResult {
 	}
 	client := NewClient(creds)
 	client.BaseURL, client.HTTP = p.cfg.BaseURL, p.cfg.HTTP
-	res.Sync, err = Sync(ctx, client, SyncOptions{Dir: p.cfg.Dir, After: p.after, MaxFetch: p.cfg.MaxFetch})
+	p.checks.now = p.cfg.Now()
+	res.Sync, err = Sync(ctx, client, SyncOptions{Dir: p.cfg.Dir, After: p.after, MaxFetch: p.cfg.MaxFetch, Projects: true, checks: &p.checks})
 	if err != nil {
 		// Upload what was cached before the stop, then report the stop so
 		// the pass backs off. Nothing cached means nothing to upload.
@@ -243,9 +248,12 @@ func (p *Poller) pass(ctx context.Context) PollResult {
 			n, plural(n, "session", "sessions"), res.Sync.Failed[0])
 		p.cfg.Logf("claude cloud sync: %s", res.Warning)
 	}
+	if err == nil {
+		p.projectWarnings(&res)
+	}
 	if res.Sync.Fetched > 0 || res.Sync.Remaining > 0 {
-		p.cfg.Logf("claude cloud sync: %d listed, %d downloaded, %d unchanged, %d left for the next pass",
-			res.Sync.Listed, res.Sync.Fetched, res.Sync.Current, res.Sync.Remaining)
+		p.cfg.Logf("claude cloud sync: %d listed, %d checked in projects, %d downloaded, %d unchanged, %d left for the next pass",
+			res.Sync.Listed, res.Sync.Projects, res.Sync.Fetched, res.Sync.Current, res.Sync.Remaining)
 	}
 
 	source := &Source{Dir: p.cfg.Dir}
@@ -290,6 +298,24 @@ func (p *Poller) pass(ctx context.Context) PollResult {
 		res.Err = fmt.Errorf("%d cloud %s failed to upload", failed, plural(failed, "session", "sessions"))
 	}
 	return res
+}
+
+// projectWarnings logs warnings about Claude projects when they change and
+// adds them to the pass's warning. An account without access to projects has
+// nothing to fix, so that one stays out of the dashboard.
+func (p *Poller) projectWarnings(res *PollResult) {
+	text := strings.Join(res.Sync.Warnings, "; ")
+	if text != p.lastWarnings && text != "" {
+		p.cfg.Logf("claude cloud sync: %s", text)
+	}
+	p.lastWarnings = text
+	if text == "" || res.Sync.NoProjectAccess {
+		return
+	}
+	if res.Warning != "" {
+		text = res.Warning + "; " + text
+	}
+	res.Warning = text
 }
 
 // pollBackoff is the wait after the nth consecutive failure: the interval
