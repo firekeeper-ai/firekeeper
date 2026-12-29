@@ -1095,6 +1095,8 @@ interval = "15m"    # default 15m, minimum 10m
   `~/.codex/auth.json` (or `CODEX_HOME`). An API key does not work, and a login
   kept in the system keyring cannot be read. The file is never written and the
   token never refreshed: when it expires, run `codex` once.
+- **Which threads.** The ones the Codex CLI lists as cloud threads. Threads of
+  other ChatGPT products on the same service are skipped.
 - **What is imported.** Prompts, replies, commands with their output, file
   changes and MCP tool calls, for active and archived threads. Other item
   types are kept as empty markers. The service sends no token counts, so these

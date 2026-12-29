@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,6 +42,11 @@ const (
 	codeRateLimited      = 8
 	codeUnauthenticated  = 16
 )
+
+// cloudOriginators are the clients whose threads are Codex cloud runs, the same
+// list the Codex CLI shows under --cloud. The service also holds threads of
+// other ChatGPT products, which are not Firekeeper's to upload.
+var cloudOriginators = []string{"codex_cloud", "codex_work_cca"}
 
 var errShape = errors.New("codexcloud: unexpected reply; the internal service may have changed")
 
@@ -272,17 +278,21 @@ func (c *Client) Threads(ctx context.Context, after time.Time, archived bool) ([
 	query = appendUint(query, 3, byUpdate)
 	query = appendUint(query, 4, descending)
 	query = appendUint(query, 5, protowire.EncodeBool(archived))
-	query = appendString(query, 6, "") // an empty list: threads of every client
+	var originators []byte
+	for _, name := range cloudOriginators {
+		originators = appendString(originators, 1, name)
+	}
+	query = appendString(query, 6, string(originators))
 	var out []Thread
 	err := c.pages(ctx, "ListThreads", query, 1, func(m message) (bool, error) {
-		t, ephemeral, err := threadFrom(m)
+		t, keep, err := threadFrom(m)
 		if err != nil {
 			return false, err
 		}
 		if !after.IsZero() && !t.UpdatedAt.After(after) {
 			return false, nil // everything later in the list is older
 		}
-		if !ephemeral {
+		if keep {
 			out = append(out, t)
 		}
 		return true, nil
@@ -290,7 +300,9 @@ func (c *Client) Threads(ctx context.Context, after time.Time, archived bool) ([
 	return out, err
 }
 
-func threadFrom(m message) (t Thread, ephemeral bool, err error) {
+// threadFrom also reports whether the thread is one to import. The originator
+// is checked again here in case the service ignores the filter.
+func threadFrom(m message) (t Thread, keep bool, err error) {
 	t = Thread{ID: m.text(14), Title: m.text(17), CWD: m.text(6), Model: m.text(15), ParentID: m.text(19)}
 	updated, ok := m.uint(32)
 	if !session.ValidUUID(t.ID) || !ok {
@@ -309,8 +321,8 @@ func threadFrom(m message) (t Thread, ephemeral bool, err error) {
 	if status, ok, err := m.message(29); err == nil && ok {
 		_, t.Active = status[4]
 	}
-	e, _ := m.uint(9)
-	return t, e != 0, nil
+	ephemeral, _ := m.uint(9)
+	return t, ephemeral == 0 && slices.Contains(cloudOriginators, m.text(18)), nil
 }
 
 // Items returns the whole history of a thread, oldest first.

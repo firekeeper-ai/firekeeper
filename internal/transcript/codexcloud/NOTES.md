@@ -27,12 +27,16 @@ rows, field 2 the next cursor. **Pages can be short and still have a cursor**
 
 | Method | Request fields |
 | --- | --- |
-| `ListThreads` | 1 cursor, 2 limit, 3 sort key (2 = updated), 4 direction (2 = descending), 5 archived, 6 originators (empty = all) |
+| `ListThreads` | 1 cursor, 2 limit, 3 sort key (2 = updated), 4 direction (2 = descending), 5 archived, 6 originators {1 names}; empty = all |
 | `ListItems` | 1 thread id, 3 cursor, 4 limit, 5 order (1 = ascending) |
 
 Thread: 5 created and 32 updated (Unix seconds), 6 cwd, 9 ephemeral, 12 git
-info {1 branch}, 14 id, 15 model, 17 name, 19 parent thread, 29 status (field 4
+info {1 branch}, 14 id, 15 model, 17 name, 18 originator, 19 parent thread, 29 status (field 4
 inside it = active). No thread seen had git info.
+
+Only originators `codex_cloud` and `codex_work_cca` are imported, the allowlist
+the Codex CLI uses for its own cloud list. One account also had a
+`codex_work_desktop` thread, which the CLI hides too.
 
 Item entry: 1 turn id, 2 item, 3 started and 4 completed (Unix ms). Inside the
 item, one field from 1 to 19 is the kind and holds its body; fields 20 and 21
@@ -52,8 +56,8 @@ Status: 1 in progress, 2 completed, 3 failed, 4 declined.
 
 The MCP row is inferred: the CLI does not decode it, but the sizes and types
 seen match its app-server fields in alphabetical order, with arguments and
-content as `google.protobuf.Value`. A wrong guess gives empty text, not an
-error.
+content as `google.protobuf.Value`. In a real import all 78 MCP calls decoded
+to arguments and result text.
 
 ## Cache
 
@@ -69,4 +73,5 @@ read again even if its update time, which has only seconds, did not move.
 - The largest command output seen was exactly 64 KiB, so the service probably
   cuts it there.
 - An item edited after it completed keeps its first version.
+- Kind 4 (function call output) appeared once and is not mapped.
 - Whether tasks started in the older Codex web app are listed is not known.

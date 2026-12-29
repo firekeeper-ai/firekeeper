@@ -59,7 +59,7 @@ func thread(id string, updated time.Time, active bool) []byte {
 		status = 4
 	}
 	return msg(num(5, base.Unix()), str(6, "/workspace/demo"), num(9, 0), str(14, id), str(15, "gpt-test"),
-		str(17, "Fix the thing"), sub(29, sub(status)), num(32, updated.Unix()))
+		str(17, "Fix the thing"), str(18, "codex_cloud"), sub(29, sub(status)), num(32, updated.Unix()))
 }
 
 // entry is one history item: kind and body as the service nests them, next
@@ -106,6 +106,8 @@ type fakeCodex struct {
 	failItems map[string]int
 	failHTTP  int
 	calls     map[string]int
+	// originators is the filter of the last list call.
+	originators []string
 }
 
 func newFakeCodex(t *testing.T) (*fakeCodex, *Client) {
@@ -147,6 +149,12 @@ func (f *fakeCodex) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch method {
 	case "ListThreads":
 		rows, cursor = f.threads, req.text(1)
+		f.originators = nil
+		if filter, ok, _ := req.message(6); ok {
+			for _, v := range filter[1] {
+				f.originators = append(f.originators, string(v.bytes))
+			}
+		}
 		if archived, _ := req.uint(5); archived == 1 {
 			rows = f.archived
 		}
@@ -319,6 +327,19 @@ func TestSyncListsArchivedAndStopsAtTheCutoff(t *testing.T) {
 	res, err := Sync(context.Background(), c, SyncOptions{Dir: t.TempDir(), After: base.Add(-time.Hour)})
 	if err != nil || res.Listed != 2 || res.Fetched != 2 || f.calls["ListThreads"] != 2 {
 		t.Fatalf("sync = %+v, %v after %d list calls", res, err, f.calls["ListThreads"])
+	}
+}
+
+func TestSyncSkipsOtherClients(t *testing.T) {
+	f, c := newFakeCodex(t)
+	// The fake ignores the filter, so this also covers the second check.
+	f.threads = [][]byte{append(thread(threadA, base, false), str(18, "codex_work_desktop")...), thread(threadB, base, false)}
+	f.items[threadB] = [][]byte{prompt("u1", "b")}
+	if res := syncOnce(t, c, t.TempDir()); res.Listed != 1 || res.Fetched != 1 || f.calls["ListItems"] != 1 {
+		t.Fatalf("sync = %+v, %d item calls", res, f.calls["ListItems"])
+	}
+	if got := fmt.Sprint(f.originators); got != "[codex_cloud codex_work_cca]" {
+		t.Fatalf("asked for originators %s", got)
 	}
 }
 
