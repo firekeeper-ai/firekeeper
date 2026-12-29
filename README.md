@@ -109,7 +109,7 @@ See [Machine settings](https://firekeeper.ai/docs/config/setup/) for reporting a
 | Key | What to do |
 | --- | --- |
 | Up / Down | Select an agent runtime |
-| Enter on a running session | Inspect session details, recent tools, and edit targets. Esc returns to Processes |
+| Enter on a running session | Inspect session details, turn and tool call counts, agent time, recent tools, and edit targets. Esc returns to Processes |
 | `c`, then Esc | Read its conversation, then return |
 | `s` | Jump to its terminal on macOS or Windows |
 | `1` / `2` / `3` / `4` | Jump to Processes / Overview / Usage / Recent |
@@ -178,6 +178,9 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   writes normalized transcript events locally. It never uploads
   anything. `--no-text` omits `text` and `raw` for a structural view containing
   roles, tool calls, models, token counts, and event order.
+  `firekeeper summary SESSION_ID [--provider P] [--json]` prints one session's
+  totals: prompts, turns (model responses), tool calls, agent time and tokens,
+  also split by model when it used several.
   `firekeeper turns SESSION_ID [--provider P] --json` reports per-user-turn
   timing, prompt character counts, tokens, running context tokens, peak
   context size, tool calls and errors per tool, and model, without including

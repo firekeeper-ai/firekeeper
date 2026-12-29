@@ -155,7 +155,8 @@ the summary and detail panels may be hidden, and lower-priority table columns
 drop out.
 
 Press Enter to inspect the same session that `c` opens. The scrollable view
-shows session metadata and reads the local transcript for the six most recent
+shows session metadata, its [activity](#session-activity) (prompts, turns,
+tool calls and agent time), and reads the local transcript for the six most recent
 tool names and ten most recent distinct file paths targeted by edits, newest
 first. Coverage depends on what the provider records. A path shows an
 attempted edit and does not confirm that a write succeeded. Use Up / Down
@@ -355,6 +356,46 @@ Local daily token bars are split and color-coded by model. Plan data is best
 effort: it comes from an internal Copilot endpoint that is not a supported
 API and may change or disappear. The local history alone is not an
 account-wide quota.
+
+### Session activity
+
+The session details (Enter on Processes) and the title of the chat view (`c`,
+or Enter on Recent) count what the agent did in one session. The web
+dashboard's session page shows the same figures by the same rules, so sessions
+of different agents and models can be compared:
+
+- **Prompts**: what you sent. Context the harness adds (`AGENTS.md`,
+  environment blocks, command wrappers) and Claude Code's "interrupted"
+  notices are not counted.
+- **Turns**: model responses. One prompt usually takes many. They are counted
+  from the token usage logged per response, or from replies for Copilot CLI,
+  which logs usage per run. Cursor CLI does not record them, so it shows `—`.
+- **Tool calls**: every call the transcript records, also when one record
+  holds several.
+- **Agent time**: from each prompt to its last reply, tool call or tool
+  result. Time between prompts, and pauses over 30 minutes, are left out.
+  Cursor CLI records no timestamps, so it shows `—`.
+
+A session that used several models also gets a **By model** part in the session
+details and on the web page, which add up to the totals. Agent time goes to the
+model that replied or called the tool, including the wait for the tool's
+result. Usage logged without a model, such as Copilot CLI's run total for
+several models, is shown as not recorded. The chat title only says how many
+models there were.
+
+Subagents count only when the agent logs them in the same transcript, and
+transcripts can be incomplete, so the counts can be low. A turn here is one
+model response; `firekeeper turns`, below, prints one entry per prompt.
+
+`firekeeper summary SESSION_ID [--provider P] [--json]` prints the same totals
+for a session on this machine, running or finished, with its model, times and
+tokens. `firekeeper recent` lists session ids. In the JSON, `turns` and
+`agent_seconds` are `null` when the transcript does not record them, and
+`tokens` has `input`, `output`, `cache_read` and `cache_write`. Tokens are the
+sum of what the transcript logs and are zero for Cursor CLI, which logs none.
+A session that used several models also gets a row per model, and the JSON
+always has them in `models`, where an empty `model` means not recorded.
+The title is printed, but no other transcript text. Nothing is uploaded.
 
 ### Per-turn transcript metrics
 

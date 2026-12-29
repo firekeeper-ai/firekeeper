@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -411,5 +412,64 @@ func TestSessionDetailsIgnoreEarlierChatRead(t *testing.T) {
 	m, _ = sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 	if m.chat.open {
 		t.Fatal("Enter did not close details")
+	}
+}
+
+func TestSessionActivityFollowsTranscript(t *testing.T) {
+	m, path := chatTestModel(t)
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if strings.Contains(ansi.Strip(m.View()), "Agent time") {
+		t.Fatal("counts shown before the transcript was read")
+	}
+	m = runChatCmd(t, m, cmd)
+	before := m.chat.counts.ToolCalls
+	appendChatFixture(t, path, `{"type":"assistant","message":{"id":"msg_two","role":"assistant","content":[{"type":"tool_use","id":"t8","name":"Read"},{"type":"tool_use","id":"t9","name":"Read"}],"usage":{"input_tokens":5,"output_tokens":1}}}`+"\n")
+	turnsBefore, _ := m.chat.counts.Turns()
+	m = runChatCmd(t, m, m.refreshChat())
+	turnsNow, _ := m.chat.counts.Turns()
+	if m.chat.counts.ToolCalls != before+2 || turnsNow != turnsBefore+1 {
+		t.Fatalf("tool calls %d -> %d, turns %d -> %d", before, m.chat.counts.ToolCalls, turnsBefore, turnsNow)
+	}
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"Activity", "Prompts", "Turns", "Tool calls", "Agent time"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("missing %q in %s", want, view)
+		}
+	}
+	m, _ = sendKeys(t, m, keyRunes('c'))
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "tool calls "+strconv.Itoa(before+2)) {
+		t.Fatalf("chat title has no counts: %s", view)
+	}
+	// A reload counts from the start instead of adding to the last count.
+	m, cmd = sendKeys(t, m, keyRunes('r'))
+	m = runChatCmd(t, m, cmd)
+	if m.chat.counts.ToolCalls != before+2 {
+		t.Fatalf("reload: %d tool calls, want %d", m.chat.counts.ToolCalls, before+2)
+	}
+}
+
+func TestSessionActivityByModel(t *testing.T) {
+	m, path := chatTestModel(t)
+	reply := func(id, model string) string {
+		return `{"type":"assistant","message":{"id":"` + id + `","role":"assistant","model":"` + model + `","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":5,"output_tokens":1}}}` + "\n"
+	}
+	appendChatFixture(t, path, reply("msg_a", "model-one"))
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = runChatCmd(t, m, cmd)
+	named := m.chat.counts.NamedModels()
+	appendChatFixture(t, path, reply("msg_b", "model-two"))
+	m = runChatCmd(t, m, m.refreshChat())
+	if got := m.chat.counts.NamedModels(); got != named+1 {
+		t.Fatalf("%d models -> %d", named, got)
+	}
+	text := ansi.Strip(strings.Join(m.detailLines(200), "\n"))
+	for _, want := range []string{"By model\n", "model-one\n  turns 1 ·", "model-two\n  turns 1 · tool calls 0 ·", "tokens 5 in, 1 out"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+	}
+	m, _ = sendKeys(t, m, keyRunes('c'))
+	if view := ansi.Strip(m.View()); !strings.Contains(view, " models") {
+		t.Fatalf("chat title does not say how many models: %s", view)
 	}
 }
