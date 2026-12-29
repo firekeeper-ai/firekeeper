@@ -10,47 +10,22 @@ and check token usage without hunting through terminal tabs. Firekeeper
 discovers **Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode,
 Gemini CLI, and Cursor CLI** running on your machine.
 
-**The Firekeeper CLI and its terminal dashboard are free and open source.
-No Firekeeper account, server, or agent wrappers required.** Launch your
-agents as usual, then open `firekeeper` beside them. The terminal dashboard
-reads local session data without uploading it;
-[usage lookups and update checks](https://firekeeper.ai/docs/usage/#network)
-can contact the network. Opt-in reporting identifies a local repository by its
-Git remote when available, even if the checkout folder has a different name.
-
-Two tiers:
-
-- **Free and open source (Apache 2.0):** the Firekeeper CLI, including the
-  terminal dashboard, the local CLI tools, and the opt-in reporting commands
-  (`login`, `report`, `backfill`, `daemon`, `whoami`, `logout`).
-- **Licensed, opt-in (not Apache 2.0):**
-  [Firekeeper Menu Bar](https://firekeeper.ai/docs/menu-bar/), a macOS menu
-  bar app; and the web dashboard, served by
-  [Firekeeper Server](https://firekeeper.ai/docs/server/). The web dashboard
-  is free in free local mode (this machine, loopback, one user, no license
-  key); remote or shared use needs a Personal, Team, or Enterprise license.
-  The [Hosted dashboard](https://firekeeper.ai/docs/hosted/) is the same web
-  dashboard, operated by Lucky Daisy: buy a license, open the signup link
-  emailed to the license address, sign in, then run `firekeeper login`.
-
-<!-- TODO(#115): confirm which license tiers include Firekeeper Menu Bar, how
-     it is installed and launched, and which paid tiers receive the Hosted
-     signup email. Do not add install commands for it until confirmed. -->
-<!-- TODO(#115): confirm the canonical GitHub and Homebrew paths after the org
-     move (firekeeper-ai/... vs DanBradbury/...). The badges and commands here
-     already use firekeeper-ai/...; change all public references together. -->
+The CLI and terminal dashboard are free and open source (Apache 2.0). You
+do not need a Firekeeper account, a server, or agent wrappers. Launch your
+agents as usual, then open `firekeeper` beside them.
 
 [Install](#install) · [First run](#first-run) ·
-[Usage guides](https://firekeeper.ai/docs/) ·
-[Troubleshooting](https://firekeeper.ai/docs/troubleshooting/)
+[What you can do next](#what-you-can-do-next) ·
+[Documentation](docs/README.md)
 
 ## Install
 
-Choose **one** method. All three install a prebuilt binary of the Firekeeper
-CLI; no Go toolchain is needed. They do not install Firekeeper Menu Bar or
-sign you up for the Hosted dashboard.
+Pick **one** method. Each installs a prebuilt `firekeeper` binary; Go is
+not required. None of these install
+[Firekeeper Menu Bar](https://firekeeper.ai/docs/menu-bar/) or sign you up
+for the [Hosted dashboard](https://firekeeper.ai/docs/hosted/).
 
-**macOS — Homebrew**
+**macOS — Homebrew** (also works on Linux)
 
 ```sh
 brew install firekeeper-ai/tap/firekeeper
@@ -72,296 +47,109 @@ irm https://raw.githubusercontent.com/firekeeper-ai/firekeeper/main/install.ps1 
 ```
 
 Installs to `%LOCALAPPDATA%\Programs\firekeeper` and adds it to your user
-`PATH`; no administrator rights are needed.
+`PATH`. No administrator rights are needed.
 
-Each method also adds `fk`, a short name for `firekeeper` (`fk login`,
-`fk report`); `firekeeper` keeps working as before. The scripts skip `fk` if
-something by that name is already on your `PATH`
-([details](https://firekeeper.ai/docs/install/#the-fk-short-name)).
+Each method also adds `fk`, a short name for `firekeeper`. The scripts
+download and execute code. For checksums, version pinning, source builds,
+or uninstalling, see [Install](docs/install.md).
 
-The script commands download and execute code. For manual downloads,
-checksum verification, version pinning, source builds, or uninstalling, see
-[Install and uninstall](https://firekeeper.ai/docs/install/).
-
-macOS (Apple Silicon and Intel) is the main target. Windows 10 1809+ and 11
-(amd64 and arm64) are supported with [platform limitations](docs/reference.md#windows).
-Linux (amd64 and arm64) is best effort.
+macOS is the main target. Windows 10 1809+ and 11 are supported, with
+[platform differences](docs/reference.md#windows). Linux is best effort.
 
 ## First run
 
-1. Start a supported agent in your project using its usual command, or leave
-   an existing session running. Firekeeper only launches an agent when you choose Resume.
-2. Open another terminal window, tab, or pane on the same machine, as the same
-   user, and run `firekeeper` from any directory.
-3. On your first interactive launch, **Machine settings** shows which Firekeeper
-   components are installed and where this machine is configured to report.
-   Press **Esc** to continue to the local dashboard with your current settings.
-   If you edited anything, review the changes and choose **Yes** to save or
-   **No** to discard. Later launches go straight to the dashboard.
-4. The **Processes** view should show your running agents within a couple of
-   seconds. Select a row to see its project, state, model (with the reasoning effort for Codex, Claude Code and Copilot CLI, when the session records one), and available tokens. The Usage tab's session panel shows the effort too.
+1. Start a supported agent in your project, or leave one running.
+   Firekeeper launches an agent only when you choose Resume.
+2. Open another terminal on the same machine, as the same user, and run
+   `firekeeper` from any directory.
+3. On the first interactive launch, **Machine settings** shows what is
+   installed and where this machine is set to report. Press **Esc** to
+   continue with the current settings. Later launches go straight to the
+   dashboard.
+4. **Processes** should list your running agents within a couple of
+   seconds. Select a row to see its project, state, model, and tokens.
 
-Reopen Machine settings with `firekeeper setup`, or use `fk setup --status`
-for a text summary. In setup, press **p** or click the underlined prompt to
-copy a seven-day usage review request for your coding agent.
-See [Machine settings](https://firekeeper.ai/docs/config/setup/) for reporting and service controls.
+You do **not** need `login`, `serve`, or `daemon install` for this
+dashboard. Reopen settings with `firekeeper setup`.
 
 | Key | What to do |
 | --- | --- |
-| Up / Down | Select an agent runtime |
-| Enter on a running session | Inspect session details, turn and tool call counts, agent time, recent tools, and edit targets. Esc returns to Processes |
+| Up / Down | Select an agent |
+| Enter | Inspect the selected session |
 | `c`, then Esc | Read its conversation, then return |
 | `s` | Jump to its terminal on macOS or Windows |
-| `1` / `2` / `3` / `4` | Jump to Processes / Overview / Usage / Recent |
-| Tab / Shift+Tab | Next / previous tab |
-| `/` in Recent | Search by title, project, provider, or session ID |
-| Enter / `R` on a recent session | Read its chat / resume it in a new terminal tab |
+| `1` / `2` / `3` / `4` | Processes / Overview / Usage / Recent |
 | `?` | Show all keyboard shortcuts |
-| `q` | Quit from a main view; your agents keep running |
+| `q` | Quit; your agents keep running |
 
-The dashboard is also mouse-native. Click tabs, provider chips, and session
-rows; double-click a row to jump to its terminal (or open the chat for a recent
-or past session); scroll the wheel to move through lists and chats; and
-right-click for a menu of that row's actions. Drag to select text, or
-double-click a token and hold the second press to extend by whole words; the
-text is copied to your clipboard on release (via `pbcopy`, `wl-copy`, `xclip`,
-or `xsel` when present, otherwise the terminal's OSC 52 clipboard sequence).
-Because Firekeeper captures the mouse, use Shift (Option in iTerm2) with a drag
-to get your terminal's own selection. Every mouse action has a keyboard
-equivalent, and nothing is sent anywhere.
-
-Terminal switching supports Ghostty 1.3+, Terminal.app, and iTerm2 on macOS.
-On Windows it raises the window, not the tab; Linux has no terminal switching.
-Scans run every two seconds. When no agents are running, Processes shows the
-10 most recent sessions from the last 30 days.
-
-Press **4** to open **Recent** even while agents are running.
-Browse up to 100 sessions across providers from the last 30 days, newest first.
-Press `/` to filter, Enter to keep the filter, and Esc to clear it.
-On either recent list, select with `↑↓`, press Enter to read the chat, or
-press `R` to resume in a new tab. In Rex, Firekeeper opens the tab in the
-same Rex session. On macOS it also supports Ghostty, iTerm2, and Terminal.app
-(which needs Accessibility permission). Other terminals show the resume command.
-
-If a running agent is missing from Processes, see the [missing-session checklist](https://firekeeper.ai/docs/troubleshooting/#missing-session).
-You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
+If a running agent is missing, see the
+[missing-session checklist](https://firekeeper.ai/docs/troubleshooting/#missing-session).
 
 ![Firekeeper Processes view — sessions across Claude, Codex, and Copilot](docs/firekeeper-tui.gif)
 
-## What you get
+## What you can do next
 
-- **Follow work across projects.** Processes groups each agent runtime with
-  its child processes and shows available state, model, directory, Git branch,
-  and tokens. Check which session needs attention without visiting every tab.
-- **Understand usage.** Overview summarizes local tokens and available
-  provider limits in cards with agent logos, paired on wide terminals;
-  Usage breaks history down by model and lets you open past
-  conversations. Both list only providers with local usage data, so agents
-  you don't use stay out of the way. See [what each provider reports](https://firekeeper.ai/docs/usage/).
-  In Usage's session list, `/` filters by title (sessions whose project or
-  branch match follow); add `project:NAME` to show one project, as in
-  `/project:firekeeper session` (quote names with spaces, repeat it for either
-  of two projects). `p` adds or removes the selected session's project (or
-  click a project in the projects panel), and `t` or `a`, or a click on the
-  TOKENS or AGO header, sorts by tokens or age; press again to reverse, a
-  third time for newest first. Esc clears the filter.
-- **Read without interrupting.** The chat view follows new prompts and replies
-  live, read-only. Return to the agent's own terminal to reply or approve work.
-  With `firekeeper-server` installed, `e` saves the session as a standalone
-  HTML page in `~/Downloads`; press `o` or click the notice to open it
-  ([details](docs/reference.md#exporting-a-session-as-html)).
-- **Take your history with you.** `firekeeper snapshot --json` prints discovered
-  sessions for scripts, and `firekeeper usage --json` prints quota windows with
-  reset times (Claude, Codex, Copilot AI credits) and Kimi's local totals; Gemini,
-  Cursor and OpenCode report no usage source. Near a 5-hour limit,
-  `firekeeper export --session ID [--provider P] [--format jsonl] [--json|--ndjson] [--no-text] [--since DUR]`
-  writes normalized transcript events locally. It never uploads
-  anything. `--no-text` omits `text` and `raw` for a structural view containing
-  roles, tool calls, models, token counts, and event order.
-  `firekeeper summary SESSION_ID [--provider P] [--json]` prints one session's
-  totals: prompts, turns (model responses), tool calls, agent time and tokens,
-  also split by model when it used several.
-  `firekeeper turns SESSION_ID [--provider P] --json` reports per-user-turn
-  timing, prompt character counts, tokens, running context tokens, peak
-  context size, tool calls and errors per tool, and model, without including
-  prompt text.
-  `fk stats [--since 7d] [--provider P|--all] [--project NAME] --json`
-  summarizes local context growth (peak context size), tool errors per tool,
-  reply timing, activity rhythm, and token totals; providers or sessions it
-  cannot read are skipped and listed in `notes`. It emits no prompt text and never uploads anything; token
-  totals are not billed-cost estimates.
-  `firekeeper window` breaks the window down by session, model and hour (`--json`,
-  or `--html FILE` for a standalone page; `--provider` picks the harness).
-  Add `--week` for the weekly window, broken down by day. Claude and Codex
-  windows end at the provider's own reset time and carry its `used_percent`;
-  other providers, and `--all` entries without a quota source, use a rolling
-  window. Token totals add `cache_read` and `cache_write` when the transcript
-  splits the cache.
-  `firekeeper recent [--json] [--limit N] [--since DUR] [--provider P] [--project NAME]`
-  lists recent sessions locally, newest first. It defaults to 10 sessions from
-  the last 30 days; durations use Go syntax (such as `24h` or `168h`), and
-  `--provider` can be repeated. Project names match exactly. Available model,
-  assistant turns, and token totals come from the full transcript and may be
-  incomplete. Its historical state is `ENDED`, not a live process check.
-  JSON output includes `schema_version`; array responses have a named top-level
-  collection. `snapshot`, `recent`, and `export` support `--ndjson`, and
-  `firekeeper <command> --schema` prints the output schema.
-  Transcript exports and server
-  reporting are separate, optional commands in the [reference](docs/reference.md#reporting).
+- **Follow work across projects.** Processes groups each agent with its
+  child processes. [How to work with Firekeeper](https://firekeeper.ai/docs/how-to-work/)
+  and [keyboard shortcuts](https://firekeeper.ai/docs/keyboard/).
+- **Understand usage.** Overview and Usage summarize local tokens and
+  available provider limits. [Understand usage](https://firekeeper.ai/docs/usage/).
+- **Browse past sessions.** Press `4` for Recent, `/` to search, Enter to
+  read a chat, `R` to resume.
+- **Script against local data.** `firekeeper snapshot --json`,
+  `firekeeper usage --json`, and the other read-only commands are listed
+  in [CLI commands](docs/cli.md).
+- **Show agent logos.** `firekeeper install-font` installs the optional
+  logo font. [Logos](docs/logos.md).
+- **Send sessions to a dashboard (optional).** Reporting is a separate
+  workflow. Start with `firekeeper backfill --all --dry-run`, which
+  uploads nothing. [Reporting](docs/reference.md#reporting).
 
-Usage history is available for Codex, Copilot CLI, Claude Code, and Kimi Code.
-Local token totals can be incomplete and are not an account-wide bill.
+## Privacy
 
-## Supported agents
+Plain `firekeeper` uploads no session data and starts no daemon. Usage
+lookups and release checks can contact the network: Codex limits go
+through your own Codex CLI, Copilot plan details go to GitHub when a
+token is available, Claude limits go to Anthropic when Claude Code is
+signed in, and release builds ask GitHub for the latest version.
+Uploading transcripts is opt-in, per agent, and only happens when you run
+`report`, `backfill`, or `daemon`. Redaction is best effort.
 
-| Agent | Live dashboard | Optional transcript upload |
-| --- | --- | --- |
-| Claude Code | Yes | Yes |
-| Codex | Yes | Yes |
-| GitHub Copilot CLI | Yes | Yes |
-| Kimi Code | Yes | Yes |
-| OpenCode | Yes | Yes |
-| Gemini CLI | Yes | Yes |
-| Cursor CLI | Yes | Yes |
-
-In Processes, Codex subagents (spawned threads and Guardian reviews) appear
-as `└─ sub` rows under the Codex session that owns them. Selecting a subagent
-row selects its runtime, so `s` switches to that runtime's terminal.
-The Recent tab, idle Processes list, and `firekeeper recent` omit these subagents.
-
-A Claude Code session that has subagents warns that its token total is likely
-low: background summary calls are not written to the transcript. The warning
-has no count. See the
-[reference](docs/reference.md#claude-code-subagent-undercount).
-
-Firekeeper recognizes each agent by its program, so helper commands such as
-`login` or `doctor`, and background servers with nothing to show, are not
-listed. A session that can't be linked to its session file is still listed,
-with a "not found" message. If a session you started doesn't appear at all,
-it was probably started through a launcher Firekeeper doesn't recognize yet:
-please open an issue with its command line (paths and ids scrubbed). See
-[how session discovery works](docs/reference.md#how-session-discovery-works).
-
-States describe the latest event Firekeeper can see, not ground truth, and
-agent CLIs can change their on-disk formats between releases. The
-[Providers and data page](https://firekeeper.ai/docs/config/providers/) lists exactly what is read
-for each one, and what each version needs.
-
-### Logos in the dashboard
-
-The dashboard can put each agent's logo before its name. The logos live in a
-small font that ships inside the binary. Install it once:
-
-```sh
-firekeeper install-font          # firekeeper install-font --remove to undo
-```
-
-That copies `FirekeeperIcons.ttf` into your user font folder (`~/Library/Fonts`
-on macOS, `~/.local/share/fonts` on Linux, or `$XDG_DATA_HOME/fonts` when that
-is an absolute path; a relative one is ignored). If you use Ghostty, it also adds one
-line to your Ghostty config that points only the logo codepoints at the font
-(`font-codepoint-map = U+E9A0-U+E9A6=FirekeeperIcons`), so your own font stays
-the main one; reload Ghostty (`Cmd+Shift+,`) and the logos appear. Pass
-`--no-terminal` to leave the config alone, and `--remove` undoes both. In
-iTerm2, set Profiles > Text > "Use a different font for non-ASCII text" to
-FirekeeperIcons yourself. Firekeeper never installs the font on its own, and
-updating Firekeeper does not install or change it. Run `install-font` again
-after an update to refresh the font.
-
-Until the font is installed the dashboard shows a plain `●` in its place.
-`FIREKEEPER_ICONS=font` forces the logos, `unicode` forces the dot, and `off`
-hides both. In iTerm2, a profile not set to use FirekeeperIcons for non-ASCII
-text gets a setup panel at startup that waits for you: change the setting, press
-`r` to check again (the panel also previews the logos), `enter` to continue, or
-`u` to use plain dots for that run. It is best effort; it reads the iTerm2
-preferences and writes nothing. Terminal.app has no fallback-font setting, so use `unicode` or
-`off` there, and Windows has no `install-font` yet. The logos are the
-trademarks of their owners; see `scripts/icon-font/NOTICE.md`.
-
-## Private by default
-
-- Plain `firekeeper` uploads no session data and starts no daemon. Provider
-  usage lookups and release checks can contact the network; the
-  [usage guide](https://firekeeper.ai/docs/usage/#network) names them.
-- Uploading is a separate set of commands that you run on purpose, and it is
-  opt-in per agent. `firekeeper report --dry-run` shows what would be sent
-  without opening a connection.
-- Every event is redacted on your machine before it leaves. Redaction is best
-  effort, not a guarantee. [What is uploaded and what is not
-  caught](docs/reference.md#what-is-uploaded-and-what-is-not-caught) says
-  what it misses.
-- A repository containing a `.firekeeper-ignore` file is never read.
-- `firekeeper telemetry enable` opts this machine into a loopback listener for Claude Code's own usage export. It does not start with the dashboard, it binds to 127.0.0.1 only, and it does not upload. The [research note](docs/research/otel-telemetry.md) has the details.
-- Whoever runs the server you upload to can read what you send. With a server
-  you run yourself, that is you.
-
-The code that reads your sessions is in this repository, so you can check all
-of this. [PRIVACY.md](PRIVACY.md) describes what the client reads, writes,
-and sends.
-
-## Send sessions to a server (optional)
-
-Already using the local dashboard? Reporting is a separate workflow for
-sending session metadata and full transcripts to a server you choose.
-Start with a local preview; this command uploads nothing:
-
-```sh
-firekeeper backfill --all --dry-run
-```
-
-Before enabling uploads, read the [reporting guide](docs/reference.md#reporting)
-for linking a machine, choosing providers, importing history, and installing
-the optional background reporter. Redaction is best effort, and the server
-operator can read what you send.
+Details: [PRIVACY.md](PRIVACY.md),
+[what contacts the network](https://firekeeper.ai/docs/usage/#network),
+and [what is uploaded](docs/reference.md#what-is-uploaded-and-what-is-not-caught).
 
 <a id="the-dashboard-server"></a>
-### Firekeeper Server and the web dashboard
+## Firekeeper Server and the web dashboard
 
-Firekeeper Server (`firekeeper-server`) is a separate commercial product from
-Lucky Daisy LLC that serves the web dashboard: browsing, searching, and
-charting reported sessions in a browser. It is not part of this repository or
-required by the terminal dashboard, which uses it only to render a session as
-HTML when you press `e` in the chat view (no license key, nothing uploaded).
-**Free local mode:** it is free to run for yourself on this machine, on
-loopback, for one user, without a license key. Remote or shared use of a
-self-hosted server needs a license. See the
-[Hosted dashboard](https://firekeeper.ai/docs/hosted/) if you would rather not
-run it yourself. `firekeeper login` with no `--server` links this machine to
-the Hosted dashboard; pass `--server URL` for a self-hosted server.
+The terminal dashboard does not need a server. Firekeeper Server
+(`firekeeper-server`) is a separate commercial product that serves the
+web dashboard. It is free to run for yourself on this machine, on
+loopback, for one user. Remote or shared use needs a license. See
+[Firekeeper Server](https://firekeeper.ai/docs/server/), the
+[Hosted dashboard](https://firekeeper.ai/docs/hosted/), and
+[server install from `serve`](docs/reference.md#installing-the-server-from-serve).
 
-Run `firekeeper serve` to launch it. <!-- TODO(#115): README and
-docs/reference.md have disagreed on whether `serve` in current release builds
-offers to download a missing server; confirm before stating it here. --> See
-[server installation, updates, and license configuration](docs/reference.md#installing-the-server-from-serve)
-or [server plans](https://firekeeper.ai/#pricing).
-
-The protocol is open. The reporter speaks the HTTP API in
-[docs/api.md](docs/api.md) and the event format in
-[docs/event.schema.json](docs/event.schema.json), so other tools can accept
-sessions too. The Go packages in [pkg/](pkg/README.md) (`event`, `redact`, and
-`contract`, which carries the schema and example API bodies with validators)
-are the stable, importable pieces of that contract.
+`firekeeper login` with no `--server` links this machine to the Hosted
+dashboard. Pass `--server URL` for a self-hosted server.
 
 ## Documentation
 
-- [Usage guides](https://firekeeper.ai/docs/): quick start, everyday workflows,
-  usage data, keyboard shortcuts, and troubleshooting
-- Licensed, opt-in:
-  [Firekeeper Menu Bar](https://firekeeper.ai/docs/menu-bar/),
-  [Hosted dashboard](https://firekeeper.ai/docs/hosted/), and
-  [Firekeeper Server](https://firekeeper.ai/docs/server/)
-- [Install and uninstall](https://firekeeper.ai/docs/install/)
-- [Reference](docs/reference.md): terminal dashboard, reporting, the daemon,
-  and configuration
+- [Docs index](docs/README.md) — every topic and where it lives
+- [Usage guides](https://firekeeper.ai/docs/) — quick start, workflows,
+  usage, shortcuts, troubleshooting
+- [Install](docs/install.md) · [CLI commands](docs/cli.md) ·
+  [Reference](docs/reference.md) · [Development](docs/development.md)
 - [HTTP API](docs/api.md) and [event schema](docs/event.schema.json)
 - [PRIVACY.md](PRIVACY.md)
 
 ## Status
 
-Firekeeper is an early-stage project. macOS is the main target, Linux is best
-effort, and Windows is supported but has had the least real-world use. Expect adapters and metadata handling
-to evolve as the agent CLIs change. Bug reports and requests for more agents
-are welcome as [issues](https://github.com/firekeeper-ai/firekeeper/issues).
+Firekeeper is an early-stage project. macOS is the main target, Linux is
+best effort, and Windows is supported but has had the least real-world
+use. Adapters and metadata handling evolve as the agent CLIs change. Bug
+reports and requests for more agents are welcome as
+[issues](https://github.com/firekeeper-ai/firekeeper/issues).
 
 ## License
 
