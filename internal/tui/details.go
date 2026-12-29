@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/firekeeper-ai/firekeeper/internal/turns"
@@ -42,35 +41,9 @@ func (a *sessionActivity) observe(e event.Event) {
 	}
 }
 
-// turnsLabel is the session's model responses, or a dash when its provider
-// does not record them.
-func turnsLabel(a turns.Activity) string {
-	n, ok := a.Turns()
-	if !ok {
-		return "—"
-	}
-	return strconv.Itoa(n)
-}
-
-// agentTimeLabel is the session's agent time, or a dash when its transcript
-// has no timestamps to measure it by.
-func agentTimeLabel(a turns.Activity) string {
-	d, ok := a.AgentTime()
-	switch {
-	case !ok:
-		return "—"
-	case d < time.Minute:
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	case d < time.Hour:
-		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%60)
-	default:
-		return fmt.Sprintf("%dh %02dm", int(d.Hours()), int(d.Minutes())%60)
-	}
-}
-
 // activitySummary is the one-line form shown on the chat view.
 func activitySummary(a turns.Activity) string {
-	return fmt.Sprintf("turns %s · tool calls %s · agent time %s", turnsLabel(a), strconv.Itoa(a.ToolCalls), agentTimeLabel(a))
+	return fmt.Sprintf("turns %s · tool calls %s · agent time %s", a.TurnsText(), strconv.Itoa(a.ToolCalls), a.AgentTimeText())
 }
 
 func (m model) detailLines(width int) []string {
@@ -116,9 +89,9 @@ func (m model) detailLines(width int) []string {
 	if !c.loadedAt.IsZero() {
 		heading("Activity")
 		field("Prompts", strconv.Itoa(c.counts.Prompts))
-		field("Turns", turnsLabel(c.counts))
+		field("Turns", c.counts.TurnsText())
 		field("Tool calls", strconv.Itoa(c.counts.ToolCalls))
-		field("Agent time", agentTimeLabel(c.counts))
+		field("Agent time", c.counts.AgentTimeText())
 	}
 	heading("Recent tools")
 	switch {

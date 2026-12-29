@@ -3,6 +3,7 @@ package turns
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"regexp"
 	"strconv"
@@ -52,6 +53,30 @@ func (a *Activity) Turns() (int, bool) { return a.responses, !a.noTurns }
 // result, without pauses over MaxPause. It is false when the transcript has
 // no prompt with a timestamp.
 func (a *Activity) AgentTime() (time.Duration, bool) { return a.agentTime, a.timed }
+
+// TurnsText is Turns for display, a dash when it is not known.
+func (a *Activity) TurnsText() string {
+	n, ok := a.Turns()
+	if !ok {
+		return "—"
+	}
+	return strconv.Itoa(n)
+}
+
+// AgentTimeText is AgentTime for display, a dash when it is not known.
+func (a *Activity) AgentTimeText() string {
+	d, ok := a.AgentTime()
+	switch {
+	case !ok:
+		return "—"
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%60)
+	default:
+		return fmt.Sprintf("%dh %02dm", int(d.Hours()), int(d.Minutes())%60)
+	}
+}
 
 // Clone returns a copy that can observe further events on its own.
 func (a Activity) Clone() Activity {

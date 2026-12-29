@@ -102,7 +102,7 @@ func TestUsageListsSubcommands(t *testing.T) {
 	var out bytes.Buffer
 	fs.SetOutput(&out)
 	PrintUsage(fs)
-	for _, want := range []string{"snapshot", "export", "turns", "stats", "report", "backfill", "serve", "daemon", "otel-listen", "otel-reconcile", "telemetry"} {
+	for _, want := range []string{"snapshot", "export", "summary", "turns", "stats", "report", "backfill", "serve", "daemon", "otel-listen", "otel-reconcile", "telemetry"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("usage missing %q:\n%s", want, out.String())
 		}
@@ -120,6 +120,7 @@ func TestSubcommandHelpListsFlags(t *testing.T) {
 		{"window", []string{"-provider", "-week", "-from", "-to"}},
 		{"export", []string{"-session", "-no-text"}},
 		{"turns", []string{"-provider", "-json"}},
+		{"summary", []string{"-provider", "-json"}},
 		{"report", []string{"-dry-run", "-since"}},
 		{"backfill", []string{"-limit", "-yes"}},
 	} {

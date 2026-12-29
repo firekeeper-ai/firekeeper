@@ -22,6 +22,7 @@ type subcommand struct {
 var subcommands = []subcommand{
 	{"snapshot", "print currently discovered sessions (--json, --ndjson)", runSnapshot},
 	{"export", "export local session events (--session, --json or --ndjson, --no-text)", runExport},
+	{"summary", "print one session's totals: prompts, turns, tool calls, agent time, tokens (SESSION_ID, --provider, --json)", runSummary},
 	{"turns", "print per-turn transcript metrics without prompt text (SESSION_ID, --provider, --json)", runTurns},
 	{"stats", "print local transcript insights without prompt text (--since, --provider or --all, --project, --json)", runStats},
 	{"report", "upload session metadata and redacted transcripts once", runReport},

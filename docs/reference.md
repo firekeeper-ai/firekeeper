@@ -380,6 +380,14 @@ Subagents count only when the agent logs them in the same transcript, and
 transcripts can be incomplete, so the counts can be low. A turn here is one
 model response; `firekeeper turns`, below, prints one entry per prompt.
 
+`firekeeper summary SESSION_ID [--provider P] [--json]` prints the same totals
+for a session on this machine, running or finished, with its model, times and
+tokens. `firekeeper recent` lists session ids. In the JSON, `turns` and
+`agent_seconds` are `null` when the transcript does not record them, and
+`tokens` has `input`, `output`, `cache_read` and `cache_write`. Tokens are the
+sum of what the transcript logs and are zero for Cursor CLI, which logs none.
+The title is printed, but no other transcript text. Nothing is uploaded.
+
 ### Per-turn transcript metrics
 
 `firekeeper turns SESSION_ID [--provider P] --json` reads the session's local
