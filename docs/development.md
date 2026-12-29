@@ -64,7 +64,7 @@ and uploads. Transcript reporting is an explicit set of subcommands.
 source is not in this repository.
 
 Treat provider data (`~/.codex`, `~/.copilot`, `~/.claude`,
-`~/.kimi-code`, OpenCode's database, `~/.gemini`, `~/.cursor`) as private
+`~/.kimi-code`, OpenCode's database, `~/.gemini`, `~/.cursor`, `~/.grok`) as private
 user data.
 
 ## Contributing

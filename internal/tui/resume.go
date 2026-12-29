@@ -43,6 +43,8 @@ func resumeArgs(provider transcript.Provider, id string) ([]string, error) {
 		return []string{"gemini", "--resume", id}, nil
 	case transcript.ProviderCursor:
 		return []string{"cursor-agent", "--resume", id}, nil
+	case transcript.ProviderGrok:
+		return []string{"grok", "--resume", id}, nil
 	default:
 		return nil, fmt.Errorf("resume is not supported for %s", provider)
 	}

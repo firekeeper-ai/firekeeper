@@ -118,7 +118,7 @@ func runInstallFont(args []string, stdout, stderr io.Writer) int {
 const fontSetupHelp = `
 Next, tell your terminal to use the font, then restart it:
   Ghostty   run firekeeper install-font again from Ghostty, or add
-            "font-codepoint-map = U+E9A0-U+E9A6=FirekeeperIcons" to its config
+            "font-codepoint-map = U+E9A0-U+E9A7=FirekeeperIcons" to its config
   iTerm2    Profiles > Text > "Use a different font for non-ASCII text"
   others    add FirekeeperIcons as a fallback or symbol font if the terminal has one
 Terminal.app cannot use a fallback font; set FIREKEEPER_ICONS=unicode there.

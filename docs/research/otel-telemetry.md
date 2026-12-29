@@ -278,7 +278,7 @@ token counts use GenAI semantic-convention attributes
 (`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, cache read, cache
 creation). Those are span attributes, not Claude's log event.
 
-Kimi, OpenCode, Gemini CLI, and Cursor CLI are out of scope for this
+Kimi, OpenCode, Gemini CLI, Cursor CLI, and Grok Build are out of scope for this
 experiment. A future receiver would be a separate decoder per product, not a
 reuse of the `api_request` allowlist.
 

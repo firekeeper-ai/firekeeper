@@ -34,6 +34,7 @@ import (
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/copilot"
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/cursor"
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/gemini"
+	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/grok"
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/kimi"
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/opencode"
 )

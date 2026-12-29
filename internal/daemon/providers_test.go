@@ -12,7 +12,7 @@ import (
 )
 
 func TestDetectProviders(t *testing.T) {
-	all := []transcript.Provider{transcript.ProviderCodex, transcript.ProviderCopilot, transcript.ProviderKimi, transcript.ProviderClaude, transcript.ProviderOpenCode, transcript.ProviderGemini, transcript.ProviderCursor}
+	all := []transcript.Provider{transcript.ProviderCodex, transcript.ProviderCopilot, transcript.ProviderKimi, transcript.ProviderClaude, transcript.ProviderOpenCode, transcript.ProviderGemini, transcript.ProviderCursor, transcript.ProviderGrok}
 	for _, scenario := range []string{"none", "directories", "executables", "override", "missing override", "file", "relative override"} {
 		t.Run(scenario, func(t *testing.T) {
 			home := t.TempDir()
@@ -27,16 +27,16 @@ func TestDetectProviders(t *testing.T) {
 			}
 			switch scenario {
 			case "directories":
-				for _, name := range []string{".codex", ".copilot", ".claude", ".kimi-code", filepath.Join(".local", "share", "opencode"), ".gemini", ".cursor"} {
+				for _, name := range []string{".codex", ".copilot", ".claude", ".kimi-code", filepath.Join(".local", "share", "opencode"), ".gemini", ".cursor", ".grok"} {
 					mkdir(filepath.Join(home, name))
 				}
 				want = all
 			case "executables":
-				commands = map[string]bool{"codex": true, "copilot": true, "claude": true, "kimi": true, "opencode": true, "gemini": true, "cursor-agent": true}
+				commands = map[string]bool{"codex": true, "copilot": true, "claude": true, "kimi": true, "opencode": true, "gemini": true, "cursor-agent": true, "grok": true}
 				mkdir(filepath.Join(home, ".codex"))
 				want = all
 			case "override":
-				for _, key := range []string{"CODEX_HOME", "COPILOT_HOME", "KIMI_CODE_HOME", "CLAUDE_CONFIG_DIR", "CURSOR_CONFIG_DIR"} {
+				for _, key := range []string{"CODEX_HOME", "COPILOT_HOME", "KIMI_CODE_HOME", "CLAUDE_CONFIG_DIR", "CURSOR_CONFIG_DIR", "GROK_HOME"} {
 					env[key] = filepath.Join(home, key)
 					mkdir(env[key])
 				}

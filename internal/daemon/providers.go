@@ -34,6 +34,7 @@ func DetectProviders(home string, getenv func(string) string, lookPath func(stri
 		{transcript.ProviderOpenCode, "opencode"},
 		{transcript.ProviderGemini, "gemini"},
 		{transcript.ProviderCursor, "cursor-agent"},
+		{transcript.ProviderGrok, "grok"},
 	} {
 		path, kind, err := dirs.DataPath(candidate.provider)
 		if errors.Is(err, providerdir.ErrRelativeOverride) {

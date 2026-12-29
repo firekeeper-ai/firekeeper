@@ -31,8 +31,8 @@ func TestBuildUsageReport(t *testing.T) {
 
 	t.Run("happy", func(t *testing.T) {
 		r := buildUsageReport(now, usageSources{codex: codex, limits: limits, limitsOn: true})
-		if len(r.Providers) != 7 {
-			t.Fatalf("providers = %d, want 7", len(r.Providers))
+		if len(r.Providers) != 8 {
+			t.Fatalf("providers = %d, want 8", len(r.Providers))
 		}
 		claude, cx := r.Providers[0], r.Providers[1]
 		if claude.Status != usageStatusOK || claude.Plan != "max" || len(claude.Windows) != 2 {

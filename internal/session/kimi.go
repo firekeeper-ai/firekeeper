@@ -15,10 +15,6 @@ import (
 	"github.com/firekeeper-ai/firekeeper/pkg/event"
 )
 
-// kimiTolerance allows for ps reporting elapsed time in whole seconds and
-// for the gap between a process starting and Kimi Code writing its session.
-const kimiTolerance = 5 * time.Second
-
 // kimiNow is the clock Kimi linking compares process start times with.
 // Tests replace it.
 var kimiNow = time.Now
@@ -26,16 +22,8 @@ var kimiNow = time.Now
 // enrichKimiSessions links Kimi Code session groups by working directory
 // (a guess; Kimi Code keeps no session file open that Firekeeper reads yet).
 // Servers (acp, web) get nothing without evidence (invariant 8); tools never
-// reach Link. Within a directory each session is claimed once:
-//   - kimi -c links the newest session that existed when the process started,
-//     Kimi's documented rule for --continue, even if it was last updated
-//     before then;
-//   - plain kimi and kimi -p link only a session updated after the process
-//     started, newest process first, so a week-old session isn't shown as
-//     ACTIVE; a process whose start time can't be read is left unlinked.
-//
-// -c processes are placed first, so a newer plain kimi in the same
-// directory isn't handed the session -c resumed.
+// reach Link. claimSessions has the rules within a directory; kimi -c resumes
+// the newest session there, Kimi's documented rule for --continue.
 func (d *discoverer) enrichKimiSessions(groups []ProcessGroup) error {
 	var pids []string
 	for _, group := range groups {
@@ -67,13 +55,7 @@ func (d *discoverer) enrichKimiSessions(groups []ProcessGroup) error {
 		return err
 	}
 	now := kimiNow()
-	type runtime struct {
-		index     int
-		started   time.Time
-		known     bool
-		continue_ bool
-	}
-	perDir := make(map[string][]runtime)
+	perDir := make(map[string][]claimant)
 	for index := range groups {
 		group := groups[index]
 		if group.Provider != event.ProviderKimi || group.Role != RoleSession {
@@ -84,41 +66,21 @@ func (d *discoverer) enrichKimiSessions(groups []ProcessGroup) error {
 			continue
 		}
 		elapsed, known := parseElapsed(group.Root.Elapsed)
-		perDir[dir] = append(perDir[dir], runtime{
-			index:     index,
-			started:   now.Add(-elapsed),
-			known:     known,
-			continue_: hasFlag(group.Root.Invocation.Rest, kimiSignature.flags, "-c", "--continue"),
+		perDir[dir] = append(perDir[dir], claimant{
+			index:   index,
+			started: now.Add(-elapsed),
+			known:   known,
+			resumes: hasFlag(group.Root.Invocation.Rest, kimiSignature.flags, "-c", "--continue"),
 		})
 	}
-	for dir, runtimes := range perDir {
-		sort.SliceStable(runtimes, func(i, j int) bool {
-			if runtimes[i].continue_ != runtimes[j].continue_ {
-				return runtimes[i].continue_
-			}
-			return runtimes[i].started.After(runtimes[j].started)
-		})
+	for dir, processes := range perDir {
 		candidates := byDir[dir] // newest first
-		claimed := make(map[string]bool)
-		for _, rt := range runtimes {
-			if !rt.known {
-				continue
-			}
-			for _, candidate := range candidates {
-				if claimed[candidate.Path] {
-					continue
-				}
-				if rt.continue_ {
-					if candidate.CreatedAt.After(rt.started.Add(kimiTolerance)) {
-						continue // created after this process started
-					}
-				} else if candidate.UpdatedAt.Before(rt.started.Add(-kimiTolerance)) {
-					continue // not touched since this process started
-				}
-				claimed[candidate.Path] = true
-				groups[rt.index].Sessions = []Info{d.kimiInfo(candidate)}
-				break
-			}
+		sessions := make([]claimable, len(candidates))
+		for i, c := range candidates {
+			sessions[i] = claimable{created: c.CreatedAt, updated: c.UpdatedAt}
+		}
+		for index, i := range claimSessions(processes, sessions) {
+			groups[index].Sessions = []Info{d.kimiInfo(candidates[i])}
 		}
 	}
 	return nil
@@ -266,7 +228,7 @@ func (s *KimiSessionState) UnmarshalJSON(body []byte) error {
 func kimiTime(raw json.RawMessage) time.Time {
 	var ms float64
 	if json.Unmarshal(raw, &ms) == nil {
-		if ms <= 0 || math.IsInf(ms, 0) || math.IsNaN(ms) || ms > maxKimiMillis {
+		if ms <= 0 || math.IsInf(ms, 0) || math.IsNaN(ms) || ms > maxUnixMillis {
 			return time.Time{}
 		}
 		return time.UnixMilli(int64(ms)).UTC()
@@ -280,5 +242,5 @@ func kimiTime(raw json.RawMessage) time.Time {
 	return time.Time{}
 }
 
-// maxKimiMillis bounds timestamps to year 9999 so bad input cannot overflow.
-const maxKimiMillis = 253402300799999
+// maxUnixMillis bounds timestamps to year 9999 so bad input cannot overflow.
+const maxUnixMillis = 253402300799999

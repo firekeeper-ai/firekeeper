@@ -4,8 +4,8 @@
 [`@lobehub/icons-static-svg`](https://github.com/lobehub/lobe-icons) version
 1.101.0 (MIT licensed, Copyright (c) 2023 LobeHub; `copilot.svg` is that
 package's `githubcopilot.svg`). The marks themselves are trademarks of Anthropic,
-OpenAI, GitHub, Anysphere (Cursor), Google, Moonshot AI (Kimi) and the OpenCode
-project. They are used here only to identify those tools in Firekeeper's
+OpenAI, GitHub, Anysphere (Cursor), Google, Moonshot AI (Kimi), xAI (Grok) and the
+OpenCode project. They are used here only to identify those tools in Firekeeper's
 dashboard, and are not covered by Firekeeper's license.
 
 The built font is committed at `internal/iconfont/FirekeeperIcons.ttf` and
@@ -14,7 +14,7 @@ request. Rebuild and verify it from this directory with
 `npm ci --ignore-scripts && npm run build`. The lockfile pins package
 integrities, and the build works without running dependency install scripts.
 
-Codepoints (private use area, U+E9A0 to U+E9A6) are listed in `build.mjs` and
+Codepoints (private use area, U+E9A0 to U+E9A7) are listed in `build.mjs` and
 must match `toolFontIcons` in `internal/tui/icons.go`.
 
 ## License of the SVG files

@@ -275,6 +275,37 @@ var cursorSignature = signature{
 		"help", "create-chat", "install-shell-integration", "uninstall-shell-integration"),
 }
 
+// grokSignature comes from the --help output of Grok Build 1.0.122. daemon
+// and agent-host are the 2.x release's background processes (ASSUMED: that
+// build couldn't be run here).
+var grokSignature = signature{
+	// The 2.x installer also puts grok on PATH as agent, for scripts that
+	// call Cursor CLI.
+	programs:     set("grok", "grok.exe", "grok-native", "grok-native.exe", "agent", "agent.exe"),
+	interpreters: nodeInterpreters,
+	script:       func(path string) bool { return strings.Contains(path, "/@xai-official/grok/") },
+	excluded:     func(inv invocation) bool { return inAppBundle(inv) || isOtherAgentProgram(inv) },
+	flags: flagSpec{
+		value: set("--add-dir", "--agent", "--agents", "--allow", "--allowedTools", "--allowed-tools", "--cwd",
+			"--debug-file", "--deny", "--disallowedTools", "--disallowed-tools", "--json-schema", "--leader-socket",
+			"-m", "--model", "--max-turns", "--output-format", "--permission-mode", "--prompt-file", "--prompt-json",
+			"--reasoning-effort", "--effort", "--rules", "-s", "--session-id", "--sandbox", "--system-prompt",
+			"--system-prompt-file", "--system-prompt-override", "--tools", "--worktree-ref", "--ref"),
+		optional: set("-r", "--resume", "--fork", "-p", "--single", "-w", "--worktree"),
+		boolean: set("--always-approve", "-c", "--continue", "--debug", "--disable-web-search", "--fork-session",
+			"--fullscreen", "-h", "--help", "--include-partial-messages", "--memory-flush", "--minimal",
+			"--no-alt-screen", "--no-memory", "--no-plan", "--no-subagents", "--oauth", "--restore-code",
+			"-v", "--version", "--verbatim"),
+	},
+	roles: mergeRoles(
+		roleMap(RoleSession, "dashboard"),
+		roleMap(RoleServer, "agent", "worker", "daemon", "agent-host"),
+		roleMap(RoleTool, "clone", "completions", "doctor", "du", "disk-usage", "export", "help", "inspect",
+			"leader", "login", "logout", "mcp", "memory", "models", "plugin", "sessions", "setup", "trace",
+			"update", "usage", "version", "v", "whoami", "worktree", "wrap"),
+	),
+}
+
 var openCodeSignature = signature{
 	programs:     set("opencode", "opencode.exe"),
 	interpreters: nodeInterpreters,

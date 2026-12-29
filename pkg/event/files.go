@@ -34,6 +34,9 @@ import (
 //   - gemini: toolCalls of model messages named replace or write_file
 //     (args.file_path). Gemini CLI writes a message again as it gains tool
 //     calls, so later copies repeat paths an earlier event already listed.
+//   - grok: tool_call updates of the 1.x log and tool-call parts of the 2.x
+//     store named search_replace, StrReplace, Edit, write or Write
+//     (file_path or path).
 func TouchedFiles(e Event) []string {
 	if len(e.Raw) == 0 {
 		return nil
@@ -52,6 +55,8 @@ func TouchedFiles(e Event) []string {
 		paths = kimiFiles(e.Raw)
 	case ProviderGemini:
 		paths = geminiFiles(e.Raw)
+	case ProviderGrok:
+		paths = grokFiles(e.Raw)
 	}
 	return dedupe(paths)
 }
@@ -369,4 +374,69 @@ func geminiFiles(raw json.RawMessage) []string {
 		}
 	}
 	return out
+}
+
+var grokEditTools = map[string]bool{"search_replace": true, "StrReplace": true, "Edit": true, "write": true, "Write": true}
+
+func grokFiles(raw json.RawMessage) []string {
+	if !bytes.Contains(raw, []byte(`"tool_call"`)) && !bytes.Contains(raw, []byte(`"tool-call"`)) {
+		return nil
+	}
+	var rec struct {
+		Params struct {
+			Update struct {
+				Type  string          `json:"sessionUpdate"`
+				Title string          `json:"title"`
+				Input json.RawMessage `json:"rawInput"`
+				Meta  struct {
+					Tool struct {
+						Name string `json:"name"`
+					} `json:"x.ai/tool"`
+				} `json:"_meta"`
+			} `json:"update"`
+		} `json:"params"`
+		Role    string          `json:"role"`
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(raw, &rec) != nil {
+		return nil
+	}
+	if update := rec.Params.Update; update.Type == "tool_call" {
+		name := update.Meta.Tool.Name
+		if name == "" {
+			name = update.Title
+		}
+		return grokCallFiles(name, update.Input)
+	}
+	if rec.Role != "assistant" {
+		return nil
+	}
+	var parts []struct {
+		Type string          `json:"type"`
+		Name string          `json:"toolName"`
+		Args json.RawMessage `json:"args"`
+	}
+	if json.Unmarshal(rec.Content, &parts) != nil {
+		return nil // string content has no tool calls
+	}
+	var out []string
+	for _, part := range parts {
+		if part.Type == "tool-call" {
+			out = append(out, grokCallFiles(part.Name, part.Args)...)
+		}
+	}
+	return out
+}
+
+func grokCallFiles(name string, input json.RawMessage) []string {
+	var args map[string]json.RawMessage
+	if !grokEditTools[name] || json.Unmarshal(input, &args) != nil {
+		return nil
+	}
+	for _, key := range []string{"file_path", "path"} {
+		if p := jsonString(args[key]); p != "" {
+			return []string{p}
+		}
+	}
+	return nil
 }

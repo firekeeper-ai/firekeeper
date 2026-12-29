@@ -8,16 +8,18 @@ import (
 	"strings"
 )
 
-// The logo glyphs sit at U+E9A0 to U+E9A6; scripts/icon-font/build.mjs
+// The logo glyphs sit at U+E9A0 to U+E9A7; scripts/icon-font/build.mjs
 // assigns them.
 const (
 	FirstCodepoint = 0xE9A0
-	LastCodepoint  = 0xE9A6
+	LastCodepoint  = 0xE9A7
 )
 
 const (
 	ghosttyMarker = "# Firekeeper logo font (firekeeper install-font --remove undoes this)"
-	ghosttyLine   = "font-codepoint-map = U+E9A0-U+E9A6=FirekeeperIcons"
+	ghosttyLine   = "font-codepoint-map = U+E9A0-U+E9A7=FirekeeperIcons"
+	// ghosttyOldLine is what releases before the Grok Build logo wrote.
+	ghosttyOldLine = "font-codepoint-map = U+E9A0-U+E9A6=FirekeeperIcons"
 )
 
 // GhosttyConfigPath returns the Ghostty config file to edit. Ghostty reads
@@ -49,7 +51,9 @@ func GhosttyConfigPath(goos, home, xdgConfig string, exists func(string) bool) s
 // It maps only those codepoints, so the user's own font stays the main one,
 // and appends to the file so a symlinked or hand-written config is kept. A
 // config that already has the mapping line, ours or the user's own copy, is
-// left alone. It reports whether the file changed.
+// left alone. A line an older release added stays: its range is part of the
+// new one, and UnconfigureGhostty removes both. It reports whether the file
+// changed.
 func ConfigureGhostty(path string) (bool, error) {
 	existing, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
@@ -121,7 +125,7 @@ func removeGhosttyBlocks(config string) (string, bool) {
 	kept := make([]string, 0, len(lines))
 	changed := false
 	for i := 0; i < len(lines); i++ {
-		if i+1 < len(lines) && lineText(lines[i]) == ghosttyMarker && lineText(lines[i+1]) == ghosttyLine {
+		if i+1 < len(lines) && lineText(lines[i]) == ghosttyMarker && isGhosttyLine(lineText(lines[i+1])) {
 			if n := len(kept); n > 0 && lineText(kept[n-1]) == "" && strings.HasSuffix(kept[n-1], "\n") {
 				kept = kept[:n-1]
 			}
@@ -133,6 +137,8 @@ func removeGhosttyBlocks(config string) (string, bool) {
 	}
 	return strings.Join(kept, ""), changed
 }
+
+func isGhosttyLine(line string) bool { return line == ghosttyLine || line == ghosttyOldLine }
 
 // lineText is line without its \n or \r\n ending.
 func lineText(line string) string {

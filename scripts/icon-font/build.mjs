@@ -17,6 +17,7 @@ const codepoints = {
   gemini: 0xe9a4,
   kimi: 0xe9a5,
   opencode: 0xe9a6,
+  grok: 0xe9a7,
 };
 
 mkdirSync(path.join(here, "dist"), { recursive: true });

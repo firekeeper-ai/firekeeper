@@ -152,6 +152,20 @@ var signatureCorpus = []struct {
 	{line: "/Library/Caches/github-copilot-sdk/cli/1.0.0/copilot --stdio"},
 	{args: []string{"/Applications/GitHub Copilot.app/Contents/Resources/copilot", "--server"}},
 
+	// Grok Build. Its 2.x installer also puts it on PATH as agent, a name too
+	// common to accept from elsewhere.
+	{line: "grok", provider: event.ProviderGrok, role: RoleSession},
+	{line: "grok -m grok-4.5 -p hello", provider: event.ProviderGrok, role: RoleSession},
+	{line: "/home/u/.grok/bin/grok --resume " + sessionUUID, provider: event.ProviderGrok, role: RoleSession},
+	{line: "node /usr/local/lib/node_modules/@xai-official/grok/bin/grok", provider: event.ProviderGrok, role: RoleSession},
+	{line: `C:\Users\me\.grok\bin\grok.exe`, provider: event.ProviderGrok, role: RoleSession},
+	{line: "/home/u/.grok/bin/agent", provider: event.ProviderGrok, role: RoleSession},
+	{line: "grok agent leader --socket x", provider: event.ProviderGrok, role: RoleServer},
+	{line: "grok mcp list", provider: event.ProviderGrok, role: RoleTool},
+	{line: "/usr/bin/agent --port 80"},
+	{line: "node server.js grok"},
+	{line: "vim grok.md"},
+
 	// Nothing else.
 	{line: "/bin/zsh"},
 	{line: `C:\Windows\explorer.exe`},
@@ -249,6 +263,8 @@ func TestSessionIDPerAdapter(t *testing.T) {
 		{adapter: copilotAdapter{}, line: "copilot --resume=" + sessionUUID, want: sessionUUID},
 		{adapter: geminiAdapter{}, line: "gemini --resume " + sessionUUID, want: sessionUUID},
 		{adapter: cursorAdapter{}, line: "cursor-agent --resume " + sessionUUID, want: sessionUUID},
+		{adapter: grokAdapter{}, line: "grok --resume " + sessionUUID, want: sessionUUID},
+		{adapter: grokAdapter{}, line: "grok -s " + sessionUUID + " -p hi", want: sessionUUID},
 		// Error path: not a UUID (a Codex session name), no id, another
 		// flag's value, forks, a non-session role, look-alikes.
 		{adapter: codexAdapter{}, line: "codex resume my-session-name"},
@@ -276,6 +292,9 @@ func TestSessionIDPerAdapter(t *testing.T) {
 		{adapter: geminiAdapter{}, line: "gemini --resume latest"},
 		{adapter: cursorAdapter{}, line: "cursor-agent --resume"},
 		{adapter: copilotAdapter{}, line: "copilot --resume=not-a-uuid"},
+		{adapter: grokAdapter{}, line: "grok --resume my-title"},
+		{adapter: grokAdapter{}, line: "grok --resume " + sessionUUID + " --fork-session"},
+		{adapter: grokAdapter{}, line: "grok agent leader --resume " + sessionUUID},
 		// Another provider's command line is never this adapter's session.
 		{adapter: claudeAdapter{}, line: "codex resume " + sessionUUID},
 		{adapter: codexAdapter{}, line: "claude --resume " + sessionUUID},
@@ -293,7 +312,7 @@ func FuzzSessionID(f *testing.F) {
 	for _, seed := range []string{
 		"codex resume " + sessionUUID, "codex exec resume " + otherUUID, "claude --resume " + sessionUUID,
 		"opencode -s ses_abc", "copilot --resume=" + sessionUUID, "gemini --session-id abc_1",
-		"cursor-agent --resume " + sessionUUID, "kimi -S " + sessionUUID, "codex fork " + sessionUUID,
+		"cursor-agent --resume " + sessionUUID, "kimi -S " + sessionUUID, "grok -r " + sessionUUID, "codex fork " + sessionUUID,
 	} {
 		f.Add(seed)
 	}
@@ -302,6 +321,7 @@ func FuzzSessionID(f *testing.F) {
 		event.ProviderClaude:   standalone().validUUID,
 		event.ProviderCopilot:  standalone().validUUID,
 		event.ProviderCursor:   standalone().validUUID,
+		event.ProviderGrok:     standalone().validUUID,
 		event.ProviderOpenCode: ValidOpenCodeSessionID,
 		event.ProviderGemini:   func(id string) bool { return ValidGeminiSessionID(id) },
 		event.ProviderKimi:     func(string) bool { return false },

@@ -25,7 +25,7 @@
 <meta name="twitter:description" content="See which agents need attention, read their replies, and check token usage. The terminal dashboard is free and open source with no account, server, or agent wrappers. Firekeeper Menu Bar and the web dashboard are licensed, opt-in.">
 <meta name="twitter:image" content="https://firekeeper.ai/og.png">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Firekeeper","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","url":"https://firekeeper.ai/","description":"The Firekeeper CLI is a free, open-source terminal dashboard for monitoring local coding agents, reading conversations, and checking token usage. Works with Claude Code, Codex, Copilot CLI, Cursor CLI, Gemini CLI, OpenCode, and Kimi Code.","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Firekeeper","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","url":"https://firekeeper.ai/","description":"The Firekeeper CLI is a free, open-source terminal dashboard for monitoring local coding agents, reading conversations, and checking token usage. Works with Claude Code, Codex, Copilot CLI, Cursor CLI, Gemini CLI, OpenCode, Kimi Code, and Grok Build.","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/JetBrainsMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
@@ -239,13 +239,13 @@
     <h2>How it works</h2>
     <p class="lede">Keep launching agents the way you already do. Firekeeper watches them; it does not wrap them. Start with the free terminal dashboard.</p>
     <ol class="steps" style="margin-top:28px">
-      <li><h3><span class="dot active"></span>Start agents as usual</h3><p>Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, or Cursor CLI, with their normal commands and sign-in.</p></li>
+      <li><h3><span class="dot active"></span>Start agents as usual</h3><p>Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode, Gemini CLI, Cursor CLI, or Grok Build, with their normal commands and sign-in.</p></li>
       <li><h3><kbd>firekeeper</kbd> Open the terminal dashboard beside them</h3><p>In another terminal, from any directory, run <code>firekeeper</code>. Sessions show up within a couple of seconds.</p></li>
       <li><h3><kbd>c</kbd> Read the reply, then jump back</h3><p>Press <kbd>c</kbd> to follow the conversation live. Press <kbd>s</kbd> to focus that agent's terminal (Ghostty, Terminal.app, and iTerm2 on macOS; on Windows the window is raised and you pick the tab). Reply and approve tool calls in the agent's own terminal.</p></li>
     </ol>
     <p class="fine">The same sessions can also appear in two licensed views: <b>Firekeeper Menu Bar</b> on macOS, and the <b>web dashboard</b> in a browser (free local mode, self-hosted Firekeeper Server, or the Hosted dashboard). Neither is required to use the terminal dashboard.</p>
     <ul class="agents" aria-label="Supported agent CLIs">
-      <li>Works with</li><li>Claude Code</li><li>Codex</li><li>GitHub Copilot CLI</li><li>Cursor CLI</li><li>Gemini CLI</li><li>OpenCode</li><li>Kimi Code</li>
+      <li>Works with</li><li>Claude Code</li><li>Codex</li><li>GitHub Copilot CLI</li><li>Cursor CLI</li><li>Gemini CLI</li><li>OpenCode</li><li>Kimi Code</li><li>Grok Build</li>
     </ul>
   </section>
 
@@ -348,7 +348,7 @@
   <!-- PROVIDERS -->
   <section class="section" id="providers">
     <div class="feature-head">
-      <div><h2>Seven agents, one view</h2></div>
+      <div><h2>Eight agents, one view</h2></div>
       <div><p>Process discovery works without any integration. Each provider also has an adapter that reads its local session data, read-only.</p></div>
     </div>
     <div class="table-wrap">
@@ -362,6 +362,7 @@
           <tr><td>OpenCode</td><td class="y">Yes</td><td class="y">Yes</td><td>No</td><td class="y">Yes</td></tr>
           <tr><td>Gemini CLI</td><td class="y">Yes</td><td>Yes, no Needs input</td><td>No</td><td class="y">Yes</td></tr>
           <tr><td>Cursor CLI</td><td class="y">Yes</td><td>Yes, no Needs input</td><td>No</td><td>Yes, no timestamps or tokens</td></tr>
+          <tr><td>Grok Build</td><td class="y">Yes</td><td class="y">Yes, no Needs input for 2.x</td><td>No</td><td class="y">Yes</td></tr>
         </tbody>
       </table>
     </div>

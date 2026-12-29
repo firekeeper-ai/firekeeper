@@ -216,6 +216,30 @@ func (a *Activity) response(e transcript.Event) {
 		if transcript.TotalTokens(e.Tokens) > 0 {
 			a.responses++
 		}
+	case transcript.ProviderGrok:
+		// The 1.x log counts a prompt's model calls in the record that ends
+		// it; the 2.x store holds one record per reply.
+		var rec struct {
+			Role   string `json:"role"`
+			Params struct {
+				Update struct {
+					Type  string `json:"sessionUpdate"`
+					Usage struct {
+						Turns int `json:"numTurns"`
+						Calls int `json:"modelCalls"`
+					} `json:"usage"`
+				} `json:"update"`
+			} `json:"params"`
+		}
+		if json.Unmarshal(e.Raw, &rec) != nil {
+			return
+		}
+		if update := rec.Params.Update; update.Type == "turn_completed" {
+			// modelCalls counts subagents too, so it is the fallback.
+			a.responses += max(cmp.Or(update.Usage.Turns, update.Usage.Calls), 0)
+		} else if rec.Role == "assistant" {
+			a.responses++
+		}
 	default:
 		a.noTurns = true
 	}
@@ -315,6 +339,15 @@ func (a *Activity) toolCalls(e transcript.Event) int {
 			}
 		}
 		return n
+	case transcript.ProviderGrok:
+		// One record per call in the 1.x log; the 2.x store has a list.
+		var rec struct {
+			Role    string          `json:"role"`
+			Content json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(e.Raw, &rec) == nil && rec.Role == "assistant" {
+			n = countTypes(rec.Content, "tool-call")
+		}
 	case transcript.ProviderCodex, transcript.ProviderCopilot:
 		return fallback // one record per call
 	}

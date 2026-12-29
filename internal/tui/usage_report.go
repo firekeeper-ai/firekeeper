@@ -54,7 +54,7 @@ type ProviderUsageReport struct {
 // UsageReport is the output of `firekeeper usage --json`: provider quota
 // windows and when they reset. Every supported provider appears. Claude, Codex
 // and Copilot report quota; Kimi reports local history totals only; Gemini,
-// Cursor and OpenCode have no supported source and say so (status no_quota).
+// Cursor, OpenCode and Grok Build have no supported source and say so (status no_quota).
 type UsageReport struct {
 	GeneratedAt time.Time             `json:"generated_at"`
 	Providers   []ProviderUsageReport `json:"providers"`
@@ -128,6 +128,7 @@ func buildUsageReport(now time.Time, src usageSources) UsageReport {
 			noQuotaReport("gemini", "Gemini CLI"),
 			noQuotaReport("cursor", "Cursor CLI"),
 			noQuotaReport("opencode", "OpenCode"),
+			noQuotaReport("grok", "Grok Build"),
 		},
 	}
 }

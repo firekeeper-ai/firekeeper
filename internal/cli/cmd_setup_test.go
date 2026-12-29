@@ -71,7 +71,7 @@ func TestFirstRunSetup(t *testing.T) {
 		t.Fatal("second launch should skip setup", err)
 	}
 	keys = []tea.KeyMsg{key(tea.KeySpace), key(tea.KeyDown), key(tea.KeyDown), key(tea.KeySpace), key(tea.KeyDown), key(tea.KeySpace)}
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 5; i++ {
 		keys = append(keys, key(tea.KeyDown))
 	}
 	keys = append(keys, key(tea.KeyEnter), tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("1m")}, key(tea.KeyCtrlS))

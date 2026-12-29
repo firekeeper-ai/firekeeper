@@ -8,7 +8,7 @@
 See which agents are working or need attention, read their latest replies,
 and check token usage without hunting through terminal tabs. Firekeeper
 discovers **Claude Code, Codex, GitHub Copilot CLI, Kimi Code, OpenCode,
-Gemini CLI, and Cursor CLI** running on your machine.
+Gemini CLI, Cursor CLI, and Grok Build** running on your machine.
 
 The CLI and terminal dashboard are free and open source (Apache 2.0). You
 do not need a Firekeeper account, a server, or agent wrappers. Launch your

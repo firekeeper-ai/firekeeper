@@ -81,7 +81,7 @@ func TestInstallFontConfiguresGhostty(t *testing.T) {
 	if code := runInstallFont(nil, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	if got, _ := os.ReadFile(config); !strings.Contains(string(got), "font-codepoint-map = U+E9A0-U+E9A6=FirekeeperIcons") {
+	if got, _ := os.ReadFile(config); !strings.Contains(string(got), "font-codepoint-map = U+E9A0-U+E9A7=FirekeeperIcons") {
 		t.Fatalf("config = %q", got)
 	}
 	if !strings.Contains(stdout.String(), "Reload Ghostty") {

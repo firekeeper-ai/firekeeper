@@ -66,7 +66,7 @@ containing roles, tool calls, models, token counts, and event order.
   -no-text
     	omit text and raw fields
   -provider string
-    	provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor)
+    	provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor, grok)
   -session string
     	provider-native session id
   -since duration
@@ -81,7 +81,7 @@ containing roles, tool calls, models, token counts, and event order.
   -json
     	print the totals as JSON
   -provider string
-    	provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor)
+    	provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor, grok)
 ```
 
 See [session activity](reference.md#session-activity).
@@ -92,7 +92,7 @@ See [session activity](reference.md#session-activity).
   -json
     	print per-turn metrics as JSON
   -provider string
-    	provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor)
+    	provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor, grok)
 ```
 
 See [per-turn transcript metrics](reference.md#per-turn-transcript-metrics).
@@ -123,8 +123,8 @@ totals are not billed-cost estimates.
 ```
 
 Prints quota windows with reset times for Claude, Codex, and Copilot AI
-credits, and Kimi's local totals. Gemini, Cursor, and OpenCode report no
-usage source.
+credits, and Kimi's local totals. Gemini, Cursor, OpenCode, and Grok Build
+report no usage source.
 
 ### `recent`
 
@@ -228,7 +228,7 @@ sent without opening a connection. Full workflow:
 | `serve` | Run the dashboard server (separate `firekeeper-server` binary) |
 
 Provider names are `codex`, `copilot`, `kimi`, `claude`, `opencode`,
-`gemini`, and `cursor`. Every `--provider` flag accepts them in any case.
+`gemini`, `cursor`, and `grok`. Every `--provider` flag accepts them in any case.
 
 ### `report`
 
