@@ -338,3 +338,32 @@ func TestBackfillClaudeCloudWarnsAboutFailedSessions(t *testing.T) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
+
+func TestBackfillGrokCloudWiresTheCache(t *testing.T) {
+	got, _ := stubBackfill(t, "", false)
+	t.Setenv("FIREKEEPER_GROK_API_KEY", "synthetic")
+	home := t.TempDir()
+	previousSync, previousHome := grokCloudSync, configHome
+	t.Cleanup(func() { grokCloudSync, configHome = previousSync, previousHome })
+	configHome = func() (string, error) { return home, nil }
+	var key, dir string
+	grokCloudSync = func(_ context.Context, k, d string, _ time.Time, _ io.Writer) (cloudsync.Result, error) {
+		key, dir = k, d
+		return cloudsync.Result{Listed: 2, Fetched: 2}, nil
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runBackfill([]string{"--grok-cloud", "--yes"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("code %d, stderr %q", code, stderr.String())
+	}
+	if key != "synthetic" || dir != filepath.Join(home, ".firekeeper", "cloud", "grok") {
+		t.Fatalf("the key or dir %q is wrong", dir)
+	}
+	if len(got.Providers) != 1 || got.Providers[0] != transcript.ProviderGrok || got.Sources == nil || got.Enumerators == nil {
+		t.Fatalf("config = %+v", got)
+	}
+	for _, other := range [][]string{{"--claude-cloud"}, {"--codex-cloud"}, {"--all"}, {"--provider", "grok"}} {
+		if code := runBackfill(append([]string{"--grok-cloud"}, other...), &stdout, &stderr); code != 2 {
+			t.Fatalf("%v was accepted", other)
+		}
+	}
+}

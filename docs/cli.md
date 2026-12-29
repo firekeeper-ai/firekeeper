@@ -219,7 +219,7 @@ sent without opening a connection. Full workflow:
 | Command | What it does |
 | --- | --- |
 | `report` | Upload session metadata and redacted transcripts once |
-| `backfill` | Upload sessions already on this machine once (`--all`, `--provider`, `--claude-cloud`, or `--codex-cloud`) |
+| `backfill` | Upload sessions already on this machine once (`--all`, `--provider`, `--claude-cloud`, `--codex-cloud`, or `--grok-cloud`) |
 | `daemon` | Upload continuously; `install`, `uninstall`, `status`, `logs` |
 | `login` | Link this machine to a dashboard server (`--server URL`) |
 | `logout` | Revoke and remove this machine's stored token |
@@ -260,6 +260,8 @@ Provider names are `codex`, `copilot`, `kimi`, `claude`, `opencode`,
     	import Codex cloud threads instead of local sessions (uses your Codex login and OpenAI's internal service)
   -dry-run
     	print the plan without uploading
+  -grok-cloud
+    	import Grok Build cloud agents instead of local sessions (needs an API key from the Grok dashboard)
   -limit int
     	import at most this many sessions, newest first
   -provider value
@@ -274,11 +276,12 @@ Provider names are `codex`, `copilot`, `kimi`, `claude`, `opencode`,
     	upload without asking for confirmation
 ```
 
-`--claude-cloud` and `--codex-cloud` download from Anthropic and OpenAI even
-with `--dry-run`, because the plan needs the events. Nothing goes to the
+`--claude-cloud`, `--codex-cloud` and `--grok-cloud` download from Anthropic,
+OpenAI and xAI even with `--dry-run`, because the plan needs the events. Nothing goes to the
 dashboard until you confirm. See
-[cloud sessions](reference.md#claude-code-on-the-web-cloud-sessions) and
-[Codex cloud threads](reference.md#codex-cloud-threads).
+[cloud sessions](reference.md#claude-code-on-the-web-cloud-sessions),
+[Codex cloud threads](reference.md#codex-cloud-threads) and
+[Grok Build cloud agents](reference.md#grok-build-cloud-agents).
 
 ### `daemon`
 

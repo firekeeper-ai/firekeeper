@@ -53,7 +53,7 @@ described in section 1.3.
 - **Writes**, under `~/.firekeeper/`: `setup-complete` (an empty file that
   records dismissal or completion of interactive setup), `config.toml`
   (reporting preferences, server address and, after
-  `firekeeper login`, an access token, stored with mode `0600`), `machine-id`
+  `firekeeper login`, an access token, plus a Grok API key if you add one, stored with mode `0600`), `machine-id`
   (a random identifier for this machine), `state.json` (how far each
   transcript has been uploaded), and the daemon's lock and log files. The log
   does not contain transcript text.
@@ -111,6 +111,14 @@ None sends session data, and none goes to me:
   uploaded. Threads are cached unredacted in `~/.firekeeper/cloud/codex/`,
   with the same permissions and lifetime as the Claude cache, and then
   uploaded as in section 1.4.
+- **Grok Build cloud agents**: only when you run `firekeeper backfill
+  --grok-cloud`, or turn on `[grok_cloud] enabled = true` for the daemon (off by
+  default), Firekeeper requests your cloud agents from `api.cursor.com`, xAI's
+  documented API, governed by xAI's terms and privacy policy. It uses the API
+  key you put in `config.toml` or `FIREKEEPER_GROK_API_KEY`. The key is sent
+  only to that API and never logged or uploaded. Agents are cached unredacted in
+  `~/.firekeeper/cloud/grok/`, with the same permissions and lifetime as the
+  Claude cache, and then uploaded as in section 1.4.
 - **Copilot plan details**: if a GitHub token is available, Firekeeper sends
   it to GitHub's API (or `GITHUB_API_URL`) to read your Copilot plan. This is
   governed by GitHub's privacy statement. The token is not stored or logged.

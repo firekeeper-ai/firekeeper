@@ -30,6 +30,22 @@ func TestCodexCloudTable(t *testing.T) {
 	}
 }
 
+func TestGrokCloudTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[grok_cloud]\nenabled = true\ninterval = \"30m\"\napi_key = \" from-file \"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadFile(t, path)
+	if err != nil || !got.GrokCloud || got.GrokCloudInterval != 30*time.Minute || got.GrokCloudKey != "from-file" || got.Sources["grok_cloud"] != "file" {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+	env := map[string]string{EnvConfig: path, EnvGrokKey: "from-env"}
+	got, err = Load(Options{Home: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+	if err != nil || got.GrokCloudKey != "from-env" || got.Sources["grok_cloud.api_key"] != "env" {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+}
+
 func TestClaudeCloudTable(t *testing.T) {
 	for name, tc := range map[string]struct {
 		body     string

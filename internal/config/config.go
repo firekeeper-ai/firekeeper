@@ -34,6 +34,7 @@ const (
 	EnvToken     = "FIREKEEPER_TOKEN"
 	EnvProviders = "FIREKEEPER_PROVIDERS"
 	EnvInterval  = "FIREKEEPER_INTERVAL"
+	EnvGrokKey   = "FIREKEEPER_GROK_API_KEY"
 )
 
 // Config is the merged configuration.
@@ -76,6 +77,13 @@ type Config struct {
 	// threads, with the user's Codex login, from `[codex_cloud]`.
 	CodexCloud         bool
 	CodexCloudInterval time.Duration
+	// GrokCloud and GrokCloudInterval are the same for Grok Build cloud
+	// agents, from `[grok_cloud]`. GrokCloudKey is the API key they need,
+	// from `[grok_cloud] api_key` or EnvGrokKey. It is a secret: mask it
+	// wherever the configuration is shown.
+	GrokCloud         bool
+	GrokCloudInterval time.Duration
+	GrokCloudKey      string
 
 	// Path is the config file read, or "" when none was.
 	Path string
@@ -95,7 +103,8 @@ var serverOnly = map[string]bool{
 	"github":            true, // [github] GitHub App sign-in and PR sync settings
 }
 
-// cloudTable is the layout of [claude_cloud] and [codex_cloud].
+// cloudTable is the layout of [claude_cloud] and [codex_cloud], and part of
+// [grok_cloud].
 type cloudTable struct {
 	Enabled  *bool   `toml:"enabled"`
 	Interval *string `toml:"interval"`
@@ -138,6 +147,10 @@ type file struct {
 	} `toml:"claude_limits"`
 	ClaudeCloud *cloudTable `toml:"claude_cloud"`
 	CodexCloud  *cloudTable `toml:"codex_cloud"`
+	GrokCloud   *struct {
+		cloudTable
+		APIKey *string `toml:"api_key"`
+	} `toml:"grok_cloud"`
 
 	// Settings that only the separate dashboard server reads. They are
 	// accepted so one config file can serve both programs, and ignored here.
@@ -222,6 +235,9 @@ func Load(opts Options) (Config, error) {
 	}
 	if v := getenv(EnvToken); v != "" {
 		c.Token, c.Sources["token"] = v, "env"
+	}
+	if v := strings.TrimSpace(getenv(EnvGrokKey)); v != "" {
+		c.GrokCloudKey, c.Sources["grok_cloud.api_key"] = v, "env"
 	}
 	if v := strings.TrimSpace(getenv(EnvProviders)); v != "" {
 		ps, err := ParseProviders(strings.Split(v, ","))
@@ -342,7 +358,16 @@ func (c *Config) readFile(path, home string) error {
 	if err := f.ClaudeCloud.apply(c, path, "claude_cloud", &c.ClaudeCloud, &c.ClaudeCloudInterval); err != nil {
 		return err
 	}
-	return f.CodexCloud.apply(c, path, "codex_cloud", &c.CodexCloud, &c.CodexCloudInterval)
+	if err := f.CodexCloud.apply(c, path, "codex_cloud", &c.CodexCloud, &c.CodexCloudInterval); err != nil {
+		return err
+	}
+	if f.GrokCloud == nil {
+		return nil
+	}
+	if f.GrokCloud.APIKey != nil {
+		c.GrokCloudKey, c.Sources["grok_cloud.api_key"] = strings.TrimSpace(*f.GrokCloud.APIKey), "file"
+	}
+	return f.GrokCloud.apply(c, path, "grok_cloud", &c.GrokCloud, &c.GrokCloudInterval)
 }
 
 // Apply returns c with flag overrides applied.

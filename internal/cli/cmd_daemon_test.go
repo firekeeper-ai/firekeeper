@@ -458,6 +458,27 @@ func TestDaemonCodexCloudFromConfig(t *testing.T) {
 	}
 }
 
+func TestDaemonGrokCloudFromConfig(t *testing.T) {
+	cfg := stubDaemon(t, nil)
+	var stdout, stderr bytes.Buffer
+	withConfigFile(t, "providers = [\"grok\"]\n\n[grok_cloud]\nenabled = true\napi_key = \"synthetic-grok-key-1234\"\n")
+	if code := runDaemon(nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	if !cfg.GrokCloud.Enabled || cfg.GrokCloudKey != "synthetic-grok-key-1234" {
+		t.Fatal("the grok_cloud settings did not reach the daemon")
+	}
+	for _, args := range [][]string{{"show"}, {"show", "--json"}} {
+		stdout.Reset()
+		if code := runConfig(args, &stdout, &stderr); code != 0 {
+			t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+		}
+		if out := stdout.String(); strings.Contains(out, "synthetic") || !strings.Contains(out, "********1234") {
+			t.Fatalf("config %v does not mask the key: %s", args, out)
+		}
+	}
+}
+
 func TestDaemonClaudeCloudFromConfig(t *testing.T) {
 	cfg := stubDaemon(t, nil)
 	var stdout, stderr bytes.Buffer

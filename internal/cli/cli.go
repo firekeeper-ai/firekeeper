@@ -26,7 +26,7 @@ var subcommands = []subcommand{
 	{"turns", "print per-turn transcript metrics without prompt text (SESSION_ID, --provider, --json)", runTurns},
 	{"stats", "print local transcript insights without prompt text (--since, --provider or --all, --project, --json)", runStats},
 	{"report", "upload session metadata and redacted transcripts once", runReport},
-	{"backfill", "upload sessions already on this machine once (--all, --provider, --claude-cloud, or --codex-cloud)", runBackfill},
+	{"backfill", "upload sessions already on this machine once (--all, --provider, --claude-cloud, --codex-cloud, or --grok-cloud)", runBackfill},
 	{"serve", "run the dashboard server (separate firekeeper-server binary)", runServe},
 	{"login", "link this machine to a dashboard server (--server URL)", runLogin},
 	{"logout", "revoke and remove this machine's stored token", runLogout},

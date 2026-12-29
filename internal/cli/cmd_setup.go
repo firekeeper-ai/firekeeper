@@ -272,6 +272,9 @@ func setupDetails(v setupView, c config.Config, r daemon.Reporting, state, path,
 	if c.CodexCloud {
 		fmt.Fprintf(v, "Codex cloud · %s with Codex reporting\n", cmp.Or(c.CodexCloudInterval, cloudsync.DefaultPollInterval))
 	}
+	if c.GrokCloud {
+		fmt.Fprintf(v, "Grok cloud · %s with Grok Build reporting\n", cmp.Or(c.GrokCloudInterval, cloudsync.DefaultPollInterval))
+	}
 	v.section("Configuration file")
 	fmt.Fprintln(v, strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {

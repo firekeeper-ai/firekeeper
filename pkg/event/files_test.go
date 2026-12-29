@@ -72,6 +72,8 @@ func TestTouchedFiles(t *testing.T) {
 			`{"type":"context.append_message","message":{"role":"user","toolCalls":[{"name":"Write","arguments":"{\"path\":\"a.go\"}"}]}}`, nil},
 		{"grok 1.x edit", ProviderGrok,
 			`{"params":{"update":{"sessionUpdate":"tool_call","title":"search_replace","rawInput":{"file_path":"/w/a.go"},"_meta":{"x.ai/tool":{"name":"search_replace"}}}}}`, []string{"/w/a.go"}},
+		{"grok cloud edit", ProviderGrok,
+			`{"params":{"update":{"sessionUpdate":"tool_call","title":"edit","rawInput":{"path":"/workspace/a.go"}}}}`, []string{"/workspace/a.go"}},
 		{"grok 1.x read is not a change", ProviderGrok,
 			`{"params":{"update":{"sessionUpdate":"tool_call","title":"read_file","rawInput":{"target_file":"a.go"}}}}`, nil},
 		{"grok 1.x progress repeats the call", ProviderGrok,
