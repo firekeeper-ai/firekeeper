@@ -1,6 +1,6 @@
 # Firekeeper reference
 
-The full reference for the terminal dashboard, session reporting, the daemon and configuration. New here? Start with the [README](../README.md).
+The full reference for the terminal dashboard, session reporting, the daemon and configuration. New here? Start with the [README](../README.md). Commands and flags are listed in [cli.md](cli.md). The docs index is [docs/README.md](README.md).
 
 ## Supported providers
 
@@ -147,8 +147,15 @@ summary calls are not in the transcript. See [Claude Code subagent
 undercount](#claude-code-subagent-undercount). Below them, the sessions
 table lists each collapsed runtime on one row with its provider, project,
 short session id, working directory, state, model, tokens, and uptime. A `+N`
-beside the session id indicates additional sessions in the same runtime. A
-detail panel at the bottom shows the selected runtime's session metadata and
+beside the session id indicates additional sessions in the same runtime.
+The selected row shows the model and, for Codex, Claude Code, and Copilot
+CLI, the reasoning effort when the session records one. The Usage tab's
+session panel shows the effort too. In Processes, Codex subagents (spawned
+threads and Guardian reviews) appear as `└─ sub` rows under the Codex
+session that owns them. Selecting a subagent row selects its runtime, so
+`s` switches to that runtime's terminal. The Recent tab, idle Processes
+list, and `firekeeper recent` omit these subagents.
+A detail panel at the bottom shows the selected runtime's session metadata and
 process tree, without duplicating them in the table. The providers panel hides
 its comparison bar when only one provider is running. On smaller terminals
 the summary and detail panels may be hidden, and lower-priority table columns
@@ -286,10 +293,18 @@ foreground program.
 | Key | Action |
 | --- | --- |
 | Left / Right or `H` / `L` | Switch between Codex, Copilot, Kimi, and Claude |
+| Up / Down | Select a historical session |
+| Enter | Open the selected session's chat |
+| Esc | Return to Usage, or clear the filter |
+| `/` | Filter by title; sessions whose project or branch match follow |
+| `project:NAME` | In the filter, show one project, as in `/project:firekeeper session`. Quote names with spaces. Repeat it for either of two projects |
+| `p` | Add or remove the selected session's project (or click a project in the projects panel) |
+| `t` / `a` | Sort by tokens or age (or click the TOKENS or AGO header). Press again to reverse, a third time for newest first |
 | `r` | Refresh selected provider |
 
-Use Up/Down to select a historical session, then press `Enter` to open its
-chat. Press `Esc` to return to Usage. Codex history is
+Usage history is available for Codex, Copilot CLI, Claude Code, and Kimi
+Code. Local token totals can be incomplete and are not an account-wide
+bill. Codex history is
 read from local `state_5.sqlite`; Copilot history is read from local
 `session-store.db`; Claude Code history is read from its transcripts. Each
 browser is limited to the 500 most recent sessions.
@@ -451,8 +466,10 @@ macOS and Linux so long installation paths do not hide harness names. Windows
 has neither `ps` nor `lsof`, so Firekeeper reads the process list, command
 lines, and working directories through the Windows API instead; see
 [Windows](#windows) for what that changes. Sessions
-that are not running are not discovered this way; past sessions reach the
-dashboard only through [`backfill`](#backfill).
+that are not running are not discovered this way. Past sessions still
+appear in Recent, the idle Processes list, Usage history, and
+`firekeeper recent` from local transcripts. Uploading those past sessions
+to a dashboard server is [`backfill`](#backfill).
 
 Each process is recognized by its program or entry point (for example
 `codex`, `kimi`, or `node` running the `@moonshot-ai/kimi-code` package), never
@@ -478,6 +495,11 @@ value, so the process is treated as a session rather than hidden. A session
 started some other way, such as through a wrapper script or `node -e`, is not
 recognized and not shown: please report it with its command line (with paths
 and ids scrubbed) so its launcher can be added.
+
+States describe the latest event Firekeeper can see, not ground truth, and
+agent CLIs can change their on-disk formats between releases. The
+[Providers and data page](https://firekeeper.ai/docs/config/providers/) lists
+exactly what is read for each one, and what each version needs.
 
 A running session is linked to its session file in this order: an explicit
 id on its command line, which is never replaced by a guess, even when no
@@ -642,21 +664,19 @@ firekeeper logout                     # revoke and remove this machine's token
 firekeeper config show                # print the merged configuration, token masked
 ```
 
-`export` is a placeholder that prints `not implemented` and exits with
-status 2. `serve` hands over to the separate `firekeeper-server` binary and exits
-with status 2 when it cannot find it (see the
-[README](../README.md#firekeeper-server-and-the-web-dashboard)).
+`export` writes normalized transcript events locally and never uploads
+anything. See [cli.md](cli.md#export). `serve` hands over to the separate
+`firekeeper-server` binary and exits with status 2 when it cannot find it
+and no install offer applies (see the
+[README](../README.md#the-dashboard-server)).
 
 ### Installing the server from `serve`
 
-When `serve` cannot find `firekeeper-server`, it can offer to install it. This
-is off unless a release source is configured, which release builds of
-Firekeeper do not do yet; until then `serve` prints its instructions and exits
-with status 2, as above.
-<!-- TODO(#115, open question 6): this paragraph ("release builds do not do yet")
-     and "Release builds of `firekeeper` have the offer switched on" below
-     contradict each other, and the README has disagreed too. Confirm what
-     current release builds do before rewording either. -->
+When `serve` cannot find `firekeeper-server`, it can offer to install it.
+This is off unless a release source is configured. Release builds set that
+source (see [`.goreleaser.yaml`](../.goreleaser.yaml)); plain `go build`
+and `go run` leave it off. Until a source is configured, `serve` prints
+its instructions and exits with status 2, as above.
 
 When on, the offer is made only if stdin and stderr are terminals and neither
 `CI` nor `FIREKEEPER_NO_PROMPT` is set. Otherwise `serve` behaves as if it were
@@ -851,7 +871,7 @@ this off and reads running sessions only.
 | Flag | Meaning |
 | --- | --- |
 | `--server URL` | Dashboard server. Default `https://dashboard.firekeeper.ai`, `$FIREKEEPER_SERVER`, or the config file. |
-| `--provider NAME` | Upload this provider's sessions. Repeatable. `codex`, `copilot`, and `claude` have transcript readers today. |
+| `--provider NAME` | Upload this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`. |
 | `--dry-run` | Read and redact, print counts, upload nothing. |
 | `--since DURATION` | Skip transcript files not modified within the duration, for example `24h`. |
 | `--live-only` | Read only sessions whose process is running; skip ended sessions found in the transcript folders. Default `scan_ended` in the config file (on). |
@@ -919,7 +939,7 @@ that is still running keeps the state discovery reports for it.
 | Flag | Meaning |
 | --- | --- |
 | `--server URL` | Dashboard server. Default `https://dashboard.firekeeper.ai`, `$FIREKEEPER_SERVER`, or the config file. |
-| `--provider NAME` | Import this provider's sessions. Repeatable. `codex`, `copilot`, and `claude` can be backfilled. |
+| `--provider NAME` | Import this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`. |
 | `--all` | Import all supported providers found locally, for this pass only. |
 | `--claude-cloud` | Import Claude Code on the web sessions instead of local ones. See [Cloud sessions](#claude-code-on-the-web-cloud-sessions). Not with `--all` or `--provider`. |
 | `--since DURATION` | Only import transcripts modified within the duration, for example `720h`. |
