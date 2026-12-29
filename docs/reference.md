@@ -155,7 +155,8 @@ the summary and detail panels may be hidden, and lower-priority table columns
 drop out.
 
 Press Enter to inspect the same session that `c` opens. The scrollable view
-shows session metadata and reads the local transcript for the six most recent
+shows session metadata, its [activity](#session-activity) (prompts, turns,
+tool calls and agent time), and reads the local transcript for the six most recent
 tool names and ten most recent distinct file paths targeted by edits, newest
 first. Coverage depends on what the provider records. A path shows an
 attempted edit and does not confirm that a write succeeded. Use Up / Down
@@ -355,6 +356,29 @@ Local daily token bars are split and color-coded by model. Plan data is best
 effort: it comes from an internal Copilot endpoint that is not a supported
 API and may change or disappear. The local history alone is not an
 account-wide quota.
+
+### Session activity
+
+The session details (Enter on Processes) and the title of the chat view (`c`,
+or Enter on Recent) count what the agent did in one session. The web
+dashboard's session page shows the same figures by the same rules, so sessions
+of different agents and models can be compared:
+
+- **Prompts**: what you sent. Context the harness adds (`AGENTS.md`,
+  environment blocks, command wrappers) and Claude Code's "interrupted"
+  notices are not counted.
+- **Turns**: model responses. One prompt usually takes many. They are counted
+  from the token usage logged per response, or from replies for Copilot CLI,
+  which logs usage per run. Cursor CLI does not record them, so it shows `—`.
+- **Tool calls**: every call the transcript records, also when one record
+  holds several.
+- **Agent time**: from each prompt to its last reply, tool call or tool
+  result. Time between prompts, and pauses over 30 minutes, are left out.
+  Cursor CLI records no timestamps, so it shows `—`.
+
+Subagents count only when the agent logs them in the same transcript, and
+transcripts can be incomplete, so the counts can be low. A turn here is one
+model response; `firekeeper turns`, below, prints one entry per prompt.
 
 ### Per-turn transcript metrics
 

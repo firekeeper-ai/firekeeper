@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -411,5 +412,38 @@ func TestSessionDetailsIgnoreEarlierChatRead(t *testing.T) {
 	m, _ = sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 	if m.chat.open {
 		t.Fatal("Enter did not close details")
+	}
+}
+
+func TestSessionActivityFollowsTranscript(t *testing.T) {
+	m, path := chatTestModel(t)
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if strings.Contains(ansi.Strip(m.View()), "Agent time") {
+		t.Fatal("counts shown before the transcript was read")
+	}
+	m = runChatCmd(t, m, cmd)
+	before := m.chat.counts.ToolCalls
+	appendChatFixture(t, path, `{"type":"assistant","message":{"id":"msg_two","role":"assistant","content":[{"type":"tool_use","id":"t8","name":"Read"},{"type":"tool_use","id":"t9","name":"Read"}],"usage":{"input_tokens":5,"output_tokens":1}}}`+"\n")
+	turnsBefore, _ := m.chat.counts.Turns()
+	m = runChatCmd(t, m, m.refreshChat())
+	turnsNow, _ := m.chat.counts.Turns()
+	if m.chat.counts.ToolCalls != before+2 || turnsNow != turnsBefore+1 {
+		t.Fatalf("tool calls %d -> %d, turns %d -> %d", before, m.chat.counts.ToolCalls, turnsBefore, turnsNow)
+	}
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"Activity", "Prompts", "Turns", "Tool calls", "Agent time"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("missing %q in %s", want, view)
+		}
+	}
+	m, _ = sendKeys(t, m, keyRunes('c'))
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "tool calls "+strconv.Itoa(before+2)) {
+		t.Fatalf("chat title has no counts: %s", view)
+	}
+	// A reload counts from the start instead of adding to the last count.
+	m, cmd = sendKeys(t, m, keyRunes('r'))
+	m = runChatCmd(t, m, cmd)
+	if m.chat.counts.ToolCalls != before+2 {
+		t.Fatalf("reload: %d tool calls, want %d", m.chat.counts.ToolCalls, before+2)
 	}
 }

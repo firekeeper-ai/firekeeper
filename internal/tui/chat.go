@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/kimi"
 	_ "github.com/firekeeper-ai/firekeeper/internal/transcript/opencode"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
+	"github.com/firekeeper-ai/firekeeper/internal/turns"
 	"github.com/firekeeper-ai/firekeeper/pkg/event"
 )
 
@@ -42,6 +42,7 @@ type chatState struct {
 	open     bool
 	details  bool
 	activity sessionActivity
+	counts   turns.Activity
 	rootPID  int
 	provider event.Provider
 	meta     session.Meta
@@ -61,6 +62,7 @@ type chatState struct {
 type chatResultMsg struct {
 	details   bool
 	activity  sessionActivity
+	counts    turns.Activity
 	rootPID   int
 	sessionID string
 	paths     []string
@@ -124,6 +126,9 @@ func (c chatState) load(reset bool) tea.Cmd {
 		if c.details && len(paths) > 0 {
 			result.activity = sessionActivity{tools: slices.Clone(c.activity.tools), files: slices.Clone(c.activity.files)}
 		}
+		if len(paths) > 0 {
+			result.counts = c.counts.Clone()
+		}
 		if len(paths) == 0 {
 			located, err := source.Locate(meta)
 			if err != nil {
@@ -149,8 +154,9 @@ func (c chatState) load(reset bool) tea.Cmd {
 				return result
 			}
 			result.offsets[path] = next
-			if c.details {
-				for _, e := range events {
+			for _, e := range events {
+				result.counts.Observe(e)
+				if c.details {
 					result.activity.observe(e)
 				}
 			}
@@ -167,25 +173,12 @@ func chatMessages(events []transcript.Event) []chatMessage {
 			continue
 		}
 		text := strings.TrimSpace(event.Text)
-		if text == "" || (event.Role == transcript.RoleUser && chatInjectedContext(text)) {
+		if text == "" || (event.Role == transcript.RoleUser && turns.InjectedContext(text)) {
 			continue
 		}
 		messages = append(messages, chatMessage{role: event.Role, text: text, ts: event.TS})
 	}
 	return messages
-}
-
-var chatTagBlock = regexp.MustCompile(`(?s)^<([A-Za-z][\w-]*)[^>]*>.*</([A-Za-z][\w-]*)>$`)
-
-// chatInjectedContext reports whether a user-role message is context the
-// harness added rather than something the user typed: environment and
-// instruction blocks, and command wrappers, each a single tag-wrapped block.
-func chatInjectedContext(text string) bool {
-	if strings.HasPrefix(text, "# AGENTS.md instructions") {
-		return true
-	}
-	match := chatTagBlock.FindStringSubmatch(text)
-	return match != nil
 }
 
 func (m *model) applyChatResult(msg chatResultMsg) {
@@ -208,6 +201,7 @@ func (m *model) applyChatResult(msg chatResultMsg) {
 		m.chat.messages = nil
 	}
 	m.chat.activity = msg.activity
+	m.chat.counts = msg.counts
 	m.chat.paths = msg.paths
 	m.chat.offsets = msg.offsets
 	m.chat.messages = append(m.chat.messages, msg.messages...)
@@ -369,6 +363,9 @@ func (m model) viewChat(contentRows int) string {
 		title = "Session details"
 	}
 	title += " (" + sanitizeProcessCommand(m.chat.title) + ")"
+	if !m.chat.details && !m.chat.loadedAt.IsZero() {
+		title += "  ·  " + activitySummary(m.chat.counts)
+	}
 	if contentRows < 3 {
 		lines := make([]string, contentRows)
 		for index := range lines {
