@@ -2,6 +2,7 @@ package turns
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -123,5 +124,44 @@ func TestActivityCloneIsIndependent(t *testing.T) {
 	a.Observe(next)
 	if a.ToolCalls != 2 || b.ToolCalls != 2 {
 		t.Fatalf("tool calls %d and %d, want 2 and 2", a.ToolCalls, b.ToolCalls)
+	}
+}
+
+func TestActivityByModel(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	var events []transcript.Event
+	add := func(role transcript.Role, model string, seconds int, input int64) {
+		ts := start.Add(time.Duration(seconds) * time.Second)
+		e := transcript.Event{Provider: transcript.ProviderClaude, Role: role, TS: &ts, Tokens: transcript.Tokens{Input: input}}
+		if role == transcript.RoleUser {
+			e.Text = "fix it"
+		}
+		if model != "" {
+			e.Model = &model
+		}
+		events = append(events, e)
+	}
+	add(transcript.RoleUser, "", 0, 0)
+	add(transcript.RoleToolCall, "one", 10, 10)
+	add(transcript.RoleMeta, "sub", 11, 5)      // a subagent does not change the main model
+	add(transcript.RoleToolResult, "", 60, 0)   // the wait is the caller's
+	add(transcript.RoleAssistant, "two", 75, 1) // the model changed
+	add(transcript.RoleMeta, "", 80, 7)         // tokens are not guessed
+	a := activityOf(events)
+	want := []ModelActivity{
+		{Model: "one", Turns: 1, ToolCalls: 1, AgentTime: time.Minute, Tokens: Tokens{Input: 10}},
+		{Model: "sub", Turns: 1, Tokens: Tokens{Input: 5}},
+		{Model: "two", Turns: 2, AgentTime: 15 * time.Second, Tokens: Tokens{Input: 1}},
+		{Tokens: Tokens{Input: 7}},
+	}
+	if got := a.Models("other"); !slices.Equal(got, want) || a.NamedModels() != 3 {
+		t.Fatalf("models = %+v, want %+v", got, want)
+	}
+	// The model in the metadata is used only when no record names one.
+	for i := range events {
+		events[i].Model = nil
+	}
+	if got := activityOf(events).Models("other"); len(got) != 1 || got[0].Model != "other" || got[0].Turns != 4 || got[0].Tokens.Input != 23 {
+		t.Fatalf("models without names = %+v", got)
 	}
 }

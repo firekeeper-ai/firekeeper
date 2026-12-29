@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -43,7 +44,25 @@ func (a *sessionActivity) observe(e event.Event) {
 
 // activitySummary is the one-line form shown on the chat view.
 func activitySummary(a turns.Activity) string {
-	return fmt.Sprintf("turns %s · tool calls %s · agent time %s", a.TurnsText(), strconv.Itoa(a.ToolCalls), a.AgentTimeText())
+	text := fmt.Sprintf("turns %s · tool calls %s · agent time %s", a.TurnsText(), strconv.Itoa(a.ToolCalls), a.AgentTimeText())
+	if n := a.NamedModels(); n > 1 {
+		text += fmt.Sprintf(" · %d models", n)
+	}
+	return text
+}
+
+// modelShareText is one model's part of a session's counts.
+func modelShareText(a turns.Activity, m turns.ModelActivity) string {
+	turnsText, timeText := "—", "—"
+	if _, ok := a.Turns(); ok {
+		turnsText = strconv.Itoa(m.Turns)
+	}
+	if _, ok := a.AgentTime(); ok {
+		timeText = turns.DurationText(m.AgentTime)
+	}
+	t := m.Tokens
+	return fmt.Sprintf("turns %s · tool calls %d · agent time %s · tokens %s in, %s out, %s cache read, %s cache write",
+		turnsText, m.ToolCalls, timeText, formatTokenCount(t.Input), formatTokenCount(t.Output), formatTokenCount(t.CacheRead), formatTokenCount(t.CacheWrite))
 }
 
 func (m model) detailLines(width int) []string {
@@ -92,6 +111,18 @@ func (m model) detailLines(width int) []string {
 		field("Turns", c.counts.TurnsText())
 		field("Tool calls", strconv.Itoa(c.counts.ToolCalls))
 		field("Agent time", c.counts.AgentTimeText())
+		if c.counts.NamedModels() > 1 {
+			heading("By model")
+			for _, share := range c.counts.Models("") {
+				name := sanitizeProcessCommand(cmp.Or(share.Model, "(not recorded)"))
+				for _, part := range chatWrap(name, width) {
+					lines = append(lines, dashPaint(part, usageTextColor, false))
+				}
+				for _, part := range chatWrap(modelShareText(c.counts, share), max(1, width-2)) {
+					lines = append(lines, dashPaint("  "+part, usageMutedColor, false))
+				}
+			}
+		}
 	}
 	heading("Recent tools")
 	switch {

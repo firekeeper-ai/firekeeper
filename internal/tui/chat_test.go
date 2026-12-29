@@ -447,3 +447,29 @@ func TestSessionActivityFollowsTranscript(t *testing.T) {
 		t.Fatalf("reload: %d tool calls, want %d", m.chat.counts.ToolCalls, before+2)
 	}
 }
+
+func TestSessionActivityByModel(t *testing.T) {
+	m, path := chatTestModel(t)
+	reply := func(id, model string) string {
+		return `{"type":"assistant","message":{"id":"` + id + `","role":"assistant","model":"` + model + `","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":5,"output_tokens":1}}}` + "\n"
+	}
+	appendChatFixture(t, path, reply("msg_a", "model-one"))
+	m, cmd := sendKeys(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = runChatCmd(t, m, cmd)
+	named := m.chat.counts.NamedModels()
+	appendChatFixture(t, path, reply("msg_b", "model-two"))
+	m = runChatCmd(t, m, m.refreshChat())
+	if got := m.chat.counts.NamedModels(); got != named+1 {
+		t.Fatalf("%d models -> %d", named, got)
+	}
+	text := ansi.Strip(strings.Join(m.detailLines(200), "\n"))
+	for _, want := range []string{"By model\n", "model-one\n  turns 1 ·", "model-two\n  turns 1 · tool calls 0 ·", "tokens 5 in, 1 out"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+	}
+	m, _ = sendKeys(t, m, keyRunes('c'))
+	if view := ansi.Strip(m.View()); !strings.Contains(view, " models") {
+		t.Fatalf("chat title does not say how many models: %s", view)
+	}
+}

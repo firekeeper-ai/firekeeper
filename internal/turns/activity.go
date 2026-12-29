@@ -2,10 +2,12 @@ package turns
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +45,53 @@ type Activity struct {
 	// geminiCalls holds the calls already counted: Gemini CLI writes a
 	// message again as it gains tool calls.
 	geminiCalls map[string]bool
+
+	models []ModelActivity
+	// model is the one that last replied or called a tool.
+	model string
+}
+
+// ModelActivity is one model's share of a session. Prompts have no model.
+type ModelActivity struct {
+	// Model is empty for usage logged without one, such as the run total
+	// Copilot CLI writes for several models.
+	Model string
+	// Turns and AgentTime are zero when the session's are not known.
+	Turns     int
+	ToolCalls int
+	AgentTime time.Duration
+	Tokens    Tokens
+}
+
+// Models splits the counts by model, in order of first use. The shares add up
+// to the session's totals. When no record names a model, all of them are
+// under fallback, the model in the session's metadata.
+func (a *Activity) Models(fallback string) []ModelActivity {
+	out := slices.Clone(a.models)
+	if len(out) == 1 && out[0].Model == "" {
+		out[0].Model = fallback
+	}
+	return out
+}
+
+// NamedModels is the number of different models the session's records name.
+func (a *Activity) NamedModels() int {
+	n := 0
+	for _, m := range a.models {
+		if m.Model != "" {
+			n++
+		}
+	}
+	return n
+}
+
+func (a *Activity) share(model string) *ModelActivity {
+	i := slices.IndexFunc(a.models, func(m ModelActivity) bool { return m.Model == model })
+	if i < 0 {
+		i = len(a.models)
+		a.models = append(a.models, ModelActivity{Model: model})
+	}
+	return &a.models[i]
 }
 
 // Turns is the number of model responses, and false when the provider's
@@ -87,17 +136,47 @@ func DurationText(d time.Duration) string {
 // Clone returns a copy that can observe further events on its own.
 func (a Activity) Clone() Activity {
 	a.geminiCalls = maps.Clone(a.geminiCalls)
+	a.models = slices.Clone(a.models)
 	return a
 }
 
 // Observe adds the session's next event.
+//
+// A record without a model, such as a tool result, belongs to the model that
+// last replied or called a tool. Its tokens are not guessed: they go to the
+// share without a model.
 func (a *Activity) Observe(e transcript.Event) {
 	if e.Role == transcript.RoleUser && !InjectedContext(e.Text) && !interruptNotice(e.Text) {
 		a.Prompts++
 	}
-	a.ToolCalls += a.toolCalls(e)
+	model := ""
+	if e.Model != nil {
+		model = *e.Model
+	}
+	// Subagent records are meta and do not change the main model.
+	if model != "" && (e.Role == transcript.RoleAssistant || e.Role == transcript.RoleToolCall) {
+		a.model = model
+	}
+	calls, responses, worked := a.toolCalls(e), a.responses, a.agentTime
+	a.ToolCalls += calls
 	a.response(e)
 	a.clock(e)
+	if a.responses > responses || calls > 0 || a.agentTime > worked {
+		m := a.share(cmp.Or(model, a.model))
+		m.Turns += a.responses - responses
+		m.ToolCalls += calls
+		m.AgentTime += a.agentTime - worked
+	}
+	if transcript.TotalTokens(e.Tokens) > 0 {
+		a.share(model).Tokens.add(e.Tokens)
+	}
+}
+
+func (t *Tokens) add(e transcript.Tokens) {
+	t.Input += max(e.Input, 0)
+	t.Output += max(e.Output, 0)
+	t.CacheRead += max(e.CacheRead, 0)
+	t.CacheWrite += max(e.CacheWrite, 0)
 }
 
 // response counts a model response. Readers attach token counts once per

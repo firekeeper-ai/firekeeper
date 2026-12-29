@@ -376,6 +376,13 @@ of different agents and models can be compared:
   result. Time between prompts, and pauses over 30 minutes, are left out.
   Cursor CLI records no timestamps, so it shows `—`.
 
+A session that used several models also gets a **By model** part in the session
+details and on the web page, which add up to the totals. Agent time goes to the
+model that replied or called the tool, including the wait for the tool's
+result. Usage logged without a model, such as Copilot CLI's run total for
+several models, is shown as not recorded. The chat title only says how many
+models there were.
+
 Subagents count only when the agent logs them in the same transcript, and
 transcripts can be incomplete, so the counts can be low. A turn here is one
 model response; `firekeeper turns`, below, prints one entry per prompt.
@@ -387,10 +394,7 @@ tokens. `firekeeper recent` lists session ids. In the JSON, `turns` and
 `tokens` has `input`, `output`, `cache_read` and `cache_write`. Tokens are the
 sum of what the transcript logs and are zero for Cursor CLI, which logs none.
 A session that used several models also gets a row per model, and the JSON
-always has them in `models`; they add up to the totals. Agent time goes to the
-model that replied or called the tool, including the wait for the tool's
-result. Usage logged without a model, such as Copilot CLI's run total for
-several models, is shown as not recorded (an empty `model` in the JSON).
+always has them in `models`, where an empty `model` means not recorded.
 The title is printed, but no other transcript text. Nothing is uploaded.
 
 ### Per-turn transcript metrics
