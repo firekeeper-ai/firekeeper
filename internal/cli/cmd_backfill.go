@@ -36,12 +36,12 @@ var (
 
 // claudeCloudSync downloads the Claude Code on the web sessions into dir. It
 // is replaced in tests so backfill never reads the keychain or the network.
-var claudeCloudSync = func(ctx context.Context, home, dir string, after time.Time, sessionIDs []string, progress io.Writer) (claudecloud.SyncResult, error) {
+var claudeCloudSync = func(ctx context.Context, home, dir string, after time.Time, progress io.Writer) (claudecloud.SyncResult, error) {
 	creds, err := claudecloud.LoadCredentials(ctx, home)
 	if err != nil {
 		return claudecloud.SyncResult{}, err
 	}
-	return claudecloud.Sync(ctx, claudecloud.NewClient(creds), claudecloud.SyncOptions{Dir: dir, After: after, Progress: progress, Projects: true, SessionIDs: sessionIDs})
+	return claudecloud.Sync(ctx, claudecloud.NewClient(creds), claudecloud.SyncOptions{Dir: dir, After: after, Progress: progress, Projects: true})
 }
 
 // claudeCloudDir is where cloud sessions are cached: Firekeeper's own
@@ -69,8 +69,6 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	fs.IntVar(&cfg.Limit, "limit", 0, "import at most this many sessions, newest first")
 	fs.BoolVar(&cfg.DryRun, "dry-run", false, "print the plan without uploading")
 	cloud := fs.Bool("claude-cloud", false, "import Claude Code on the web sessions instead of local ones (uses your Claude Code login and Anthropic's internal API)")
-	var cloudSessions cloudSessionList
-	fs.Var(&cloudSessions, "cloud-session", "with --claude-cloud, also import this Claude project session and the threads it started (session_..., repeatable)")
 	yes := fs.Bool("yes", false, "upload without asking for confirmation")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -88,10 +86,6 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	}
 	if *cloud && (*all || len(providers) > 0) {
 		fmt.Fprintln(stderr, "firekeeper backfill: --claude-cloud imports only cloud sessions; run it without --all or --provider")
-		return 2
-	}
-	if len(cloudSessions) > 0 && !*cloud {
-		fmt.Fprintln(stderr, "firekeeper backfill: --cloud-session needs --claude-cloud")
 		return 2
 	}
 	if cfg.Since < 0 {
@@ -123,7 +117,7 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if *cloud {
-		if code := prepareClaudeCloud(ctx, &cfg, cloudSessions, stdout, stderr); code != 0 {
+		if code := prepareClaudeCloud(ctx, &cfg, stdout, stderr); code != 0 {
 			return code
 		}
 	}
@@ -205,20 +199,6 @@ func confirmBackfill(plan reporter.Plan, server string, stderr io.Writer) bool {
 	return false
 }
 
-// cloudSessionList collects repeated --cloud-session flags.
-type cloudSessionList []string
-
-func (l *cloudSessionList) String() string { return strings.Join(*l, ",") }
-
-func (l *cloudSessionList) Set(value string) error {
-	id, err := claudecloud.ParseSessionID(value)
-	if err != nil {
-		return err
-	}
-	*l = append(*l, id)
-	return nil
-}
-
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return one
@@ -230,7 +210,7 @@ func plural(n int, one, many string) string {
 // cache, so the normal plan, confirm and upload steps handle them. It runs
 // only for --claude-cloud. Even with --dry-run it fetches, since the plan
 // needs the events; nothing is uploaded to the dashboard.
-func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, sessionIDs []string, stdout, stderr io.Writer) int {
+func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, stdout, stderr io.Writer) int {
 	home, err := configHome()
 	if err != nil {
 		fmt.Fprintln(stderr, "firekeeper backfill: find home directory")
@@ -244,7 +224,7 @@ func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, sessi
 	}
 	dir := claudeCloudDir(home)
 	fmt.Fprintln(stderr, "Fetching Claude Code on the web sessions from api.anthropic.com with your Claude Code login (read-only)...")
-	res, err := claudeCloudSync(ctx, home, dir, cutoff, sessionIDs, stderr)
+	res, err := claudeCloudSync(ctx, home, dir, cutoff, stderr)
 	switch {
 	case errors.Is(err, context.Canceled):
 		fmt.Fprintln(stderr, "firekeeper backfill: interrupted; run it again to resume")
@@ -256,9 +236,12 @@ func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, sessi
 	for _, failure := range res.Failed {
 		fmt.Fprintf(stderr, "firekeeper backfill warning: cloud session %s\n", failure)
 	}
+	for _, warning := range res.Warnings {
+		fmt.Fprintf(stderr, "firekeeper backfill warning: %s\n", warning)
+	}
 	projects := ""
 	if res.Projects > 0 {
-		projects = fmt.Sprintf(" and %d from projects", res.Projects)
+		projects = fmt.Sprintf(" and %d from Claude projects", res.Projects)
 	}
 	fmt.Fprintf(stdout, "Cloud sessions: %d listed%s, %d downloaded, %d already cached, %d older than the cutoff\n",
 		res.Listed, projects, res.Fetched, res.Current, res.Skipped)

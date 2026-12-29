@@ -1,112 +1,195 @@
 package claudecloud
 
 import (
-	"bufio"
-	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"os"
-	"path/filepath"
-	"slices"
+	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 )
 
-// Claude projects run a coordinator session (the project chat) and one cloud
-// session per thread. The session list leaves all of them out, so they are
-// found by id: one the user names, then the threads its transcript started.
-// See "Claude projects" in NOTES.md.
+// Claude projects run a coordinator session (the project chat) and one session
+// per thread. The session list leaves all of them out, so they are found
+// through the projects themselves. See "Claude projects" in NOTES.md.
 const (
-	// toolStartThread is the coordinator's call that creates a thread. Its
-	// result names the thread's session.
-	toolStartThread = "mcp__hearthbot__start_thread"
 	// toolPostMessage is how a project session speaks to the user. Plain
 	// assistant text in these sessions is never shown to them.
 	toolPostMessage = "mcp__hearthbot__post_message"
 
 	sessionPrefix = "session_"
 	// altPrefix is the prefix some replies use for the same session id.
-	altPrefix = "cse_"
+	altPrefix     = "cse_"
+	channelPrefix = "chan_"
+
+	// projectPageSize is the most projects, or threads of one project, a
+	// request returns. How the API continues past it is not known, so a full
+	// page is reported as possibly incomplete.
+	projectPageSize = 200
 )
 
-// ErrInvalidSessionID means a value is not a cloud session id.
-var ErrInvalidSessionID = errors.New("not a Claude cloud session id (session_...)")
+// project is one Claude project: its id and the session of its chat.
+type project struct {
+	id, chat string
+}
 
-// ParseSessionID checks a cloud session id and returns its session_ form.
-// The API names one session both session_X and cse_X.
-func ParseSessionID(raw string) (string, error) {
-	id := strings.TrimSpace(raw)
+// projectSession is a session found through a project. parent is the project
+// chat's session for a thread, and empty for the chat itself.
+type projectSession struct {
+	id, parent string
+}
+
+// sessionID returns id in its session_ form. The API names one session both
+// session_X and cse_X.
+func sessionID(raw string) (string, bool) {
+	id := raw
 	if rest, ok := strings.CutPrefix(id, altPrefix); ok {
 		id = sessionPrefix + rest
 	}
-	if !strings.HasPrefix(id, sessionPrefix) || id == sessionPrefix || !safeID(id) {
-		return "", ErrInvalidSessionID
-	}
-	return id, nil
+	return id, len(id) > len(sessionPrefix) && strings.HasPrefix(id, sessionPrefix) && safeID(id)
 }
 
-// cachedUnlisted returns the ids of cached sessions the list leaves out, in
-// name order, so a rerun refreshes them without being told their ids again.
-func cachedUnlisted(dir string) ([]string, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, sessionPrefix+"*.json"))
+// projects lists the user's Claude projects, archived ones included, and
+// whether there may be more than one request returns.
+func (c *Client) projects(ctx context.Context) ([]project, bool, error) {
+	items, err := getList[struct {
+		ID   string `json:"id"`
+		Chat string `json:"channel_session_id"`
+	}](ctx, c, "/code/channels", url.Values{
+		"scope": {"joined"}, "include_archived": {"true"}, "limit": {fmt.Sprint(projectPageSize)}})
 	if err != nil {
-		return nil, errors.New("claudecloud: search cache")
+		return nil, false, err
 	}
-	var ids []string
-	for _, path := range paths {
-		id := strings.TrimSuffix(filepath.Base(path), ".json")
-		if info, ok := readCached(dir, id); ok && info.Unlisted {
-			ids = append(ids, id)
+	var out []project
+	for _, item := range items {
+		if !strings.HasPrefix(item.ID, channelPrefix) || !safeID(item.ID) {
+			return nil, false, errProjectShape
 		}
+		chat, _ := sessionID(item.Chat)
+		out = append(out, project{id: item.ID, chat: chat})
 	}
-	return ids, nil
+	return out, len(items) >= projectPageSize, nil
 }
 
-// startedThreads returns the sessions a cached transcript started as project
-// threads, in order. Only the result of the start call itself counts, so an
-// id quoted elsewhere in the conversation is never followed.
-func startedThreads(path string) ([]string, error) {
-	file, err := os.Open(path)
+// projectSessions lists the sessions of one project: its chat, then those
+// bound to its threads.
+func (c *Client) projectSessions(ctx context.Context, p project) ([]projectSession, bool, error) {
+	rows, err := getList[struct {
+		Sessions []struct {
+			ID string `json:"id"`
+		} `json:"bound_sessions"`
+	}](ctx, c, "/code/channels/"+p.id+"/timeline", url.Values{
+		"thread_roots_only": {"true"}, "omit_reactions_and_attachments": {"true"}, "limit": {fmt.Sprint(projectPageSize)}})
 	if err != nil {
-		return nil, errors.New("claudecloud: read cached transcript")
+		return nil, false, err
 	}
-	defer file.Close()
-	calls := map[string]bool{}
-	var ids []string
-	r := bufio.NewReader(file)
-	for {
-		line, err := r.ReadBytes('\n')
-		if bytes.Contains(line, []byte(`"tool_`)) {
-			for _, b := range contentBlocks(line) {
-				switch {
-				case b.Type == "tool_use" && b.Name == toolStartThread:
-					calls[b.ID] = true
-				case b.Type == "tool_result" && calls[b.ToolUseID]:
-					if id, ok := threadSession(b.Content); ok && !slices.Contains(ids, id) {
-						ids = append(ids, id)
-					}
-				}
+	var out []projectSession
+	if _, ok := sessionID(p.chat); ok {
+		out = append(out, projectSession{id: p.chat})
+	}
+	for _, row := range rows {
+		for _, s := range row.Sessions {
+			id, ok := sessionID(s.ID)
+			if !ok {
+				return nil, false, errProjectShape
+			}
+			if id != p.chat {
+				out = append(out, projectSession{id: id, parent: p.chat})
 			}
 		}
-		if errors.Is(err, io.EOF) {
-			return ids, nil
+	}
+	return out, len(rows) >= projectPageSize, nil
+}
+
+var errProjectShape = errors.New("claudecloud: unexpected projects reply; the internal API may have changed")
+
+// getList reads a reply whose items are in data. A reply without data is a
+// changed shape, not an empty list.
+func getList[T any](ctx context.Context, c *Client, path string, q url.Values) ([]T, error) {
+	var reply struct {
+		Data *[]T `json:"data"`
+	}
+	if _, err := c.get(ctx, path, q, &reply, maxResponseBytes); err != nil {
+		return nil, err
+	}
+	if reply.Data == nil {
+		return nil, errProjectShape
+	}
+	return *reply.Data, nil
+}
+
+// syncProjects caches the sessions of every Claude project. listed sessions
+// are already done. Trouble with projects alone becomes a warning, so an
+// account without them still imports the rest.
+func syncProjects(ctx context.Context, c *Client, opts SyncOptions, listed []SessionInfo, res *SyncResult) error {
+	// warn records err, or returns it when the Sync must stop. The session
+	// list just worked, so a 403 here means no access to projects, not a
+	// refused login.
+	warn := func(what string, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
+		var status *StatusError
+		if errors.As(err, &status) && status.Status == http.StatusForbidden {
+			res.Warnings = append(res.Warnings, what+": access refused (HTTP 403)")
+			return nil
+		}
+		if AccountWide(err) {
+			return err
+		}
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %v", what, err))
+		return nil
+	}
+	seen := make(map[string]bool, len(listed))
+	for _, info := range listed {
+		seen[info.ID] = true
+	}
+	projects, full, err := c.projects(ctx)
+	if err != nil {
+		return warn("Claude projects could not be listed", err)
+	}
+	if full {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("only the first %d Claude projects were read", projectPageSize))
+	}
+	for _, p := range projects {
+		sessions, full, err := c.projectSessions(ctx, p)
 		if err != nil {
-			return nil, errors.New("claudecloud: read cached transcript")
+			if err := warn("Claude project "+p.id+" could not be read", err); err != nil {
+				return err
+			}
+			continue
+		}
+		if full {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("only the first %d threads of Claude project %s were read", projectPageSize, p.id))
+		}
+		for _, s := range sessions {
+			if seen[s.id] {
+				continue
+			}
+			seen[s.id] = true
+			info, err := c.Session(ctx, s.id)
+			if err != nil {
+				if err := sessionFailed(ctx, s.id, err, res); err != nil {
+					return err
+				}
+				continue
+			}
+			res.Projects++
+			info.ParentID = s.parent
+			if err := syncSession(ctx, c, opts, info, res); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 type contentBlock struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text"`
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Input     json.RawMessage `json:"input"`
-	ToolUseID string          `json:"tool_use_id"`
-	Content   json.RawMessage `json:"content"`
+	Type  string          `json:"type"`
+	Input json.RawMessage `json:"input"`
 }
 
 func contentBlocks(line []byte) []contentBlock {
@@ -120,33 +203,6 @@ func contentBlocks(line []byte) []contentBlock {
 		return nil
 	}
 	return rec.Message.Content
-}
-
-// threadSession reads the session id from a start call's result, which is
-// JSON in a string or in text blocks.
-func threadSession(content json.RawMessage) (string, bool) {
-	var texts []string
-	var text string
-	var parts []contentBlock
-	if json.Unmarshal(content, &text) == nil {
-		texts = append(texts, text)
-	} else if json.Unmarshal(content, &parts) == nil {
-		for _, p := range parts {
-			texts = append(texts, p.Text)
-		}
-	}
-	for _, t := range texts {
-		var result struct {
-			SessionID string `json:"session_id"`
-		}
-		if json.Unmarshal([]byte(t), &result) != nil {
-			continue
-		}
-		if id, err := ParseSessionID(result.SessionID); err == nil {
-			return id, true
-		}
-	}
-	return "", false
 }
 
 // readable rewrites the role and text of project events to what the person

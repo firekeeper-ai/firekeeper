@@ -29,7 +29,7 @@ here.
 | Request | Reply |
 | --- | --- |
 | `GET /sessions` | `{data: [...], first_id, last_id, has_more}`. 29 sessions came back in one page with `has_more: false`. `?limit=1` was a 400, so the client sends no limit and follows `after_id` when `has_more` is true. |
-| `GET /sessions/{id}` | One session object, same shape as a list item. Used for Claude project sessions, which the list leaves out. |
+| `GET /sessions/{id}` | One session object, same shape as a list item. Used for the sessions of Claude projects. |
 | `GET /sessions/{id}/events?limit=N&after_id=<uuid>` | `{data: [event...], first_id, last_id, has_more}`. Oldest first. `limit` up to 1000 works (default 50). `after_id` continues after that event's `uuid`; `before_id` pages backward. A 1,545-event session paged completely with unique uuids. |
 
 ## Session object (fields used)
@@ -79,19 +79,19 @@ valid.
 
 ## Claude projects
 
-Inspected December 2026 through Claude's own session tools, which wrap the
-same sessions, not through this client with a user's login. Still to confirm
-on the real API: that `GET /sessions/{id}` and `/events` answer for project
-sessions, and that events are flat there as they are for other sessions.
+Inspected December 2026 with a Claude Code login and the same headers as
+above. Only field names and types were recorded.
 
-- A project is a coordinator session (the project chat) and one session per
-  thread. `origin` is `claude-in-hearth`. Neither kind is in the session list;
-  both open by id.
-- A thread's session has `parent_session_id`, the coordinator's id.
-- The coordinator starts a thread with the tool
-  `mcp__hearthbot__start_thread`. Its result is JSON text whose `session_id`
-  is `cse_X`; the session is `session_X`. A session moved into a project has
-  no such call, so it is not found by following the chat.
+A project is a "channel": a chat session (the coordinator) and a session per
+thread. None of them is in `GET /sessions`, but `GET /sessions/{id}` and
+`/events` answer for them in the shapes above.
+
+| Request | Reply |
+| --- | --- |
+| `GET /code/channels?scope=joined&include_archived=true&limit=200` | `{data: [...], offered_runtimes}`. Used: `id` (`chan_...`) and `channel_session_id` (the chat's session, as `cse_...`). |
+| `GET /code/channels/{id}/timeline?thread_roots_only=true&omit_reactions_and_attachments=true&limit=200` | `{data: [...], linked_sessions}`. One item per thread. Used: `bound_sessions[].id` (`cse_...`). |
+
+- `cse_X` and `session_X` name the same session.
 - A prompt is a `user` event whose string content is XML (`<wake ...>`), with
   the same data in `wake_envelope.messages[]` (`from`, `trigger`, `body`).
   Text the project adds for Claude has `isSynthetic: true`.
@@ -99,7 +99,10 @@ sessions, and that events are flat there as they are for other sessions.
   `input.text`.
 - The cache keeps events as received; `readable` changes role and text when
   they are read. Raw, tokens and `seq` are untouched.
-- No endpoint that lists projects or their threads is known.
+- Not known: how either list continues past its limit, and what
+  `linked_sessions` holds (it was empty). A full page gives a warning.
+- `/code/sessions/{id}` and its `/events` also answer, in other shapes
+  (events nest under `payload`). Not used.
 
 ## Known gaps
 

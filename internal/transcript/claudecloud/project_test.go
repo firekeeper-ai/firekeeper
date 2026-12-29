@@ -2,13 +2,10 @@ package claudecloud
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"slices"
 	"testing"
 	"time"
 
-	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
 )
@@ -37,22 +34,37 @@ func wake(uuid string, messages ...map[string]any) map[string]any {
 		"wake_envelope": map[string]any{"messages": messages}}
 }
 
-// projectCloud serves one project: a chat that started one thread, neither
-// of them in the session list.
+func list(items ...map[string]any) map[string]any { return map[string]any{"data": items} }
+
+func threadRow(sessions ...string) map[string]any {
+	var bound []map[string]any
+	for _, id := range sessions {
+		bound = append(bound, map[string]any{"id": id})
+	}
+	return map[string]any{"id": "cmsg_x", "bound_sessions": bound}
+}
+
+const (
+	projectsPath = "/v1/code/channels"
+	timelinePath = "/v1/code/channels/chan_a/timeline"
+)
+
+// projectCloud serves one ordinary session and one project: a chat and one
+// thread, neither of them in the session list.
 func projectCloud(t *testing.T) (*fakeCloud, *Client) {
 	t.Helper()
 	f, c := newFakeCloud(t)
-	chat, thread := cloudSession(chatID, "2026-12-01T11:00:00Z"), cloudSession(threadID, "2026-12-01T12:00:00Z")
-	thread["parent_session_id"] = "cse_chat"
-	f.unlisted = map[string]map[string]any{chatID: chat, threadID: thread}
-	f.events[chatID] = []map[string]any{
-		wake("c1", map[string]any{"from": "human", "trigger": true, "body": "please fix it"}),
-		toolCall("c2", "t1", toolStartThread, map[string]any{"title": "Fix"}),
-		toolResult("c3", "t1", `{"created":true,"session_id":"cse_thread"}`),
-		// The same shape from another tool must not be followed.
-		toolCall("c4", "t2", "Bash", map[string]any{"command": "cat x"}),
-		toolResult("c5", "t2", `{"session_id":"cse_stranger"}`),
+	f.sessions = []map[string]any{cloudSession(sid, "2026-12-01T10:00:00Z")}
+	f.events[sid] = conversation(sid)
+	f.unlisted = map[string]map[string]any{
+		chatID:   cloudSession(chatID, "2026-12-01T11:00:00Z"),
+		threadID: cloudSession(threadID, "2026-12-01T12:00:00Z"),
 	}
+	f.replies = map[string]any{
+		projectsPath: list(map[string]any{"id": "chan_a", "channel_session_id": "cse_chat"}),
+		timelinePath: list(threadRow("cse_thread"), threadRow()),
+	}
+	f.events[chatID] = conversation(chatID)
 	f.events[threadID] = []map[string]any{
 		wake("t1", map[string]any{"from": "human", "trigger": false, "body": "older"}, map[string]any{"from": "human", "trigger": true, "body": "please fix it"}),
 		{"type": "user", "uuid": "t2", "created_at": "2026-12-01T10:00:00Z", "isSynthetic": true,
@@ -64,76 +76,97 @@ func projectCloud(t *testing.T) (*fakeCloud, *Client) {
 	return f, c
 }
 
-func syncProject(t *testing.T, c *Client, dir string, ids ...string) SyncResult {
+func syncProject(t *testing.T, c *Client, dir string) SyncResult {
 	t.Helper()
-	res, err := Sync(context.Background(), c, SyncOptions{Dir: dir, Projects: true, SessionIDs: ids})
+	res, err := Sync(context.Background(), c, SyncOptions{Dir: dir, Projects: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return res
 }
 
-func TestSyncFollowsProjectThreads(t *testing.T) {
+func TestSyncFindsProjectSessions(t *testing.T) {
 	f, c := projectCloud(t)
 	dir := t.TempDir()
-	res := syncProject(t, c, dir, chatID)
-	if res.Listed != 0 || res.Projects != 2 || res.Fetched != 2 || len(res.Failed) != 0 {
+	res := syncProject(t, c, dir)
+	if res.Listed != 1 || res.Projects != 2 || res.Fetched != 3 || len(res.Failed)+len(res.Warnings) != 0 {
 		t.Fatalf("first sync = %+v", res)
 	}
 	metas, err := (&Source{Dir: dir}).Enumerate(context.Background(), reader.EnumerateOptions{})
-	if err != nil || len(metas) != 2 {
+	if err != nil || len(metas) != 3 {
 		t.Fatalf("enumerate = %+v, %v", metas, err)
 	}
-	byID := map[string]session.Meta{}
+	parents := map[string]string{}
 	for _, m := range metas {
-		byID[m.ID] = m
+		parents[m.ID] = m.ParentID
 	}
-	if byID[threadID].ParentID != chatID || byID[chatID].ParentID != "" {
-		t.Fatalf("parents = %q, %q", byID[threadID].ParentID, byID[chatID].ParentID)
+	if parents[threadID] != chatID || parents[chatID] != "" || parents[sid] != "" {
+		t.Fatalf("parents = %v", parents)
 	}
 
-	// Without the id again, a rerun refreshes both and finds a new thread.
+	// A new thread, and a listed session a project also names.
 	f.unlisted["session_two"] = cloudSession("session_two", "2026-12-02T12:00:00Z")
 	f.events["session_two"] = conversation("session_two")
-	f.unlisted[chatID]["updated_at"] = "2026-12-02T11:00:00Z"
-	f.events[chatID] = append(f.events[chatID], toolCall("c6", "t3", toolStartThread, nil), toolResult("c7", "t3", `{"session_id":"cse_two"}`))
-	if res := syncProject(t, c, dir); res.Projects != 3 || res.Fetched != 2 || res.Current != 1 || len(res.Failed) != 0 {
+	f.replies[timelinePath] = list(threadRow("cse_thread", sid), threadRow("cse_two"))
+	if res := syncProject(t, c, dir); res.Projects != 3 || res.Fetched != 1 || res.Current != 3 {
 		t.Fatalf("second sync = %+v", res)
 	}
 }
 
-func TestSyncWithoutProjectsLooksNothingUp(t *testing.T) {
-	f, c := projectCloud(t)
-	dir := t.TempDir()
-	syncProject(t, c, dir, chatID)
-	calls := f.totalEventCalls()
-	res := syncOnce(t, c, dir, time.Time{})
-	if res.Projects != 0 || res.Fetched != 0 || f.totalEventCalls() != calls {
+func TestSyncWithoutProjectsAsksForNone(t *testing.T) {
+	_, c := projectCloud(t)
+	if res := syncOnce(t, c, t.TempDir(), time.Time{}); res.Projects != 0 || res.Fetched != 1 {
 		t.Fatalf("plain sync = %+v", res)
 	}
 }
 
-func TestSyncProjectLookupFailures(t *testing.T) {
+func TestSyncProjectTroubleKeepsOtherSessions(t *testing.T) {
+	for name, breakIt := range map[string]func(*fakeCloud){
+		"no access to projects":  func(f *fakeCloud) { f.failPaths = map[string]int{projectsPath: http.StatusForbidden} },
+		"no projects endpoint":   func(f *fakeCloud) { f.failPaths = map[string]int{projectsPath: http.StatusNotFound} },
+		"changed projects reply": func(f *fakeCloud) { f.replies[projectsPath] = map[string]any{"channels": []any{}} },
+		"unsafe project id":      func(f *fakeCloud) { f.replies[projectsPath] = list(map[string]any{"id": "chan_../x"}) },
+		"project gone":           func(f *fakeCloud) { f.failPaths = map[string]int{timelinePath: http.StatusNotFound} },
+		"unsafe session id":      func(f *fakeCloud) { f.replies[timelinePath] = list(threadRow("../x")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, c := projectCloud(t)
+			breakIt(f)
+			if res := syncProject(t, c, t.TempDir()); res.Fetched != 1 || len(res.Warnings) != 1 {
+				t.Fatalf("sync = %+v, want the listed session and one warning", res)
+			}
+		})
+	}
+}
+
+func TestSyncProjectSessionFailures(t *testing.T) {
 	f, c := projectCloud(t)
-	if res := syncProject(t, c, t.TempDir(), "session_gone", chatID); len(res.Failed) != 1 || res.Projects != 2 {
+	delete(f.unlisted, chatID)
+	if res := syncProject(t, c, t.TempDir()); len(res.Failed) != 1 || res.Projects != 1 || res.Fetched != 2 {
 		t.Fatalf("a missing session must not stop the rest: %+v", res)
 	}
-	f.failSession = map[string]int{chatID: http.StatusTooManyRequests}
-	_, err := Sync(context.Background(), c, SyncOptions{Dir: t.TempDir(), Projects: true, SessionIDs: []string{chatID}})
-	if !AccountWide(err) {
+	f.failPaths = map[string]int{projectsPath: http.StatusTooManyRequests}
+	if _, err := Sync(context.Background(), c, SyncOptions{Dir: t.TempDir(), Projects: true}); !AccountWide(err) {
 		t.Fatalf("err = %v, want an account-wide stop", err)
 	}
-	f.failSession = nil
-	f.unlisted[chatID] = map[string]any{"session": map[string]any{"id": chatID}}
-	if res := syncProject(t, c, t.TempDir(), chatID); len(res.Failed) != 1 || res.Projects != 0 {
-		t.Fatalf("a changed reply shape must fail: %+v", res)
+}
+
+func TestSyncWarnsAboutAFullPage(t *testing.T) {
+	f, c := projectCloud(t)
+	rows := make([]map[string]any, projectPageSize)
+	for i := range rows {
+		rows[i] = threadRow()
+	}
+	f.replies[timelinePath] = list(rows...)
+	if res := syncProject(t, c, t.TempDir()); len(res.Warnings) != 1 {
+		t.Fatalf("warnings = %q", res.Warnings)
 	}
 }
 
 func TestProjectTranscriptReadsAsTheConversation(t *testing.T) {
 	_, c := projectCloud(t)
 	dir := t.TempDir()
-	syncProject(t, c, dir, chatID)
+	syncProject(t, c, dir)
 	events, _, err := (&Source{Dir: dir}).Read(transcriptPath(dir, threadID), 0)
 	if err != nil || len(events) != 5 {
 		t.Fatalf("read %d events, %v", len(events), err)
@@ -158,14 +191,15 @@ func TestProjectTranscriptReadsAsTheConversation(t *testing.T) {
 	}
 }
 
-func TestParseSessionID(t *testing.T) {
-	for raw, want := range map[string]string{"session_a1": "session_a1", " cse_a1 ": "session_a1"} {
-		if got, err := ParseSessionID(raw); err != nil || got != want {
-			t.Errorf("ParseSessionID(%q) = %q, %v", raw, got, err)
+func TestSessionID(t *testing.T) {
+	for raw, want := range map[string]string{"session_a1": "session_a1", "cse_a1": "session_a1"} {
+		if got, ok := sessionID(raw); !ok || got != want {
+			t.Errorf("sessionID(%q) = %q, %v", raw, got, ok)
 		}
 	}
-	bad := []string{"", "session_", "cse_", "a1", "session_../x", "session_a/b", "chan_a1"}
-	if i := slices.IndexFunc(bad, func(s string) bool { _, err := ParseSessionID(s); return !errors.Is(err, ErrInvalidSessionID) }); i >= 0 {
-		t.Errorf("ParseSessionID(%q) was accepted", bad[i])
+	for _, raw := range []string{"", "session_", "cse_", "a1", "session_../x", "session_a/b", "chan_a1"} {
+		if _, ok := sessionID(raw); ok {
+			t.Errorf("sessionID(%q) was accepted", raw)
+		}
 	}
 }

@@ -29,20 +29,18 @@ type SyncOptions struct {
 	// downloaded in one Sync. The rest are counted in Remaining and left
 	// for a later Sync, so one daemon pass stays short and polite.
 	MaxFetch int
-	// Projects also syncs Claude project sessions, which the list leaves
-	// out: SessionIDs, those cached by an earlier Sync, and every thread
-	// their transcripts started. Each costs one extra request.
+	// Projects also syncs the sessions of Claude projects, which the list
+	// leaves out. It costs one request for the projects, one per project,
+	// and one per session in them.
 	Projects bool
-	// SessionIDs are sessions to look up by id. Used only with Projects.
-	SessionIDs []string
 }
 
 // SyncResult counts what one Sync did. It holds no transcript data.
 type SyncResult struct {
 	// Listed is the number of sessions the API reported.
 	Listed int
-	// Projects is the number of project sessions found by id. They count in
-	// the fields below like listed ones.
+	// Projects is the number of sessions found through Claude projects.
+	// They count in the fields below like listed ones.
 	Projects int
 	// Fetched sessions had their events downloaded; Current were already
 	// cached at the same update time; Skipped fell before After.
@@ -53,6 +51,8 @@ type SyncResult struct {
 	// Failed holds one message per session that could not be cached. The
 	// rest of the pass still ran.
 	Failed []string
+	// Warnings holds messages about projects that could not be read.
+	Warnings []string
 }
 
 // Sync caches every cloud session newer than opts.After as JSONL files in
@@ -148,53 +148,6 @@ func sessionFailed(ctx context.Context, id string, err error, res *SyncResult) e
 		return err
 	}
 	res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", id, err))
-	return nil
-}
-
-// syncProjects looks up project sessions by id and follows the threads they
-// started. listed sessions are already done.
-func syncProjects(ctx context.Context, c *Client, opts SyncOptions, listed []SessionInfo, res *SyncResult) error {
-	seen := make(map[string]bool, len(listed))
-	for _, info := range listed {
-		seen[info.ID] = true
-	}
-	cached, err := cachedUnlisted(opts.Dir)
-	if err != nil {
-		return err
-	}
-	queue := append(append([]string{}, opts.SessionIDs...), cached...)
-	for len(queue) > 0 {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		id := queue[0]
-		queue = queue[1:]
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		info, err := c.Session(ctx, id)
-		if err != nil {
-			if err := sessionFailed(ctx, id, err, res); err != nil {
-				return err
-			}
-			continue
-		}
-		res.Projects++
-		info.Unlisted = true
-		if err := syncSession(ctx, c, opts, info, res); err != nil {
-			return err
-		}
-		if _, ok := readCached(opts.Dir, id); !ok {
-			continue // skipped or failed: no transcript to follow
-		}
-		threads, err := startedThreads(transcriptPath(opts.Dir, id))
-		if err != nil {
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", id, err))
-			continue
-		}
-		queue = append(queue, threads...)
-	}
 	return nil
 }
 

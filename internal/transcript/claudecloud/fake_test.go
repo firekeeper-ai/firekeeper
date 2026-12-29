@@ -23,8 +23,10 @@ type fakeCloud struct {
 	events   map[string][]map[string]any
 	// unlisted sessions answer by id only, as Claude project sessions do.
 	unlisted map[string]map[string]any
-	// failSession makes the by-id lookup answer with an HTTP status.
-	failSession map[string]int
+	// replies answer other paths with a fixed value, and failPaths with an
+	// HTTP status.
+	replies   map[string]any
+	failPaths map[string]int
 	// pageSize caps events per page, below the client's requested limit.
 	pageSize int
 	// failEvents makes the events endpoint of these sessions answer with
@@ -60,6 +62,14 @@ func (f *fakeCloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	if status := f.failPaths[path]; status != 0 {
+		w.WriteHeader(status)
+		return
+	}
+	if reply, ok := f.replies[path]; ok {
+		_ = json.NewEncoder(w).Encode(reply)
+		return
+	}
 	switch {
 	case path == "/v1/sessions":
 		f.sessionCalls++
@@ -82,10 +92,6 @@ func (f *fakeCloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writePage(w, f.events[id], r.URL.Query().Get("after_id"), limit, "uuid")
 	case strings.HasPrefix(path, "/v1/sessions/"):
 		id := strings.TrimPrefix(path, "/v1/sessions/")
-		if status := f.failSession[id]; status != 0 {
-			w.WriteHeader(status)
-			return
-		}
 		item, ok := f.unlisted[id]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
