@@ -179,7 +179,8 @@ You do **not** need `login`, `serve`, or `daemon install` to use this dashboard.
   anything. `--no-text` omits `text` and `raw` for a structural view containing
   roles, tool calls, models, token counts, and event order.
   `firekeeper summary SESSION_ID [--provider P] [--json]` prints one session's
-  totals: prompts, turns (model responses), tool calls, agent time and tokens.
+  totals: prompts, turns (model responses), tool calls, agent time and tokens,
+  also split by model when it used several.
   `firekeeper turns SESSION_ID [--provider P] --json` reports per-user-turn
   timing, prompt character counts, tokens, running context tokens, peak
   context size, tool calls and errors per tool, and model, without including

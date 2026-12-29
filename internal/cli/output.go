@@ -62,7 +62,7 @@ func schemaFor(command string, ndjson bool) map[string]any {
 		addString("rhythm_timezone")
 		addStringArray("notes")
 	case "summary":
-		for _, name := range []string{"session_id", "provider", "project", "title", "model"} {
+		for _, name := range []string{"session_id", "provider", "project", "title"} {
 			addString(name)
 		}
 		for _, name := range []string{"started_at", "last_activity_at"} {
@@ -73,6 +73,7 @@ func schemaFor(command string, ndjson bool) map[string]any {
 		properties["tool_calls"] = map[string]any{"type": "integer"}
 		properties["agent_seconds"] = map[string]any{"type": []string{"number", "null"}}
 		properties["tokens"] = map[string]any{"type": "object"}
+		addArray("models")
 	case "config":
 		addString("server")
 		addString("token")

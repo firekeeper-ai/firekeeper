@@ -66,9 +66,15 @@ func (a *Activity) TurnsText() string {
 // AgentTimeText is AgentTime for display, a dash when it is not known.
 func (a *Activity) AgentTimeText() string {
 	d, ok := a.AgentTime()
-	switch {
-	case !ok:
+	if !ok {
 		return "—"
+	}
+	return DurationText(d)
+}
+
+// DurationText is an agent time for display, such as "4m 54s".
+func DurationText(d time.Duration) string {
+	switch {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	case d < time.Hour:

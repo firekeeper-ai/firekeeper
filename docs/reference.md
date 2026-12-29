@@ -386,6 +386,11 @@ tokens. `firekeeper recent` lists session ids. In the JSON, `turns` and
 `agent_seconds` are `null` when the transcript does not record them, and
 `tokens` has `input`, `output`, `cache_read` and `cache_write`. Tokens are the
 sum of what the transcript logs and are zero for Cursor CLI, which logs none.
+A session that used several models also gets a row per model, and the JSON
+always has them in `models`; they add up to the totals. Agent time goes to the
+model that replied or called the tool, including the wait for the tool's
+result. Usage logged without a model, such as Copilot CLI's run total for
+several models, is shown as not recorded (an empty `model` in the JSON).
 The title is printed, but no other transcript text. Nothing is uploaded.
 
 ### Per-turn transcript metrics
