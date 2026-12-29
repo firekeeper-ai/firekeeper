@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // Claude projects run a coordinator session (the project chat) and one session
@@ -49,7 +52,7 @@ func sessionID(raw string) (string, bool) {
 	if rest, ok := strings.CutPrefix(id, altPrefix); ok {
 		id = sessionPrefix + rest
 	}
-	return id, len(id) > len(sessionPrefix) && strings.HasPrefix(id, sessionPrefix) && safeID(id)
+	return id, len(id) > len(sessionPrefix) && strings.HasPrefix(id, sessionPrefix) && cloudsync.SafeID(id)
 }
 
 // projects lists the user's Claude projects, archived ones included, and
@@ -65,7 +68,7 @@ func (c *Client) projects(ctx context.Context) ([]project, bool, error) {
 	}
 	var out []project
 	for _, item := range items {
-		if !strings.HasPrefix(item.ID, channelPrefix) || !safeID(item.ID) {
+		if !strings.HasPrefix(item.ID, channelPrefix) || !cloudsync.SafeID(item.ID) {
 			return nil, false, errProjectShape
 		}
 		chat, _ := sessionID(item.Chat)
@@ -121,6 +124,70 @@ func getList[T any](ctx context.Context, c *Client, path string, q url.Values) (
 	return *reply.Data, nil
 }
 
+// Limits on how many project sessions a daemon pass asks about. The projects
+// reply has no update times, so finding a change costs one request a session.
+const (
+	// maxBusyChecks caps sessions that are new or were updated within
+	// busyWindow. New ones beyond it are left for a sooner pass.
+	maxBusyChecks = 50
+	busyWindow    = 24 * time.Hour
+	// maxQuietChecks caps the rest, which take turns.
+	maxQuietChecks = 25
+	// minRecheck keeps a catch-up pass from asking again about a session
+	// the pass before it already checked.
+	minRecheck = cloudsync.MinPollInterval / 2
+)
+
+// projectChecks remembers, between the passes of one daemon run, when each
+// project session was last asked about and when it had last changed.
+type projectChecks struct {
+	now  time.Time
+	seen map[string]projectCheck
+}
+
+type projectCheck struct {
+	checked, updated time.Time
+}
+
+// due picks the sessions to ask about in this pass, those that waited longest
+// first, and counts new sessions that did not fit.
+func (p *projectChecks) due(all []projectSession) ([]projectSession, int) {
+	var busy, quiet []projectSession
+	for _, s := range all {
+		last, ok := p.seen[s.id]
+		switch {
+		case ok && p.now.Sub(last.checked) < minRecheck:
+		case !ok || p.now.Sub(last.updated) < busyWindow:
+			busy = append(busy, s)
+		default:
+			quiet = append(quiet, s)
+		}
+	}
+	// A new session has a zero check time, so it sorts before every other.
+	oldestFirst := func(a, b projectSession) int {
+		return p.seen[a.id].checked.Compare(p.seen[b.id].checked)
+	}
+	slices.SortStableFunc(busy, oldestFirst)
+	slices.SortStableFunc(quiet, oldestFirst)
+	left := 0
+	if len(busy) > maxBusyChecks {
+		for _, s := range busy[maxBusyChecks:] {
+			if _, ok := p.seen[s.id]; !ok {
+				left++
+			}
+		}
+		busy = busy[:maxBusyChecks]
+	}
+	return append(busy, quiet[:min(len(quiet), maxQuietChecks)]...), left
+}
+
+func (p *projectChecks) record(id string, updated time.Time) {
+	if p.seen == nil {
+		p.seen = map[string]projectCheck{}
+	}
+	p.seen[id] = projectCheck{checked: p.now, updated: updated}
+}
+
 // syncProjects caches the sessions of every Claude project. listed sessions
 // are already done. Trouble with projects alone becomes a warning, so an
 // account without them still imports the rest.
@@ -149,11 +216,15 @@ func syncProjects(ctx context.Context, c *Client, opts SyncOptions, listed []Ses
 	}
 	projects, full, err := c.projects(ctx)
 	if err != nil {
+		var status *StatusError
+		res.LogOnly = errors.As(err, &status) &&
+			(status.Status == http.StatusForbidden || status.Status == http.StatusNotFound)
 		return warn("Claude projects could not be listed", err)
 	}
 	if full {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("only the first %d Claude projects were read", projectPageSize))
 	}
+	var found []projectSession
 	for _, p := range projects {
 		sessions, full, err := c.projectSessions(ctx, p)
 		if err != nil {
@@ -170,18 +241,36 @@ func syncProjects(ctx context.Context, c *Client, opts SyncOptions, listed []Ses
 				continue
 			}
 			seen[s.id] = true
-			info, err := c.Session(ctx, s.id)
-			if err != nil {
-				if err := sessionFailed(ctx, s.id, err, res); err != nil {
-					return err
-				}
-				continue
+			found = append(found, s)
+		}
+	}
+	checks := opts.checks
+	if checks != nil {
+		var left int
+		found, left = checks.due(found)
+		res.Remaining += left
+	}
+	for i, s := range found {
+		// Nothing more can be downloaded in this pass, so asking which
+		// sessions changed would only have to be repeated in the next one.
+		if checks != nil && opts.full(res) {
+			res.Remaining += len(found) - i
+			return nil
+		}
+		info, err := c.Session(ctx, s.id)
+		if err != nil {
+			if err := sessionFailed(ctx, s.id, err, res); err != nil {
+				return err
 			}
+		} else {
 			res.Projects++
 			info.ParentID = s.parent
 			if err := syncSession(ctx, c, opts, info, res); err != nil {
 				return err
 			}
+		}
+		if checks != nil {
+			checks.record(s.id, info.UpdatedAt)
 		}
 	}
 	return nil

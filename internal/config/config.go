@@ -72,6 +72,10 @@ type Config struct {
 	// ClaudeCloudInterval is the time between cloud sync passes, from
 	// `[claude_cloud] interval`. Zero means the poller's default.
 	ClaudeCloudInterval time.Duration
+	// CodexCloud and CodexCloudInterval are the same for Codex cloud
+	// threads, with the user's Codex login, from `[codex_cloud]`.
+	CodexCloud         bool
+	CodexCloudInterval time.Duration
 
 	// Path is the config file read, or "" when none was.
 	Path string
@@ -91,6 +95,30 @@ var serverOnly = map[string]bool{
 	"github":            true, // [github] GitHub App sign-in and PR sync settings
 }
 
+// cloudTable is the layout of [claude_cloud] and [codex_cloud].
+type cloudTable struct {
+	Enabled  *bool   `toml:"enabled"`
+	Interval *string `toml:"interval"`
+}
+
+// apply merges the table named key into the settings it controls.
+func (t *cloudTable) apply(c *Config, path, key string, enabled *bool, interval *time.Duration) error {
+	if t == nil {
+		return nil
+	}
+	if t.Enabled != nil {
+		*enabled, c.Sources[key] = *t.Enabled, "file"
+	}
+	if t.Interval != nil {
+		d, err := time.ParseDuration(strings.TrimSpace(*t.Interval))
+		if err != nil || d <= 0 {
+			return fmt.Errorf("config: %s: %s.interval %q is not a positive duration such as \"15m\"", path, key, *t.Interval)
+		}
+		*interval, c.Sources[key] = d, "file"
+	}
+	return nil
+}
+
 // file is the TOML layout.
 type file struct {
 	Server       *string                  `toml:"server"`
@@ -108,10 +136,8 @@ type file struct {
 	ClaudeLimits *struct {
 		Enabled *bool `toml:"enabled"`
 	} `toml:"claude_limits"`
-	ClaudeCloud *struct {
-		Enabled  *bool   `toml:"enabled"`
-		Interval *string `toml:"interval"`
-	} `toml:"claude_cloud"`
+	ClaudeCloud *cloudTable `toml:"claude_cloud"`
+	CodexCloud  *cloudTable `toml:"codex_cloud"`
 
 	// Settings that only the separate dashboard server reads. They are
 	// accepted so one config file can serve both programs, and ignored here.
@@ -313,22 +339,10 @@ func (c *Config) readFile(path, home string) error {
 	if f.ClaudeLimits != nil && f.ClaudeLimits.Enabled != nil {
 		c.ClaudeLimits, c.Sources["claude_limits"] = *f.ClaudeLimits.Enabled, "file"
 	}
-	if f.ClaudeCloud != nil {
-		if f.ClaudeCloud.Enabled != nil {
-			c.ClaudeCloud, c.Sources["claude_cloud"] = *f.ClaudeCloud.Enabled, "file"
-		}
-		if f.ClaudeCloud.Interval != nil {
-			d, err := time.ParseDuration(strings.TrimSpace(*f.ClaudeCloud.Interval))
-			if err != nil || d <= 0 {
-				return fmt.Errorf("config: %s: claude_cloud.interval %q is not a positive duration such as \"15m\"", path, *f.ClaudeCloud.Interval)
-			}
-			c.ClaudeCloudInterval = d
-			if c.Sources["claude_cloud"] == "" {
-				c.Sources["claude_cloud"] = "file"
-			}
-		}
+	if err := f.ClaudeCloud.apply(c, path, "claude_cloud", &c.ClaudeCloud, &c.ClaudeCloudInterval); err != nil {
+		return err
 	}
-	return nil
+	return f.CodexCloud.apply(c, path, "codex_cloud", &c.CodexCloud, &c.CodexCloudInterval)
 }
 
 // Apply returns c with flag overrides applied.

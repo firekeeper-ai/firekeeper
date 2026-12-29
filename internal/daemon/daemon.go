@@ -31,6 +31,8 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/codexcloud"
 )
 
 const (
@@ -86,7 +88,10 @@ type Config struct {
 	// ClaudeCloud, when enabled, also imports Claude Code on the web
 	// sessions on its own, slower schedule. Off unless the config file
 	// turns it on.
-	ClaudeCloud ClaudeCloudConfig
+	ClaudeCloud CloudConfig
+
+	// CodexCloud does the same for Codex cloud threads.
+	CodexCloud CloudConfig
 
 	// RunOnce, Heartbeat, Clock, Rand, and Listen replace the real
 	// implementations in tests. Nil means reporter.RunOnce,
@@ -107,11 +112,11 @@ type TelemetryConfig struct {
 	Path    string
 }
 
-// ClaudeCloudConfig is the opt-in Claude Code on the web poller.
-type ClaudeCloudConfig struct {
+// CloudConfig is one opt-in cloud poller.
+type CloudConfig struct {
 	Enabled bool
 	// Interval is the time between cloud passes. Zero means
-	// claudecloud.DefaultPollInterval.
+	// cloudsync.DefaultPollInterval.
 	Interval time.Duration
 	// Poller replaces the real poller in tests.
 	Poller CloudPoller
@@ -119,7 +124,7 @@ type ClaudeCloudConfig struct {
 
 // CloudPoller runs a cloud pass when one is due.
 type CloudPoller interface {
-	Poll(context.Context) claudecloud.PollResult
+	Poll(context.Context) cloudsync.PollResult
 }
 
 // Run reports every Interval until ctx is cancelled. Cancelling ctx is a
@@ -133,8 +138,13 @@ func Run(ctx context.Context, cfg Config) error {
 	if cfg.Interval < MinInterval {
 		return fmt.Errorf("interval must be at least %s", MinInterval)
 	}
-	if cfg.ClaudeCloud.Enabled && cfg.ClaudeCloud.Interval != 0 && cfg.ClaudeCloud.Interval < claudecloud.MinPollInterval {
-		return fmt.Errorf("claude_cloud.interval must be at least %s", claudecloud.MinPollInterval)
+	for _, cloud := range []struct {
+		table string
+		CloudConfig
+	}{{"claude_cloud", cfg.ClaudeCloud}, {"codex_cloud", cfg.CodexCloud}} {
+		if cloud.Enabled && cloud.Interval != 0 && cloud.Interval < cloudsync.MinPollInterval {
+			return fmt.Errorf("%s.interval must be at least %s", cloud.table, cloudsync.MinPollInterval)
+		}
 	}
 	if !cfg.Reporter.Uploading() && !cfg.Telemetry.Enabled {
 		return ErrNoProviders
@@ -183,7 +193,7 @@ func Run(ctx context.Context, cfg Config) error {
 
 	d := &daemon{cfg: cfg, log: log.New(w, "", log.LstdFlags)}
 	d.cfg.Reporter.Providers = d.usableProviders(cfg.Reporter.Providers)
-	d.cloud = d.newCloudPoller()
+	d.cloud = d.newCloudPollers()
 	listenDone := d.startTelemetry(ctx, w)
 	switch {
 	case d.cfg.Reporter.Uploading():
@@ -268,39 +278,65 @@ type daemon struct {
 	// scanAfter opens the next pass's scan window. Zero until the first
 	// pass sets it from Reporter.ScanLookback.
 	scanAfter time.Time
-	// cloud is the Claude Code on the web poller, nil when it is off.
-	cloud CloudPoller
+	// cloud holds a poller for each cloud sync that is on.
+	cloud []CloudPoller
 }
 
-// newCloudPoller returns the cloud poller when it is enabled and can run.
-// A configuration problem is logged and written to the status file for the
-// dashboard; the rest of the daemon runs as usual.
-func (d *daemon) newCloudPoller() CloudPoller {
-	cc := d.cfg.ClaudeCloud
-	if !cc.Enabled {
-		return nil
+// newCloudPollers returns a poller for each cloud sync that is on and can run.
+// They share nothing but the schedule's code: one with an expired login backs
+// off alone.
+func (d *daemon) newCloudPollers() []CloudPoller {
+	var pollers []CloudPoller
+	add := func(cc CloudConfig, name, login, statusFile string, build func() (*cloudsync.Poller, error)) {
+		if !cc.Enabled {
+			return
+		}
+		if cc.Poller != nil {
+			pollers = append(pollers, cc.Poller)
+			return
+		}
+		p, err := build()
+		if err != nil {
+			// The rest of the daemon runs as usual; the dashboard shows why
+			// this sync does not.
+			d.log.Printf("%s sync is off: %v", name, err)
+			_ = cloudsync.WriteStatus(filepath.Join(d.cfg.Dir, statusFile), cloudsync.Status{LastAttempt: d.now(), Warning: err.Error()})
+			return
+		}
+		d.log.Printf("%s sync: on, every %s, with your %s login (read-only)", name, p.Interval(), login)
+		pollers = append(pollers, p)
 	}
-	if cc.Poller != nil {
-		return cc.Poller
-	}
-	statusPath := filepath.Join(d.cfg.Dir, claudecloud.StatusFile)
-	p, err := claudecloud.NewPoller(claudecloud.PollerConfig{
-		Reporter:   d.cfg.Reporter,
-		Interval:   cc.Interval,
-		Lookback:   d.cfg.Reporter.ScanLookback,
-		Dir:        filepath.Join(d.cfg.Dir, "cloud", "claude"),
-		StatusPath: statusPath,
-		Logf:       d.log.Printf,
-		Now:        d.now,
+	add(d.cfg.ClaudeCloud, "claude cloud", "Claude Code", claudecloud.StatusFile, func() (*cloudsync.Poller, error) {
+		return claudecloud.NewPoller(claudecloud.PollerConfig{
+			Reporter:   d.cfg.Reporter,
+			Interval:   d.cfg.ClaudeCloud.Interval,
+			Lookback:   d.cfg.Reporter.ScanLookback,
+			Dir:        filepath.Join(d.cfg.Dir, "cloud", "claude"),
+			StatusPath: filepath.Join(d.cfg.Dir, claudecloud.StatusFile),
+			Logf:       d.log.Printf,
+			Now:        d.now,
+		})
 	})
-	if err != nil {
-		d.log.Printf("claude cloud sync is off: %v", err)
-		now := d.now()
-		_ = claudecloud.WriteStatus(statusPath, claudecloud.Status{LastAttempt: now, Warning: err.Error()})
-		return nil
-	}
-	d.log.Printf("claude cloud sync: on, every %s, with your Claude Code login (read-only)", p.Interval())
-	return p
+	add(d.cfg.CodexCloud, "codex cloud", "Codex", codexcloud.StatusFile, func() (*cloudsync.Poller, error) {
+		home := d.cfg.Reporter.Home
+		if home == "" {
+			h, err := os.UserHomeDir()
+			if err != nil {
+				return nil, errors.New("find home directory")
+			}
+			home = h
+		}
+		return codexcloud.NewPoller(codexcloud.PollerConfig{
+			Reporter:    d.cfg.Reporter,
+			Interval:    d.cfg.CodexCloud.Interval,
+			Lookback:    d.cfg.Reporter.ScanLookback,
+			Dir:         d.cfg.Dir,
+			Logf:        d.log.Printf,
+			Now:         d.now,
+			Credentials: func() (codexcloud.Credentials, error) { return codexcloud.LoadCredentials(home) },
+		})
+	})
+	return pollers
 }
 
 func (d *daemon) now() time.Time {
@@ -327,8 +363,10 @@ func (d *daemon) loop(ctx context.Context) {
 	failures := 0
 	for {
 		err := d.cycle(ctx)
-		if d.cloud != nil && ctx.Err() == nil {
-			d.cloud.Poll(ctx)
+		for _, cloud := range d.cloud {
+			if ctx.Err() == nil {
+				cloud.Poll(ctx)
+			}
 		}
 		if ctx.Err() != nil {
 			d.log.Printf("stopped")

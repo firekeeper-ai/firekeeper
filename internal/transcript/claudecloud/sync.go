@@ -9,8 +9,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
+
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // cacheSchema is the layout version of cached metadata. Raising it makes the
@@ -33,26 +34,17 @@ type SyncOptions struct {
 	// leaves out. It costs one request for the projects, one per project,
 	// and one per session in them.
 	Projects bool
+	// checks, when set, spreads those per-session requests over several
+	// Syncs. Nil asks about every session.
+	checks *projectChecks
 }
 
-// SyncResult counts what one Sync did. It holds no transcript data.
-type SyncResult struct {
-	// Listed is the number of sessions the API reported.
-	Listed int
-	// Projects is the number of sessions found through Claude projects.
-	// They count in the fields below like listed ones.
-	Projects int
-	// Fetched sessions had their events downloaded; Current were already
-	// cached at the same update time; Skipped fell before After.
-	Fetched, Current, Skipped int
-	// Remaining counts sessions that needed a download but were left for a
-	// later Sync by MaxFetch.
-	Remaining int
-	// Failed holds one message per session that could not be cached. The
-	// rest of the pass still ran.
-	Failed []string
-	// Warnings holds messages about projects that could not be read.
-	Warnings []string
+// SyncResult counts what one Sync did.
+type SyncResult = cloudsync.Result
+
+// full reports whether res used up MaxFetch.
+func (o SyncOptions) full(res *SyncResult) bool {
+	return o.MaxFetch > 0 && res.Fetched+len(res.Failed) >= o.MaxFetch
 }
 
 // Sync caches every cloud session newer than opts.After as JSONL files in
@@ -73,13 +65,8 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (SyncResult, error) 
 	if opts.Dir == "" {
 		return res, errors.New("claudecloud: no cache directory")
 	}
-	if err := os.MkdirAll(opts.Dir, 0o700); err != nil {
-		return res, errors.New("claudecloud: create cache directory")
-	}
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(opts.Dir, 0o700); err != nil {
-			return res, errors.New("claudecloud: protect cache directory")
-		}
+	if err := cloudsync.MakeCacheDir(opts.Dir); err != nil {
+		return res, fmt.Errorf("claudecloud: %w", err)
 	}
 	sessions, err := c.Sessions(ctx)
 	if err != nil {
@@ -117,7 +104,7 @@ func syncSession(ctx context.Context, c *Client, opts SyncOptions, info SessionI
 		res.Current++
 		return nil
 	}
-	if opts.MaxFetch > 0 && res.Fetched+len(res.Failed) >= opts.MaxFetch {
+	if opts.full(res) {
 		res.Remaining++
 		return nil
 	}
@@ -204,7 +191,7 @@ func transcriptPath(dir, id string) string { return filepath.Join(dir, id+".json
 func metaPath(dir, id string) string       { return filepath.Join(dir, id+".json") }
 
 func readCached(dir, id string) (SessionInfo, bool) {
-	if !safeID(id) {
+	if !cloudsync.SafeID(id) {
 		return SessionInfo{}, false
 	}
 	data, err := os.ReadFile(metaPath(dir, id))
@@ -229,39 +216,12 @@ func writeCached(dir string, info SessionInfo, lines [][]byte) error {
 		body.Write(line)
 		body.WriteByte('\n')
 	}
-	if err := writeAtomic(transcriptPath(dir, info.ID), body.Bytes(), info.UpdatedAt); err != nil {
+	if err := cloudsync.WriteAtomic(transcriptPath(dir, info.ID), body.Bytes(), info.UpdatedAt); err != nil {
 		return err
 	}
 	meta, err := json.Marshal(info)
 	if err != nil {
 		return errors.New("encode cache metadata")
 	}
-	return writeAtomic(metaPath(dir, info.ID), meta, info.UpdatedAt)
-}
-
-func writeAtomic(path string, data []byte, mtime time.Time) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
-		return errors.New("write cache file")
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	if err := os.Chmod(name, 0o600); err != nil {
-		tmp.Close()
-		return errors.New("write cache file")
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return errors.New("write cache file")
-	}
-	if err := tmp.Close(); err != nil {
-		return errors.New("write cache file")
-	}
-	if !mtime.IsZero() {
-		_ = os.Chtimes(name, mtime, mtime)
-	}
-	if err := os.Rename(name, path); err != nil {
-		return errors.New("write cache file")
-	}
-	return nil
+	return cloudsync.WriteAtomic(metaPath(dir, info.ID), meta, info.UpdatedAt)
 }

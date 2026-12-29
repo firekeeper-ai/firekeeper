@@ -127,6 +127,8 @@ type codexUsageResultMsg struct {
 	refreshed  time.Time
 	err        error
 	historyErr error
+	// cloudSyncWarn is the daemon's last Codex cloud sync problem.
+	cloudSyncWarn string
 }
 
 type codexRPCError struct {
@@ -173,10 +175,11 @@ func refreshCodexUsage() tea.Cmd {
 		history, historyErr := readCodexHistoricalSessions()
 		snapshot.History = history
 		return codexUsageResultMsg{
-			snapshot:   snapshot,
-			refreshed:  time.Now(),
-			err:        err,
-			historyErr: historyErr,
+			snapshot:      snapshot,
+			refreshed:     time.Now(),
+			err:           err,
+			historyErr:    historyErr,
+			cloudSyncWarn: codexCloudStatusSource(),
 		}
 	}
 }

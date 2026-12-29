@@ -16,6 +16,8 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/codexcloud"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
 )
 
@@ -44,6 +46,15 @@ var claudeCloudSync = func(ctx context.Context, home, dir string, after time.Tim
 	return claudecloud.Sync(ctx, claudecloud.NewClient(creds), claudecloud.SyncOptions{Dir: dir, After: after, Progress: progress, Projects: true})
 }
 
+// codexCloudSync does the same for Codex cloud threads.
+var codexCloudSync = func(ctx context.Context, home, dir string, after time.Time, progress io.Writer) (cloudsync.Result, error) {
+	creds, err := codexcloud.LoadCredentials(home)
+	if err != nil {
+		return cloudsync.Result{}, err
+	}
+	return codexcloud.Sync(ctx, codexcloud.NewClient(creds), codexcloud.SyncOptions{Dir: dir, After: after, Progress: progress})
+}
+
 // claudeCloudDir is where cloud sessions are cached: Firekeeper's own
 // directory, never the Claude Code config directory.
 func claudeCloudDir(home string) string {
@@ -69,6 +80,7 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	fs.IntVar(&cfg.Limit, "limit", 0, "import at most this many sessions, newest first")
 	fs.BoolVar(&cfg.DryRun, "dry-run", false, "print the plan without uploading")
 	cloud := fs.Bool("claude-cloud", false, "import Claude Code on the web sessions instead of local ones (uses your Claude Code login and Anthropic's internal API)")
+	codexCloud := fs.Bool("codex-cloud", false, "import Codex cloud threads instead of local sessions (uses your Codex login and OpenAI's internal service)")
 	yes := fs.Bool("yes", false, "upload without asking for confirmation")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -86,6 +98,10 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	}
 	if *cloud && (*all || len(providers) > 0) {
 		fmt.Fprintln(stderr, "firekeeper backfill: --claude-cloud imports only cloud sessions; run it without --all or --provider")
+		return 2
+	}
+	if *codexCloud && (*cloud || *all || len(providers) > 0) {
+		fmt.Fprintln(stderr, "firekeeper backfill: --codex-cloud imports only Codex cloud threads; run it without --claude-cloud, --all or --provider")
 		return 2
 	}
 	if cfg.Since < 0 {
@@ -116,10 +132,24 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	applyReporterConfig(&cfg.Config, c)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if *cloud {
-		if code := prepareClaudeCloud(ctx, &cfg, stdout, stderr); code != 0 {
-			return code
-		}
+	home, homeErr := configHome()
+	if (*cloud || *codexCloud) && homeErr != nil {
+		fmt.Fprintln(stderr, "firekeeper backfill: find home directory")
+		return 1
+	}
+	code := 0
+	switch {
+	case *cloud:
+		fmt.Fprintln(stderr, "Fetching Claude Code on the web sessions from api.anthropic.com with your Claude Code login (read-only)...")
+		dir := claudeCloudDir(home)
+		code = prepareCloud(ctx, &cfg, home, dir, transcript.ProviderClaude, claudeCloudSync, &claudecloud.Source{Dir: dir}, stdout, stderr)
+	case *codexCloud:
+		fmt.Fprintln(stderr, "Fetching Codex cloud threads from chatgpt.com with your Codex login (read-only)...")
+		dir := codexcloud.CacheDir(filepath.Join(home, ".firekeeper"))
+		code = prepareCloud(ctx, &cfg, home, dir, transcript.ProviderCodex, codexCloudSync, &codexcloud.Source{Dir: dir}, stdout, stderr)
+	}
+	if code != 0 {
+		return code
 	}
 	if *all {
 		cfg.Providers, err = detectBackfillProviders(stderr)
@@ -206,25 +236,19 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// prepareClaudeCloud downloads the cloud sessions and points cfg at the
-// cache, so the normal plan, confirm and upload steps handle them. It runs
-// only for --claude-cloud. Even with --dry-run it fetches, since the plan
+// prepareCloud downloads a provider's cloud sessions with sync and points cfg
+// at the cache, so the normal plan, confirm and upload steps handle them. Even with --dry-run it fetches, since the plan
 // needs the events; nothing is uploaded to the dashboard.
-func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, stdout, stderr io.Writer) int {
-	home, err := configHome()
-	if err != nil {
-		fmt.Fprintln(stderr, "firekeeper backfill: find home directory")
-		return 1
-	}
+func prepareCloud(ctx context.Context, cfg *reporter.BackfillConfig, home, dir string, provider transcript.Provider,
+	sync func(ctx context.Context, home, dir string, after time.Time, progress io.Writer) (cloudsync.Result, error),
+	source cloudsync.Source, stdout, stderr io.Writer) int {
 	cutoff := cfg.After
 	if cfg.Since > 0 {
 		if since := time.Now().Add(-cfg.Since); since.After(cutoff) {
 			cutoff = since
 		}
 	}
-	dir := claudeCloudDir(home)
-	fmt.Fprintln(stderr, "Fetching Claude Code on the web sessions from api.anthropic.com with your Claude Code login (read-only)...")
-	res, err := claudeCloudSync(ctx, home, dir, cutoff, stderr)
+	res, err := sync(ctx, home, dir, cutoff, stderr)
 	switch {
 	case errors.Is(err, context.Canceled):
 		fmt.Fprintln(stderr, "firekeeper backfill: interrupted; run it again to resume")
@@ -245,10 +269,8 @@ func prepareClaudeCloud(ctx context.Context, cfg *reporter.BackfillConfig, stdou
 	}
 	fmt.Fprintf(stdout, "Cloud sessions: %d listed%s, %d downloaded, %d already cached, %d older than the cutoff\n",
 		res.Listed, projects, res.Fetched, res.Current, res.Skipped)
-	source := &claudecloud.Source{Dir: dir}
-	only := func(provider transcript.Provider) bool { return provider == transcript.ProviderClaude }
-	cfg.Providers = []transcript.Provider{transcript.ProviderClaude}
-	cfg.Sources = func(provider transcript.Provider) (reader.Source, bool) { return source, only(provider) }
-	cfg.Enumerators = func(provider transcript.Provider) (reader.Enumerator, bool) { return source, only(provider) }
+	cfg.Providers = []transcript.Provider{provider}
+	cfg.Sources = func(p transcript.Provider) (reader.Source, bool) { return source, p == provider }
+	cfg.Enumerators = func(p transcript.Provider) (reader.Enumerator, bool) { return source, p == provider }
 	return 0
 }

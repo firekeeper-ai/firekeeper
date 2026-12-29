@@ -45,7 +45,9 @@ described in section 1.3.
   The Claude limits lookup also reads Claude Code's existing OAuth sign-in
   when available, as described in section 1.3. So do `backfill
   --claude-cloud` and, only when `[claude_cloud] enabled = true`, the daemon,
-  to import Claude Code on the web sessions (section 1.3).
+  to import Claude Code on the web sessions (section 1.3). In the same way,
+  `backfill --codex-cloud` and `[codex_cloud] enabled = true` read the login in
+  Codex's `auth.json`.
   Sessions in repositories containing a `.firekeeper-ignore` file, or matching
   `exclude` in the config, are never read.
 - **Writes**, under `~/.firekeeper/`: `setup-complete` (an empty file that
@@ -90,7 +92,8 @@ None sends session data, and none goes to me:
   --claude-cloud`, or turn on `[claude_cloud] enabled = true` for the daemon
   (off by default), Firekeeper reads your Claude Code login (the macOS
   keychain on macOS; `~/.claude/.credentials.json` on Linux and Windows) and
-  the organization id in `~/.claude.json`, and requests your cloud sessions
+  the organization id in `~/.claude.json`, and requests your cloud sessions,
+  including those of your Claude projects,
   from `api.anthropic.com`, an undocumented API governed by Anthropic's terms
   and privacy policy. Those files are read, never written, and the token is
   never refreshed. The token stays in memory and is never stored, logged, or
@@ -99,6 +102,15 @@ None sends session data, and none goes to me:
   that folder. On Unix the cache directory is mode `0700` and its files are
   mode `0600`. On Windows the cache inherits its parent directory's ACL;
   Firekeeper does not set a separate owner-only ACL.
+- **Codex cloud**: only when you run `firekeeper backfill --codex-cloud`, or
+  turn on `[codex_cloud] enabled = true` for the daemon (off by default),
+  Firekeeper reads the ChatGPT login in `~/.codex/auth.json` and requests your
+  cloud threads from `codex-cloud-backend.chatgpt.com`, an undocumented
+  service governed by OpenAI's terms and privacy policy. The file is read,
+  never written, and the token is never refreshed, stored, logged, or
+  uploaded. Threads are cached unredacted in `~/.firekeeper/cloud/codex/`,
+  with the same permissions and lifetime as the Claude cache, and then
+  uploaded as in section 1.4.
 - **Copilot plan details**: if a GitHub token is available, Firekeeper sends
   it to GitHub's API (or `GITHUB_API_URL`) to read your Copilot plan. This is
   governed by GitHub's privacy statement. The token is not stored or logged.

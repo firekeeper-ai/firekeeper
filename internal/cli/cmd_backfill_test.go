@@ -14,6 +14,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 // stubBackfill records the config and answers as a pass that planned one
@@ -261,6 +262,37 @@ func TestBackfillClaudeCloudNeedsNoOtherProviderFlags(t *testing.T) {
 		}
 		if call.called {
 			t.Fatalf("%v: downloaded before rejecting the flags", args)
+		}
+	}
+}
+
+func TestBackfillCodexCloudWiresTheCache(t *testing.T) {
+	got, _ := stubBackfill(t, "", false)
+	home := t.TempDir()
+	previousSync, previousHome := codexCloudSync, configHome
+	t.Cleanup(func() { codexCloudSync, configHome = previousSync, previousHome })
+	configHome = func() (string, error) { return home, nil }
+	var dir string
+	codexCloudSync = func(_ context.Context, _, d string, _ time.Time, _ io.Writer) (cloudsync.Result, error) {
+		dir = d
+		return cloudsync.Result{Listed: 2, Fetched: 2}, nil
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runBackfill([]string{"--codex-cloud", "--yes"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("code %d, stderr %q", code, stderr.String())
+	}
+	if dir != filepath.Join(home, ".firekeeper", "cloud", "codex") {
+		t.Fatalf("dir = %q", dir)
+	}
+	if len(got.Providers) != 1 || got.Providers[0] != transcript.ProviderCodex || got.Sources == nil || got.Enumerators == nil {
+		t.Fatalf("config = %+v", got)
+	}
+	if _, ok := got.Sources(transcript.ProviderClaude); ok {
+		t.Fatal("cloud source answers for another provider")
+	}
+	for _, other := range [][]string{{"--claude-cloud"}, {"--all"}, {"--provider", "codex"}} {
+		if code := runBackfill(append([]string{"--codex-cloud"}, other...), &stdout, &stderr); code != 2 {
+			t.Fatalf("%v was accepted", other)
 		}
 	}
 }

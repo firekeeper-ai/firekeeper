@@ -13,7 +13,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/daemon"
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
-	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 	"github.com/firekeeper-ai/firekeeper/internal/version"
 )
 
@@ -120,7 +120,7 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 			"scan_lookback": c.ScanLookback.String(), "exclude": append([]string{}, c.Exclude...),
 			"redact_paths": append([]string{}, c.RedactPaths...), "telemetry_enabled": c.TelemetryEnabled,
 			"telemetry_port": c.TelemetryPort, "claude_limits_enabled": c.ClaudeLimits,
-			"claude_cloud_enabled": c.ClaudeCloud,
+			"claude_cloud_enabled": c.ClaudeCloud, "codex_cloud_enabled": c.CodexCloud,
 		}
 		if err := json.NewEncoder(stdout).Encode(values); err != nil {
 			fmt.Fprintf(stderr, "%s: write JSON: %v\n", name, err)
@@ -160,11 +160,14 @@ func writeConfig(w io.Writer, c config.Config) {
 	fmt.Fprintf(w, "\n[redact]\npaths = %s\n", tomlList(c.RedactPaths))
 	fmt.Fprintf(w, "\n[telemetry]\nenabled = %t%s\nport = %d\n", c.TelemetryEnabled, src("telemetry"), c.TelemetryPort)
 	fmt.Fprintf(w, "\n[claude_limits]\nenabled = %t%s\n", c.ClaudeLimits, src("claude_limits"))
-	cloudInterval := c.ClaudeCloudInterval
-	if cloudInterval == 0 {
-		cloudInterval = claudecloud.DefaultPollInterval
+	cloud := func(table string, on bool, interval time.Duration) {
+		if interval == 0 {
+			interval = cloudsync.DefaultPollInterval
+		}
+		fmt.Fprintf(w, "\n[%s]\nenabled = %t%s\ninterval = %q\n", table, on, src(table), interval.String())
 	}
-	fmt.Fprintf(w, "\n[claude_cloud]\nenabled = %t%s\ninterval = %q\n", c.ClaudeCloud, src("claude_cloud"), cloudInterval.String())
+	cloud("claude_cloud", c.ClaudeCloud, c.ClaudeCloudInterval)
+	cloud("codex_cloud", c.CodexCloud, c.CodexCloudInterval)
 }
 
 func tomlList(items []string) string {

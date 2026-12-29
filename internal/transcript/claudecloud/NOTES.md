@@ -119,7 +119,7 @@ thread. None of them is in `GET /sessions`, but `GET /sessions/{id}` and
 `[claude_cloud] enabled = true` (off by default, `claude` must be in
 `providers`) makes the daemon run a cloud pass every `interval` (default 15m,
 minimum 10m), after its normal cycle. A pass is one `GET /sessions` (all
-pages), event downloads for at most 25 sessions whose `updated_at` moved
+pages), the Claude projects (below), event downloads for at most 25 sessions whose `updated_at` moved
 since the cache, then the normal reporter pass over the cache, which uploads
 only lines past the saved offset. The first window is `scan_lookback`. A pass
 that hits the 25 cap runs again after a minute, but only when no session
@@ -135,6 +135,15 @@ and the session costs one request per pass until it works or leaves the
 list. The
 last outcome is in `~/.firekeeper/claude-cloud-status.json` (no secrets) for
 the TUI.
+
+Projects cost one request for the list, one per project and one per session
+asked about, because the timeline items used here carry no session update
+time. A pass asks about at most 50 sessions that are new or changed within 24
+hours and 25 others, longest unchecked first, and stops asking once the 25
+downloads are used up. What was checked is kept in memory only, so a restart
+goes through all of them again, 50 a minute. No access to projects (403 or
+404 on the list) is logged but not shown on the Overview tab.
+
 - `session_context.cwd` is an empty string on every session seen (29 of 29).
   The importer uses `/claude-cloud/<owner>/<repo>` in its absence. An API cwd
   is displayed if provided, but neither path is resolved on this machine.

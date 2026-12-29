@@ -960,6 +960,7 @@ that is still running keeps the state discovery reports for it.
 | `--provider NAME` | Import this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`, `grok`. |
 | `--all` | Import all supported providers found locally, for this pass only. |
 | `--claude-cloud` | Import Claude Code on the web sessions instead of local ones. See [Cloud sessions](#claude-code-on-the-web-cloud-sessions). Not with `--all` or `--provider`. |
+| `--codex-cloud` | Import Codex cloud threads instead of local sessions. See [Codex cloud threads](#codex-cloud-threads). Not with `--claude-cloud`, `--all` or `--provider`. |
 | `--since DURATION` | Only import transcripts modified within the duration, for example `720h`. |
 | `--after YYYY-MM-DD` | Only import transcripts modified after this local date. Use `--since` or `--after`, not both. |
 | `--limit N` | Import at most N sessions, newest first. Run again to continue. |
@@ -1048,11 +1049,12 @@ Firekeeper asks for your projects, then for the sessions in each one:
   adds for Claude is shown as system. The original record is still uploaded,
   redacted, with each event.
 - **Requests.** One for the projects, one per project, and one per session in
-  them on every run, plus downloads for what changed.
+  them on every backfill, plus downloads for what changed. The daemon asks
+  about fewer sessions at a time; see below.
 - **Problems stay separate.** If projects cannot be read, for example because
   your account has none, a warning says so and the other sessions are imported.
-- **The daemon does not import project sessions yet.** Run the backfill again
-  to update them.
+- **The daemon keeps them in sync** whenever `[claude_cloud]` is on, as the
+  next section describes. There is no separate switch.
 
 #### Keeping cloud sessions in sync from the daemon
 
@@ -1069,13 +1071,22 @@ interval = "15m"    # time between cloud passes; default 15m, minimum 10m
 ```
 
 Restart the daemon after editing the file. Each cloud pass lists your
-sessions once, downloads at most 25 that are new or changed since the last
+sessions once, looks through your Claude projects, downloads at most 25
+sessions that are new or changed since the last
 pass (a session updated before the daemon started is included when it falls
 within `scan_lookback`; use `backfill --claude-cloud` for older history), and
 uploads only the new events through the same redaction and batching as
 everything else. A pass that leaves sessions for later runs again after a
-minute. Sessions that did not change cost one list request and no
+minute. Ordinary sessions that did not change cost one list request and no
 downloads.
+
+Claude gives no update times for the sessions in a project, so each one has to
+be asked about. A pass asks for the projects, for the threads of each, and then
+about at most 50 sessions that are new or changed in the last 24 hours and 25
+quieter ones, which take turns. A thread that wakes up after a quiet day can
+therefore take a few passes to appear when you have many. Project warnings,
+such as reaching the 200-thread limit, are logged once and shown on the
+Overview tab. If your account has no access to projects, that is only logged.
 
 Failures never stop the daemon. No login, an expired login, a refused login
 (HTTP 401 or 403), rate limiting (429), a server error (5xx), no reply, and an
@@ -1091,6 +1102,52 @@ with one session only (deleted, HTTP 404, or unreadable) is a warning: the
 rest of the pass continues, and that session is asked for once per pass,
 after the normal interval, never the one-minute catch-up. The same credential rules apply as for
 `backfill --claude-cloud` above.
+
+#### Codex cloud threads
+
+Threads you run with `codex --cloud` live on OpenAI's servers, so plain
+`backfill` and the daemon's normal pass cannot see them. Import them once:
+
+```sh
+firekeeper backfill --codex-cloud --dry-run    # download, then print the plan
+firekeeper backfill --codex-cloud              # print the plan, ask, upload
+```
+
+or let the daemon keep them in sync. It is off until you turn it on, and
+`codex` must also be in `providers`:
+
+```toml
+providers = ["codex"]
+
+[codex_cloud]
+enabled = true      # default false
+interval = "15m"    # default 15m, minimum 10m
+```
+
+- **Undocumented service.** Firekeeper reads your threads from the internal
+  service the Codex CLI uses, `codex-cloud-backend.chatgpt.com`. OpenAI does
+  not document it and can change it without notice; then the import fails with
+  an error. Firekeeper only calls the methods that list threads and read their
+  items.
+- **Login.** It uses the ChatGPT login `codex login` saved in
+  `~/.codex/auth.json` (or `CODEX_HOME`). An API key does not work, and a login
+  kept in the system keyring cannot be read. The file is never written and the
+  token never refreshed: when it expires, run `codex` once.
+- **Which threads.** The ones the Codex CLI lists as cloud threads. Threads of
+  other ChatGPT products on the same service are skipped.
+- **What is imported.** Prompts, replies, commands with their output, file
+  changes and MCP tool calls, for active and archived threads. Other item
+  types are kept as empty markers. The service sends no token counts, so these
+  sessions show none, and long command output may arrive already shortened.
+- **Running threads.** A command or reply still in progress is uploaded once
+  it has finished.
+- **Schedule and failures** work as for Claude: at most 25 threads per pass,
+  backoff up to 6 hours, and a "Cloud sync" note on the Codex card. The two
+  syncs back off separately. The status file is
+  `~/.firekeeper/codex-cloud-status.json`.
+- **Cache.** Threads are cached, not redacted, in `~/.firekeeper/cloud/codex/`
+  with the same permissions as the Claude cache. `exclude` and local Git
+  metadata do not apply, since the paths are not on this machine.
 
 ### Linking a machine
 

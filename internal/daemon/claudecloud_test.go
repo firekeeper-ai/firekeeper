@@ -12,13 +12,14 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 )
 
 type countingPoller struct{ polls int }
 
-func (p *countingPoller) Poll(context.Context) claudecloud.PollResult {
+func (p *countingPoller) Poll(context.Context) cloudsync.PollResult {
 	p.polls++
-	return claudecloud.PollResult{Ran: true}
+	return cloudsync.PollResult{Ran: true}
 }
 
 func runCycles(t *testing.T, cfg Config, cycles int) string {
@@ -50,7 +51,7 @@ func TestClaudeCloudIsOffByDefault(t *testing.T) {
 
 func TestClaudeCloudPollsEachCycleWhenEnabled(t *testing.T) {
 	poller := &countingPoller{}
-	cfg := Config{Reporter: uploading(), ClaudeCloud: ClaudeCloudConfig{Enabled: true, Poller: poller}}
+	cfg := Config{Reporter: uploading(), ClaudeCloud: CloudConfig{Enabled: true, Poller: poller}}
 	runCycles(t, cfg, 3)
 	if poller.polls != 3 {
 		t.Fatalf("polls = %d, want one due-check per cycle", poller.polls)
@@ -58,7 +59,7 @@ func TestClaudeCloudPollsEachCycleWhenEnabled(t *testing.T) {
 }
 
 func TestClaudeCloudNeedsClaudeInProviders(t *testing.T) {
-	cfg := Config{Reporter: uploading(), ClaudeCloud: ClaudeCloudConfig{Enabled: true}}
+	cfg := Config{Reporter: uploading(), ClaudeCloud: CloudConfig{Enabled: true}}
 	cfg.Reporter.Home = t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -74,7 +75,7 @@ func TestClaudeCloudNeedsClaudeInProviders(t *testing.T) {
 	if !strings.Contains(string(log), "claude cloud sync is off") {
 		t.Fatalf("log = %q", log)
 	}
-	status, ok := claudecloud.ReadStatus(filepath.Join(dir, claudecloud.StatusFile))
+	status, ok := cloudsync.ReadStatus(filepath.Join(dir, claudecloud.StatusFile))
 	if !ok || !strings.Contains(status.Warning, "not in providers") {
 		t.Fatalf("status = %+v", status)
 	}
@@ -88,7 +89,7 @@ func TestClaudeCloudRealPollerDoesNothingWithoutLogin(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "no-claude"))
 	cfg := Config{Reporter: reporter.Config{Server: "http://127.0.0.1:1", Home: home,
 		Providers: []transcript.Provider{transcript.ProviderClaude}},
-		ClaudeCloud: ClaudeCloudConfig{Enabled: true, Interval: 10 * time.Minute}}
+		ClaudeCloud: CloudConfig{Enabled: true, Interval: 10 * time.Minute}}
 	log := runCycles(t, cfg, 2)
 	if !strings.Contains(log, "claude cloud sync: on, every 10m0s") || !strings.Contains(log, "no Claude Code login found") {
 		t.Fatalf("log = %q", log)
@@ -100,8 +101,30 @@ func TestClaudeCloudRealPollerDoesNothingWithoutLogin(t *testing.T) {
 
 func TestClaudeCloudIntervalMinimum(t *testing.T) {
 	err := Run(context.Background(), Config{Reporter: uploading(), Dir: t.TempDir(),
-		ClaudeCloud: ClaudeCloudConfig{Enabled: true, Interval: time.Minute}})
+		ClaudeCloud: CloudConfig{Enabled: true, Interval: time.Minute}})
 	if err == nil || !strings.Contains(err.Error(), "claude_cloud.interval") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestCloudSyncsRunSideBySide(t *testing.T) {
+	claude, codex := &countingPoller{}, &countingPoller{}
+	runCycles(t, Config{Reporter: uploading(), ClaudeCloud: CloudConfig{Enabled: true, Poller: claude}, CodexCloud: CloudConfig{Enabled: true, Poller: codex}}, 2)
+	if claude.polls != 2 || codex.polls != 2 {
+		t.Fatalf("polls = %d, %d", claude.polls, codex.polls)
+	}
+	err := Run(context.Background(), Config{Reporter: uploading(), Dir: t.TempDir(), CodexCloud: CloudConfig{Enabled: true, Interval: time.Minute}})
+	if err == nil || !strings.Contains(err.Error(), "codex_cloud.interval") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestCodexCloudRealPollerDoesNothingWithoutLogin(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", filepath.Join(home, "no-codex"))
+	log := runCycles(t, Config{Reporter: reporter.Config{Server: "http://127.0.0.1:1", Home: home,
+		Providers: []transcript.Provider{transcript.ProviderCodex}}, CodexCloud: CloudConfig{Enabled: true}}, 2)
+	if !strings.Contains(log, "codex cloud sync: on, every 15m0s") || strings.Count(log, "no Codex login file found") != 1 {
+		t.Fatalf("log = %q", log)
 	}
 }
