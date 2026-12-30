@@ -131,6 +131,35 @@ func TestReadLog(t *testing.T) {
 	}
 }
 
+func TestLogSumsAppendedUsage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "updates.jsonl")
+	body := "{\"params\":{\"sessionId\":\"s\",\"update\":{\"sessionUpdate\":\"turn_completed\"}}}\n" +
+		"{\"params\":{\"sessionId\":\"s\",\"update\":{\"sessionUpdate\":\"turn_completed\",\"usage\":{\"inputTokens\":100,\"outputTokens\":7,\"cachedReadTokens\":60,\"cacheCreationTokens\":10}}}}\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	events, _, err := (&Source{}).Read(path, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var total transcript.Tokens
+	for _, e := range events {
+		total.Input += e.Tokens.Input
+		total.Output += e.Tokens.Output
+		total.Cache += e.Tokens.Cache
+	}
+	if total != (transcript.Tokens{Input: 30, Output: 7, Cache: 70}) {
+		t.Fatalf("tokens = %+v, want the later correction added once", total)
+	}
+	later, _, err := (&Source{}).Read(path, int64(strings.Index(body, "\n")+1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(later) != 1 || later[0].Tokens != (transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}) {
+		t.Fatalf("incremental read = %+v", later)
+	}
+}
+
 func TestLogRecords(t *testing.T) {
 	line := func(update string) string { return `{"params":{"update":` + update + `}}` }
 	for name, tt := range map[string]struct{ line, want string }{
@@ -146,6 +175,7 @@ func TestLogRecords(t *testing.T) {
 		"output only":      {line(`{"sessionUpdate":"tool_call_update","status":"failed","rawOutput":{"error":"no"}}`), `0 tool_result - - {"error":"no"}`},
 		"no usage":         {line(`{"sessionUpdate":"turn_completed"}`), "0 meta - - "},
 		"two models":       {line(`{"sessionUpdate":"turn_completed","usage":{"inputTokens":3,"modelUsage":{"a":{},"b":{}}}}`), "0 meta - - "},
+		"usage correction": {line(`{"sessionUpdate":"turn_completed","usage":{"inputTokens":30,"outputTokens":7,"cachedReadTokens":60,"cacheCreationTokens":10}}`), "0 meta - - "},
 	} {
 		p := parser{tools: map[string]string{}}
 		if got := describe([]transcript.Event{p.parse([]byte(tt.line))})[0]; got != tt.want {

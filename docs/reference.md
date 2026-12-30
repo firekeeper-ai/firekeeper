@@ -1184,7 +1184,9 @@ firekeeper backfill --grok-cloud              # print the plan, ask, upload
   in the file.
 - **What is imported.** Prompts, replies, tool calls with their results, and
   token counts, for active and archived agents. The API does not say which model
-  ran, so sessions show no model and no cost.
+  ran, so sessions show no model and no cost. Token counts can arrive after a
+  run finishes; a later sync appends them, and does not count a run twice.
+  A usage request that fails is logged and retried for up to seven days.
 - **Older runs.** xAI keeps the details of a run for a limited time. After that
   only its final reply and token counts can be imported, so turn the sync on
   before you need the history.

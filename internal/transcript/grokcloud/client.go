@@ -348,20 +348,37 @@ func (c *Client) run(ctx context.Context, agent, id string) (apiRun, error) {
 	return r, nil
 }
 
+// runUsage is one run's tokens from the usage endpoint. The API reports zeros
+// until usage is recorded; UsageUUID is omitted until then.
+type runUsage struct {
+	tokens   apiTokens
+	recorded bool
+}
+
 // usage returns the agent's tokens by run id.
-func (c *Client) usage(ctx context.Context, id string) (map[string]apiTokens, error) {
+func (c *Client) usage(ctx context.Context, id string) (map[string]runUsage, error) {
 	var reply struct {
-		Runs []struct {
-			ID    string    `json:"id"`
-			Usage apiTokens `json:"usage"`
+		Runs *[]struct {
+			ID        string    `json:"id"`
+			UsageUUID string    `json:"usageUuid"`
+			Usage     apiTokens `json:"usage"`
 		} `json:"runs"`
 	}
 	if err := c.getJSON(ctx, agentPath(id)+"/usage", nil, &reply); err != nil {
 		return nil, err
 	}
-	out := make(map[string]apiTokens, len(reply.Runs))
-	for _, r := range reply.Runs {
-		out[r.ID] = r.Usage
+	if reply.Runs == nil {
+		return nil, errShape
+	}
+	out := make(map[string]runUsage, len(*reply.Runs))
+	for _, r := range *reply.Runs {
+		if r.ID == "" {
+			continue
+		}
+		out[r.ID] = runUsage{
+			tokens:   r.Usage,
+			recorded: r.UsageUUID != "" || r.Usage != (apiTokens{}),
+		}
 	}
 	return out, nil
 }
