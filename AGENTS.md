@@ -6,7 +6,7 @@
 - Go module: `github.com/firekeeper-ai/firekeeper`
 - Command: `firekeeper`
 - Product: local, keyboard-driven terminal dashboard for monitoring coding-agent harnesses.
-- Current harness support: Codex, GitHub Copilot CLI, Claude Code, Kimi Code, OpenCode, Gemini CLI, and Cursor CLI process discovery, each with a session metadata adapter.
+- Current harness support: Codex, GitHub Copilot CLI, Claude Code, Kimi Code, OpenCode, Gemini CLI, Cursor CLI, and Grok Build (which Cursor merged into) process discovery, each with a session metadata adapter.
 - Current platform focus: macOS. Terminal switching supports Ghostty, Terminal.app, and iTerm2. Windows (10 1809+, amd64 and arm64) is a supported platform with its own process discovery, window switching, login service, and installer; Linux is best effort.
 
 Keep Firekeeper compatible with normal agent CLI workflows. Running `firekeeper` with no subcommand must stay free of daemons, proxies, wrapper commands, remote flags, and changed launch procedures, and must never upload anything. Transcript reporting (see "Reporting") is an explicit, opt-in set of subcommands: `snapshot`, `export`, `report`, `backfill`, `daemon`, and `login`. `serve` is only a handoff: it execs the separate, commercial `firekeeper-server` binary (see `internal/cli/cmd_serve.go`), whose source is not in this repository. It is not part of the client and must not be needed by it. The dashboard's HTML export (`e` in the chat view, `internal/tui/export.go`) also runs it, as `firekeeper-server share` with the session on stdin, only on that key press, and fails with a message when it is missing; it never offers to install it. Do not make agent CLIs depend on any of them.
@@ -18,7 +18,7 @@ Keep Firekeeper compatible with normal agent CLI workflows. Running `firekeeper`
 1. Read `README.md` for current user-facing behavior and controls.
 2. Check `git status --short` and preserve unrelated or pre-existing changes.
 3. Locate tests next to the relevant implementation before editing.
-4. Treat provider data (`~/.codex`, `~/.copilot`, `~/.claude`, `~/.kimi-code`, OpenCode's database, `~/.gemini`, `~/.cursor`) as private user data. Never print prompts, secrets, raw event payloads, or full command lines unnecessarily.
+4. Treat provider data (`~/.codex`, `~/.copilot`, `~/.claude`, `~/.kimi-code`, OpenCode's database, `~/.gemini`, `~/.cursor`, `~/.grok`) as private user data. Never print prompts, secrets, raw event payloads, or full command lines unnecessarily.
 
 Do not commit, push, create issues, or modify remote state unless the user asks.
 
@@ -110,7 +110,7 @@ firekeeper/
 │   │       rename or delete a file Firekeeper is reading
 │   ├── transcript/
 │   │   ├── Aliases of the public pkg/event types; no session import
-│   │   ├── claude/, codex/, copilot/, cursor/, kimi/, opencode/, gemini/: per-provider
+│   │   ├── claude/, codex/, copilot/, cursor/, kimi/, opencode/, gemini/, grok/: per-provider
 │   │   │   transcript parsers
 │   │   ├── claudecloud/: Claude Code on the web sessions: API client, cache sync,
 │   │   │   and a Source over the cache; used only by `backfill --claude-cloud`
@@ -218,7 +218,7 @@ The login service is per platform: a LaunchAgent, a systemd user unit, or a Task
 Provider rules:
 
 - Read local provider data only. Never mutate provider databases, rollout files, logs, or workspace metadata.
-- Honor `CODEX_HOME`, `COPILOT_HOME`, `KIMI_CODE_HOME`, `CLAUDE_CONFIG_DIR`, `OPENCODE_DB`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, and `CURSOR_CONFIG_DIR` overrides.
+- Honor `CODEX_HOME`, `COPILOT_HOME`, `KIMI_CODE_HOME`, `CLAUDE_CONFIG_DIR`, `OPENCODE_DB`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, `CURSOR_CONFIG_DIR`, and `GROK_HOME` overrides.
 - Use bounded operations and actionable, sanitized errors.
 - Add parser tests for malformed, missing, partial, and evolving provider data.
 - Use temporary directories and fixtures in tests. Do not depend on developer account data or write into real home directories.
@@ -311,6 +311,7 @@ const (
     ProviderOpenCode Provider = "opencode"
     ProviderGemini   Provider = "gemini"
     ProviderCursor   Provider = "cursor"
+    ProviderGrok     Provider = "grok"
 )
 ```
 
@@ -429,7 +430,7 @@ Firekeeper has an opt-in way to send session metadata and full transcripts to a 
 - Go module `github.com/firekeeper-ai/firekeeper`; the root `main` package must stay installable with `go install github.com/firekeeper-ai/firekeeper@latest`.
 - New code goes in `internal/` packages: `session`, `transcript`, `redact`, `reporter`, `daemon`, `config`, `cli`, `tui`, `version`. Keep `main.go` thin. The TUI lives in `internal/tui`; do not rewrite or reformat it unless a task asks for that. The only importable packages are `pkg/event` and `pkg/redact`; keep them dependency-light and do not export more than other programs need.
 - No cgo. Reading provider SQLite files goes through `internal/sqlitejson`, which runs `sqlite3 -readonly -json` when the command exists and reads the file read-only in-process with `modernc.org/sqlite` when it does not (Windows ships no `sqlite3`). Call sites pass the same arguments either way and must not depend on which ran.
-- Provider data is read-only, as above, and `CODEX_HOME`, `COPILOT_HOME`, `KIMI_CODE_HOME`, `GEMINI_CLI_HOME`, and `CURSOR_CONFIG_DIR` are honored.
+- Provider data is read-only, as above, and `CODEX_HOME`, `COPILOT_HOME`, `KIMI_CODE_HOME`, `GEMINI_CLI_HOME`, `CURSOR_CONFIG_DIR`, and `GROK_HOME` are honored.
 - Never commit real transcripts. Fixtures are synthetic or fully scrubbed.
 - Tests never touch the network or the real home directory. Use `t.TempDir()` and fixture trees.
 - Never print transcript text, prompts, or raw event payloads in logs, errors, or test output.
@@ -451,7 +452,7 @@ One record per transcript event. The idempotency key is `(machine_id, session_id
 {
   "machine_id": "string",
   "session_id": "string, provider-native id",
-  "provider": "codex | copilot | kimi | claude | opencode | gemini | cursor",
+  "provider": "codex | copilot | kimi | claude | opencode | gemini | cursor | grok",
   "seq": 0,
   "ts": "RFC3339 or null",
   "role": "user | assistant | tool_call | tool_result | system | meta",

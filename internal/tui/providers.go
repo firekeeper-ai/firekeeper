@@ -27,6 +27,7 @@ var providerStyles = map[event.Provider]providerStyle{
 	event.ProviderClaude:   {color: dashOrange, icon: "", missing: "no Claude Code transcript found"},
 	event.ProviderOpenCode: {color: dashBlue, icon: "", missing: "no OpenCode session found"},
 	event.ProviderGemini:   {color: dashGreen, icon: "", missing: "no Gemini CLI session log found"},
+	event.ProviderGrok:     {color: dashPink, icon: "", missing: "no Grok Build session found"},
 	// Cursor's mark is monochrome; red stays the NEEDS INPUT color.
 	event.ProviderCursor: {color: usageBrightColor, icon: "", missing: "no Cursor CLI transcript found"},
 }

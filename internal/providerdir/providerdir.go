@@ -32,12 +32,13 @@ const (
 	EnvOpenCode = "OPENCODE_DB"       // OpenCode's database file
 	EnvGemini   = "GEMINI_CLI_HOME"   // replaces the home folder for Gemini CLI
 	EnvCursor   = "CURSOR_CONFIG_DIR" // replaces ~/.cursor
+	EnvGrok     = "GROK_HOME"         // replaces ~/.grok
 )
 
 // EnvNames lists every variable above, for passing provider overrides on to
 // a process such as the daemon service.
 func EnvNames() []string {
-	return []string{EnvCodex, EnvCopilot, EnvKimi, EnvClaude, EnvXDGData, EnvOpenCode, EnvGemini, EnvCursor}
+	return []string{EnvCodex, EnvCopilot, EnvKimi, EnvClaude, EnvXDGData, EnvOpenCode, EnvGemini, EnvCursor, EnvGrok}
 }
 
 // ErrRelativeOverride means a provider override is set to a relative path.
@@ -93,6 +94,8 @@ func (l Lookup) Dir(p event.Provider) (string, error) {
 		return l.dir(EnvKimi, ".kimi-code")
 	case event.ProviderCursor:
 		return l.dir(EnvCursor, ".cursor")
+	case event.ProviderGrok:
+		return l.dir(EnvGrok, ".grok")
 	case event.ProviderGemini:
 		home, err := l.geminiHome()
 		if err != nil {

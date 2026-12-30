@@ -353,7 +353,7 @@ func replaceLinks(t *testing.T, link func(index int, provider event.Provider, gr
 }
 
 // everyProviderPS lists one session for each provider.
-const everyProviderPS = "10 1 ttys001 00:01 codex\n20 1 ttys002 00:01 kimi\n30 1 ttys003 00:01 claude\n40 1 ttys004 00:01 opencode\n50 1 ttys005 00:01 gemini\n60 1 ttys006 00:01 cursor-agent\n70 1 ttys007 00:01 copilot\n"
+const everyProviderPS = "10 1 ttys001 00:01 codex\n20 1 ttys002 00:01 kimi\n30 1 ttys003 00:01 claude\n40 1 ttys004 00:01 opencode\n50 1 ttys005 00:01 gemini\n60 1 ttys006 00:01 cursor-agent\n70 1 ttys007 00:01 copilot\n80 1 ttys008 00:01 grok\n"
 
 // requireEveryProvider fails the test when everyProviderPS has no session for
 // a registered provider, so a provider added later is reported as a missing

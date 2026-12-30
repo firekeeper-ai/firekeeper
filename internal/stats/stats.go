@@ -269,10 +269,10 @@ func peakContext(sessionTurns []turns.Turn) int64 {
 
 // peakContextKnown reports whether provider logs usage per model call, so a
 // turn's peak is a context size. Copilot logs its main agent's usage only as
-// run totals.
+// run totals, and Grok Build only as totals per prompt.
 func peakContextKnown(provider transcript.Provider) bool {
 	switch provider {
-	case transcript.ProviderCopilot:
+	case transcript.ProviderCopilot, transcript.ProviderGrok:
 		return false
 	case transcript.ProviderCodex, transcript.ProviderKimi, transcript.ProviderClaude,
 		transcript.ProviderOpenCode, transcript.ProviderGemini, transcript.ProviderCursor:

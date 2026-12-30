@@ -22,11 +22,12 @@ const (
 	ProviderOpenCode Provider = "opencode"
 	ProviderGemini   Provider = "gemini"
 	ProviderCursor   Provider = "cursor"
+	ProviderGrok     Provider = "grok"
 )
 
 // Providers lists every provider the event contract allows, in schema order.
 func Providers() []Provider {
-	return []Provider{ProviderCodex, ProviderCopilot, ProviderKimi, ProviderClaude, ProviderOpenCode, ProviderGemini, ProviderCursor}
+	return []Provider{ProviderCodex, ProviderCopilot, ProviderKimi, ProviderClaude, ProviderOpenCode, ProviderGemini, ProviderCursor, ProviderGrok}
 }
 
 // Valid reports whether p is a provider the event contract allows.

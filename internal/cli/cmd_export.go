@@ -48,7 +48,7 @@ func runExport(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("firekeeper export", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	sessionID := fs.String("session", "", "provider-native session id")
-	providerName := fs.String("provider", "", "provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor)")
+	providerName := fs.String("provider", "", "provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor, grok)")
 	format := fs.String("format", "jsonl", "output format (jsonl)")
 	noText := fs.Bool("no-text", false, "omit text and raw fields")
 	since := fs.Duration("since", 0, "only search transcripts modified within this duration")

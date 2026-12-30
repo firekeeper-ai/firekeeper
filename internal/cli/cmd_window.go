@@ -59,7 +59,7 @@ func providerWindowLimits(ctx context.Context, provider transcript.Provider, per
 	case transcript.ProviderCodex:
 		source = windowCodexLimits
 	case transcript.ProviderCopilot, transcript.ProviderKimi, transcript.ProviderOpenCode,
-		transcript.ProviderGemini, transcript.ProviderCursor:
+		transcript.ProviderGemini, transcript.ProviderCursor, transcript.ProviderGrok:
 		return nil // no 5-hour or weekly quota source
 	default:
 		return nil

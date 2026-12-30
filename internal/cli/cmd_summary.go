@@ -58,7 +58,7 @@ type modelSummary struct {
 func runSummary(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("firekeeper summary", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	providerName := fs.String("provider", "", "provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor)")
+	providerName := fs.String("provider", "", "provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor, grok)")
 	asJSON := fs.Bool("json", false, "print the totals as JSON")
 	if err := fs.Parse(flagsBeforePositionals(args)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

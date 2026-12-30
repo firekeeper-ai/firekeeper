@@ -40,7 +40,10 @@ type Options struct {
 	// CursorDir overrides the Cursor CLI data directory, which defaults to
 	// CURSOR_CONFIG_DIR or ~/.cursor.
 	CursorDir string
-	Run       func(ctx context.Context, name string, args ...string) ([]byte, error)
+	// GrokHome overrides Grok Build's data directory, which defaults to
+	// GROK_HOME or ~/.grok.
+	GrokHome string
+	Run      func(ctx context.Context, name string, args ...string) ([]byte, error)
 	// Args overrides reading a process's argument list from the operating
 	// system, for tests. When it is nil and Run is set, arguments are split
 	// from the ps command line, so fixture runs never read live processes.

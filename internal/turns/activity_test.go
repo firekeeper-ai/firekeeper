@@ -70,6 +70,18 @@ func TestActivityByProvider(t *testing.T) {
 		{name: "cursor records no turns", provider: transcript.ProviderCursor, events: []ev{
 			{call, transcript.Tokens{}, `{"role":"assistant","message":{"content":[{"type":"tool-call"},{"type":"tool_use"}]}}`},
 		}, noTurns: true, calls: 2},
+		{name: "grok: the 1.x log's count at the end of a prompt", provider: transcript.ProviderGrok, events: []ev{
+			{call, transcript.Tokens{}, `{"params":{"update":{"sessionUpdate":"tool_call"}}}`},
+			{reply, transcript.Tokens{}, `{"params":{"update":{"sessionUpdate":"agent_message_chunk"}}}`},
+			{meta, used, `{"params":{"update":{"sessionUpdate":"turn_completed","usage":{"modelCalls":4,"numTurns":3}}}}`},
+			{meta, used, `{"params":{"update":{"sessionUpdate":"turn_completed","usage":{"modelCalls":2}}}}`},
+			{meta, used, ``},
+		}, turns: 5, calls: 1},
+		{name: "grok: the 2.x store's replies", provider: transcript.ProviderGrok, events: []ev{
+			{call, transcript.Tokens{}, `{"role":"assistant","content":[{"type":"text"},{"type":"tool-call"},{"type":"tool-call"}]}`},
+			{reply, transcript.Tokens{}, `{"role":"assistant","content":"done"}`},
+			{meta, used, `{"modelUsage":{}}`},
+		}, turns: 2, calls: 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

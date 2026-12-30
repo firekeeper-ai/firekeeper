@@ -215,7 +215,7 @@ The agent must still be installed and able to reopen that session.
 ### Chat history
 
 Press `c` on a Claude Code, Codex, Copilot, Kimi Code, OpenCode, Gemini CLI,
-or Cursor CLI session to
+Cursor CLI, or Grok Build session to
 read its conversation: your prompts and the assistant's replies, newest at the
 bottom. Tool calls, tool output, and context the harness injects (environment blocks,
 `AGENTS.md` instructions, slash-command wrappers) are left out. The transcript
@@ -383,8 +383,8 @@ of different agents and models can be compared:
   environment blocks, command wrappers) and Claude Code's "interrupted"
   notices are not counted.
 - **Turns**: model responses. One prompt usually takes many. They are counted
-  from the token usage logged per response, or from replies for Copilot CLI,
-  which logs usage per run. Cursor CLI does not record them, so it shows `—`.
+  from the token usage logged per response, from replies for Copilot CLI,
+  which logs usage per run, or from the count Grok Build logs per prompt. Cursor CLI does not record them, so it shows `—`.
 - **Tool calls**: every call the transcript records, also when one record
   holds several.
 - **Agent time**: from each prompt to its last reply, tool call or tool
@@ -582,6 +582,22 @@ linked only to sessions they hold open themselves.
   `sqlite3 -readonly` (or in-process when `sqlite3` is not installed).
   Nothing is modified. Approval prompts are not recorded, so a tool call
   waiting for approval shows as `ACTIVE`, and `NEEDS INPUT` is never reported.
+- **Grok Build:** recognizes `grok`, its npm package's node process, and the
+  copy of itself named `agent` in Grok's own folder. `grok agent`, `worker`
+  and other background processes are servers, and `login`, `mcp`, `update` and
+  the other helper subcommands are tools; neither is listed on its own. Grok
+  Build lists its open windows in `~/.grok/active_sessions.json`, which names
+  the process of each session. A `--resume` or `--session-id` id on the
+  command line comes next. A run in neither, such as `grok -p`, is matched by
+  working directory and start time, so several in one directory may be matched
+  to the wrong session. Subagents are part of the session that started them.
+  Sessions of Grok Build 1.x are read from `~/.grok/sessions` and report
+  `NEEDS INPUT` for approvals and questions. Those of 2.x, which former Cursor
+  agents share, are read from `~/.grok/agent-host/sessions` with
+  `sqlite3 -readonly` (or in-process when `sqlite3` is not installed); approval
+  prompts are not recorded there, so `NEEDS INPUT` is never reported. Nothing
+  is modified. Grok Build's cloud agents are not on this machine and are not
+  shown.
 
 Provider data folder overrides, such as `CODEX_HOME`, are described in
 [Providers and data](https://firekeeper.ai/docs/config/providers/#provider-data-folders).
@@ -642,7 +658,8 @@ and `daemon` send session metadata and full transcripts to a dashboard server
 that speaks the [open API](api.md). Nothing is sent until you allow
 providers with `--provider`, `backfill --all`, the `FIREKEEPER_PROVIDERS`
 variable, or the config file, and point at a server. Provider names are
-`codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, and `cursor`;
+`codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`, and
+`grok`;
 every `--provider` flag (including `window`'s), the variable, and the config
 file accept them in any case. With no `--server`, the
 default is the [Hosted dashboard](https://firekeeper.ai/docs/hosted/) at
@@ -832,7 +849,8 @@ Other limits to know about:
   sessions running at the time of a pass.
 - Claude Code subagent transcripts, Kimi Code subagent logs, OpenCode subagent
   sessions, Gemini CLI subagent logs, and Cursor CLI subagent transcripts are
-  not imported. The local undercount warning for Claude Code subagents is not
+  not imported. Grok Build subagent sessions are not either, but the usage of
+  the session that started them includes theirs. The local undercount warning for Claude Code subagents is not
   uploaded. See [Claude Code subagent undercount](#claude-code-subagent-undercount).
 - A Cursor CLI session whose workspace directory no longer exists is not
   uploaded: Cursor's transcripts do not record the directory, so Firekeeper
@@ -871,7 +889,7 @@ this off and reads running sessions only.
 | Flag | Meaning |
 | --- | --- |
 | `--server URL` | Dashboard server. Default `https://dashboard.firekeeper.ai`, `$FIREKEEPER_SERVER`, or the config file. |
-| `--provider NAME` | Upload this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`. |
+| `--provider NAME` | Upload this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`, `grok`. |
 | `--dry-run` | Read and redact, print counts, upload nothing. |
 | `--since DURATION` | Skip transcript files not modified within the duration, for example `24h`. |
 | `--live-only` | Read only sessions whose process is running; skip ended sessions found in the transcript folders. Default `scan_ended` in the config file (on). |
@@ -918,13 +936,13 @@ no provider opt-in, or with `--dry-run`, it prints the plan and stops without
 opening a network connection.
 
 `--all` detects Codex, Copilot, Kimi Code, Claude Code, OpenCode, Gemini CLI,
-and Cursor CLI from their local data directories or executables on `PATH`, honoring provider home
+Cursor CLI, and Grok Build from their local data directories or executables on `PATH`, honoring provider home
 overrides. It allows those providers for this pass, replacing any configured allowlist
 without changing the config file. Use either `--all` or `--provider`, not
 both. After `login`, the saved server and token are used automatically.
 Claude Code subagent transcripts, Kimi Code subagent logs, OpenCode subagent
-sessions, Gemini CLI subagent logs, and Cursor CLI subagent transcripts are
-not imported. Cursor's editor writes its Agents window sessions to the same
+sessions, Gemini CLI subagent logs, Cursor CLI subagent transcripts, and Grok
+Build subagent sessions are not imported. Cursor's editor writes its Agents window sessions to the same
 transcript folders, so `backfill` imports those too.
 
 Sessions upload newest first, so the dashboard is useful early, with one
@@ -939,7 +957,7 @@ that is still running keeps the state discovery reports for it.
 | Flag | Meaning |
 | --- | --- |
 | `--server URL` | Dashboard server. Default `https://dashboard.firekeeper.ai`, `$FIREKEEPER_SERVER`, or the config file. |
-| `--provider NAME` | Import this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`. |
+| `--provider NAME` | Import this provider's sessions. Repeatable. Names: `codex`, `copilot`, `kimi`, `claude`, `opencode`, `gemini`, `cursor`, `grok`. |
 | `--all` | Import all supported providers found locally, for this pass only. |
 | `--claude-cloud` | Import Claude Code on the web sessions instead of local ones. See [Cloud sessions](#claude-code-on-the-web-cloud-sessions). Not with `--all` or `--provider`. |
 | `--codex-cloud` | Import Codex cloud threads instead of local sessions. See [Codex cloud threads](#codex-cloud-threads). Not with `--claude-cloud`, `--all` or `--provider`. |
@@ -1232,10 +1250,10 @@ firekeeper daemon uninstall
 
 With no provider flags, `$FIREKEEPER_PROVIDERS`, or configured allowlist,
 `daemon install` detects Codex, Copilot, Kimi Code, Claude Code, OpenCode,
-Gemini CLI, and Cursor CLI from their existing local data directories or CLI
+Gemini CLI, Cursor CLI, and Grok Build from their existing local data directories or CLI
 executables on `PATH`, honoring `CODEX_HOME`, `COPILOT_HOME`, `KIMI_CODE_HOME`,
-`CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, and
-`CURSOR_CONFIG_DIR`. A provider whose override is not an absolute path is
+`CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`,
+`CURSOR_CONFIG_DIR`, and `GROK_HOME`. A provider whose override is not an absolute path is
 skipped, with a message naming the variable.
 Installing opts into transcript uploads for those detected providers; it prints
 and saves the allowlist in the service definition. Use `--dry-run` to preview
@@ -1254,7 +1272,7 @@ reinstalling Firekeeper, or to change flags, run `install` again; it
 replaces the definition and restarts the service. `install` copies `PATH`,
 `CODEX_HOME`, `COPILOT_HOME`, `KIMI_CODE_HOME`, `CLAUDE_CONFIG_DIR`,
 `XDG_DATA_HOME`, `OPENCODE_DB`, `GEMINI_CLI_HOME`, `CURSOR_CONFIG_DIR`,
-`XDG_CONFIG_HOME`, and `FIREKEEPER_CONFIG` from your shell into the definition
+`GROK_HOME`, `XDG_CONFIG_HOME`, and `FIREKEEPER_CONFIG` from your shell into the definition
 when they are set (not on Windows, where a task has no environment of its own;
 see below). It refuses to install a temporary `go run` build. Nothing
 here needs or uses `sudo`.

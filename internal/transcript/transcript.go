@@ -25,6 +25,7 @@ const (
 	ProviderOpenCode = event.ProviderOpenCode
 	ProviderGemini   = event.ProviderGemini
 	ProviderCursor   = event.ProviderCursor
+	ProviderGrok     = event.ProviderGrok
 
 	RoleUser       = event.RoleUser
 	RoleAssistant  = event.RoleAssistant

@@ -26,6 +26,7 @@ const (
 	dashPurple      = "203;166;247"
 	dashYellow      = "249;226;175"
 	dashTeal        = "148;226;213"
+	dashPink        = "245;194;231"
 
 	// dashSummaryMinRows is the content height needed before the summary
 	// panels appear; dashDetailMinRows is what must remain below them before

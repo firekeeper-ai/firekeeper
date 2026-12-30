@@ -110,12 +110,12 @@ func TestEveryProviderHasADataFolder(t *testing.T) {
 
 func TestEnvNamesListsEveryOverride(t *testing.T) {
 	names := EnvNames()
-	for _, name := range []string{EnvClaude, EnvCodex, EnvCopilot, EnvKimi, EnvXDGData, EnvOpenCode, EnvGemini, EnvCursor} {
+	for _, name := range []string{EnvClaude, EnvCodex, EnvCopilot, EnvKimi, EnvXDGData, EnvOpenCode, EnvGemini, EnvCursor, EnvGrok} {
 		if !slices.Contains(names, name) {
 			t.Errorf("EnvNames lacks %s", name)
 		}
 	}
-	if len(names) != 8 || slices.Contains(names, "KIMI_SHARE_DIR") {
+	if len(names) != 9 || slices.Contains(names, "KIMI_SHARE_DIR") {
 		t.Errorf("EnvNames = %v", names)
 	}
 	// Each call returns a fresh slice, so a caller cannot change the next.

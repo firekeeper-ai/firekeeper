@@ -89,6 +89,7 @@ func TestDashboardAndDaemonAgree(t *testing.T) {
 		transcript.ProviderCopilot: session.CopilotHome,
 		transcript.ProviderKimi:    session.KimiHome,
 		transcript.ProviderCursor:  session.CursorDir,
+		transcript.ProviderGrok:    session.GrokHome,
 		transcript.ProviderGemini: func() (string, error) {
 			dirs, err := session.GeminiDirs()
 			if err != nil {
@@ -107,6 +108,7 @@ func TestDashboardAndDaemonAgree(t *testing.T) {
 	envOf := map[transcript.Provider]string{
 		transcript.ProviderClaude: providerdir.EnvClaude, transcript.ProviderCopilot: providerdir.EnvCopilot,
 		transcript.ProviderKimi: providerdir.EnvKimi, transcript.ProviderCursor: providerdir.EnvCursor,
+		transcript.ProviderGrok:   providerdir.EnvGrok,
 		transcript.ProviderGemini: providerdir.EnvGemini, transcript.ProviderOpenCode: providerdir.EnvXDGData,
 	}
 	for provider, lookup := range dashboard {

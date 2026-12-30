@@ -20,6 +20,7 @@ func TestResumeArgs(t *testing.T) {
 		transcript.ProviderOpenCode: {"opencode", "--session", "abc-123"},
 		transcript.ProviderGemini:   {"gemini", "--resume", "abc-123"},
 		transcript.ProviderCursor:   {"cursor-agent", "--resume", "abc-123"},
+		transcript.ProviderGrok:     {"grok", "--resume", "abc-123"},
 	}
 	for _, provider := range transcript.Providers() {
 		want, ok := cases[provider]

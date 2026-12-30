@@ -76,7 +76,7 @@ func (d *discoverer) emptyFallback(value, fallback string) string {
 // providerMarkers are substrings every provider's program or entry point
 // contains. A ps line without one can't match any signature, so its argument
 // list isn't read; this only saves work, it doesn't classify.
-var providerMarkers = []string{"codex", "kimi", "claude", "gemini", "cursor-agent", "opencode", "copilot"}
+var providerMarkers = []string{"codex", "kimi", "claude", "gemini", "cursor-agent", "opencode", "copilot", "grok"}
 
 func mayBeProvider(command string) bool {
 	lower := strings.ToLower(command)

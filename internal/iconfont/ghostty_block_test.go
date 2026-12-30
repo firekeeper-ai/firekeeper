@@ -73,6 +73,21 @@ func TestGhosttyLeavesUserCopiesAlone(t *testing.T) {
 	}
 }
 
+// A config an older release wrote gains the new range, and removing takes
+// both out.
+func TestGhosttyUpgradesOldRange(t *testing.T) {
+	path := writeConfig(t, "a = 1\n\n"+ghosttyMarker+"\n"+ghosttyOldLine+"\n")
+	if changed, err := ConfigureGhostty(path); err != nil || !changed {
+		t.Fatalf("configure = %v, %v", changed, err)
+	}
+	if changed, err := UnconfigureGhostty(path); err != nil || !changed {
+		t.Fatalf("unconfigure = %v, %v", changed, err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "a = 1\n" {
+		t.Fatalf("config = %q", got)
+	}
+}
+
 func TestGhosttyRemovesEveryExactBlock(t *testing.T) {
 	block := ghosttyMarker + "\n" + ghosttyLine + "\n"
 	path := writeConfig(t, "a = 1\n\n"+block+"b = 2\n\n"+strings.ReplaceAll(block, "\n", "\r\n"))

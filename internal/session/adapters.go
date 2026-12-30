@@ -24,7 +24,7 @@ type providerAdapter interface {
 // reports their warnings in this order.
 var adapters = []providerAdapter{
 	codexAdapter{}, copilotAdapter{}, kimiAdapter{}, claudeAdapter{},
-	openCodeAdapter{}, geminiAdapter{}, cursorAdapter{},
+	openCodeAdapter{}, geminiAdapter{}, cursorAdapter{}, grokAdapter{},
 }
 
 // ToolName is p's display name, or "" when p is not a known provider.
@@ -46,6 +46,8 @@ func ToolName(p event.Provider) string {
 		return "Gemini"
 	case event.ProviderCursor:
 		return "Cursor"
+	case event.ProviderGrok:
+		return "Grok Build"
 	default:
 		return ""
 	}
@@ -206,4 +208,19 @@ func (cursorAdapter) SessionID(inv invocation) (string, bool) {
 }
 func (cursorAdapter) Link(d *discoverer, groups []*ProcessGroup) error {
 	return linkValues(groups, d.enrichCursorSessions)
+}
+
+type grokAdapter struct{}
+
+func (grokAdapter) Provider() event.Provider { return event.ProviderGrok }
+func (grokAdapter) Signature() signature     { return grokSignature }
+func (grokAdapter) SessionID(inv invocation) (string, bool) {
+	args, ok := sessionArgs(grokSignature, inv)
+	if !ok {
+		return "", false
+	}
+	return grokSessionIDFromArgs(args)
+}
+func (grokAdapter) Link(d *discoverer, groups []*ProcessGroup) error {
+	return linkValues(groups, d.enrichGrokSessions)
 }

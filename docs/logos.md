@@ -12,7 +12,7 @@ That copies `FirekeeperIcons.ttf` into your user font folder
 `$XDG_DATA_HOME/fonts` when that is an absolute path; a relative one is
 ignored). If you use Ghostty, it also adds one line to your Ghostty config
 that points only the logo codepoints at the font
-(`font-codepoint-map = U+E9A0-U+E9A6=FirekeeperIcons`), so your own font
+(`font-codepoint-map = U+E9A0-U+E9A7=FirekeeperIcons`), so your own font
 stays the main one. Reload Ghostty (`Cmd+Shift+,`) and the logos appear.
 Pass `--no-terminal` to leave the config alone, and `--remove` undoes
 both.
@@ -20,7 +20,6 @@ both.
 In iTerm2, set Profiles > Text > "Use a different font for non-ASCII
 text" to FirekeeperIcons yourself. Firekeeper never installs the font on
 its own, and updating Firekeeper does not install or change it. Run
-`install-font` again after an update to refresh the font.
 
 Until the font is installed the dashboard shows a plain `●` in its place.
 `FIREKEEPER_ICONS=font` forces the logos, `unicode` forces the dot, and

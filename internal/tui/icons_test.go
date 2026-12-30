@@ -102,7 +102,7 @@ func TestFontIconsMatchBuildScript(t *testing.T) {
 		t.Fatalf("build.mjs has %d glyphs, providers.go has %d", len(script), len(providerStyles))
 	}
 	for provider, style := range providerStyles {
-		if got := script[strings.ToLower(providerName(provider))]; got != style.icon {
+		if got := script[string(provider)]; got != style.icon {
 			t.Errorf("%s: providers.go %U, build.mjs %s", provider, []rune(style.icon)[0], fmt.Sprintf("%U", []rune(got)))
 		}
 	}
