@@ -56,6 +56,10 @@ type agentInfo struct {
 	// tokens, or is older than usageRetryFor. Old caches leave it false so
 	// a later pass can still fill in missing counts.
 	UsageSettled bool `json:"usage_settled,omitempty"`
+	// Corrected is true when a usage correction has been appended. The
+	// agent's UpdatedAt does not move for that, so upload eligibility uses
+	// this flag until the new lines have been sent.
+	Corrected bool `json:"corrected,omitempty"`
 	// Events is the number of transcript lines.
 	Events int `json:"events"`
 }
@@ -103,10 +107,22 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (cloudsync.Result, e
 		cached, haveCache := readCached(opts.Dir, a.ID)
 		awaiting := haveCache && agentAwaitsUsage(opts.Dir, cached, now)
 		if !opts.After.IsZero() && !a.UpdatedAt.After(opts.After) && !awaiting {
+			if haveCache && !cached.UsageSettled {
+				if err := persistUsageSettled(ctx, opts.Dir, cached); err != nil {
+					res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
+					continue
+				}
+			}
 			res.Skipped++
 			continue
 		}
 		if haveCache && cached.UpdatedAt.Equal(a.UpdatedAt) && !cached.Pending && !awaiting {
+			if !cached.UsageSettled {
+				if err := persistUsageSettled(ctx, opts.Dir, cached); err != nil {
+					res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
+					continue
+				}
+			}
 			res.Current++
 			continue
 		}
@@ -139,7 +155,12 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (cloudsync.Result, e
 			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
 			continue
 		case got.runs == 0 && !got.changed:
-			res.Current++
+			if awaiting {
+				// A usage retry is a fetch even when the transcript did not grow.
+				res.Fetched++
+			} else {
+				res.Current++
+			}
 		default:
 			res.Fetched++
 			if opts.Progress != nil {
@@ -163,11 +184,9 @@ type synced struct {
 
 // agentAwaitsUsage reports whether a cached agent still needs the usage
 // endpoint. Metadata written by this version records the answer; an older
-// cache is scanned.
+// cache is scanned. An unfinished later run does not hide finished runs
+// that are still waiting for tokens.
 func agentAwaitsUsage(dir string, cached agentInfo, now time.Time) bool {
-	if cached.Pending {
-		return false
-	}
 	if cached.UsageSettled {
 		return false
 	}
@@ -240,12 +259,13 @@ func syncAgent(ctx context.Context, c *Client, dir string, a apiAgent, limit int
 		}
 		res.runs++
 	}
-	if failure == nil && usage != nil {
+	if usage != nil {
 		if warn := t.applyUsage(a.ID, usage, now); warn != "" && res.warning == "" {
 			res.warning = warn
 		}
 	}
 	info.UsageSettled = !info.Pending && !t.needsUsage(now, a.UpdatedAt)
+	info.Corrected = cached.Corrected || t.corrected
 	info.Events, res.events = t.lines, t.lines
 	res.changed = info != cached || t.dirty
 	if ctx.Err() != nil || !res.changed && res.runs == 0 {
@@ -280,9 +300,9 @@ func (t *transcriptFile) applyUsage(agent string, usage map[string]runUsage, now
 			continue
 		}
 		want := grokTokens(u.tokens)
-		delta, shrunk := usageDelta(have.tokens, want)
-		if shrunk && warn == "" {
-			warn = fmt.Sprintf("%s: usage: recorded tokens are lower than the cached count for a run", agent)
+		delta, mismatch := correctionTokens(have.tokens, want)
+		if mismatch && warn == "" {
+			warn = fmt.Sprintf("%s: usage: cached tokens do not match the recorded count for a run", agent)
 		}
 		at := have.ended
 		if at.IsZero() {
@@ -293,11 +313,32 @@ func (t *transcriptFile) applyUsage(agent string, usage map[string]runUsage, now
 			continue
 		}
 		if tokensZero(delta) {
-			have.fromAPI = true
-			t.usage[id] = have
+			if err := t.settle(agent, id, at); err != nil && warn == "" {
+				warn = fmt.Sprintf("%s: usage: %v", agent, err)
+			}
 		}
 	}
 	return warn
+}
+
+// persistUsageSettled records that an agent no longer needs usage retries,
+// so later polls do not reread its transcript.
+func persistUsageSettled(ctx context.Context, dir string, cached agentInfo) error {
+	unlock, err := cloudsync.LockCache(ctx, dir, cached.ID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	info, ok := readCached(dir, cached.ID)
+	if !ok || info.UsageSettled {
+		return nil
+	}
+	info.UsageSettled = true
+	meta, err := json.Marshal(info)
+	if err != nil {
+		return errors.New("grokcloud: encode cache metadata")
+	}
+	return cloudsync.WriteAtomic(metaPath(dir, info.ID), meta, info.UpdatedAt)
 }
 
 func transcriptPath(dir, id string) string { return filepath.Join(dir, id+".jsonl") }
@@ -357,6 +398,7 @@ func readTranscript(dir, id string) (*transcriptFile, error) {
 			t.runs[l.Run] = true
 			t.usage[l.Run] = cachedRun{tokens: tokens, fromAPI: l.FromAPI, ended: ended}
 		case l.Correction != "":
+			t.corrected = true
 			prev := t.usage[l.Correction]
 			prev.tokens.Input += tokens.Input
 			prev.tokens.Output += tokens.Output

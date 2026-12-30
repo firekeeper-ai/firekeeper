@@ -1187,6 +1187,8 @@ firekeeper backfill --grok-cloud              # print the plan, ask, upload
   ran, so sessions show no model and no cost. Token counts can arrive after a
   run finishes; a later sync appends them, and does not count a run twice.
   A usage request that fails is logged and retried for up to seven days.
+  A correction is uploaded even when the agent is older than the daemon's
+  lookback, and the session's reported times stay the agent's own.
 - **Older runs.** xAI keeps the details of a run for a limited time. After that
   only its final reply and token counts can be imported, so turn the sync on
   before you need the history.

@@ -719,6 +719,189 @@ func TestPollerUploadsLateUsageWithoutDoubleCounting(t *testing.T) {
 	}
 }
 
+func TestPollerUploadsLateUsageAfterLookbackRestart(t *testing.T) {
+	a := agent(agentA, finished("run-1", 0, ""))
+	_, c := newFake(t, a)
+	api := fakeapi.New()
+	dashboard := httptest.NewServer(api.Handler())
+	defer dashboard.Close()
+	home, now := t.TempDir(), base.Add(2*time.Hour)
+	dir := filepath.Join(home, ".firekeeper")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "machine-id"), []byte(testMachine+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start := func() *cloudsync.Poller {
+		t.Helper()
+		p, err := NewPoller(PollerConfig{
+			Reporter: reporter.Config{Server: dashboard.URL, Home: home, Providers: []transcript.Provider{transcript.ProviderGrok}},
+			Dir:      dir, Now: func() time.Time { return now }, Client: c,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := start()
+	if res := p.Poll(context.Background()); res.Err != nil || res.Events != 2 {
+		t.Fatalf("first pass = %+v", res)
+	}
+	if own, _, _ := api.Tokens(testMachine, agentA); own != 0 {
+		t.Fatalf("first upload tokens = %d", own)
+	}
+	info, ok := readCached(CacheDir(dir), agentA)
+	if !ok {
+		t.Fatal("missing cache metadata")
+	}
+	updated := info.UpdatedAt
+
+	now = now.Add(48 * time.Hour)
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60,"totalTokens":107}}`
+	p = start() // restart: lookback is 24h, agent UpdatedAt is older than that
+	if res := p.Poll(context.Background()); res.Err != nil || res.Events != 1 {
+		t.Fatalf("restart pass = %+v", res)
+	}
+	if own, _, _ := api.Tokens(testMachine, agentA); own != 107 {
+		t.Fatalf("restart upload tokens = %d, want 107", own)
+	}
+	info, _ = readCached(CacheDir(dir), agentA)
+	if !info.UpdatedAt.Equal(updated) {
+		t.Fatalf("UpdatedAt moved from %s to %s", updated, info.UpdatedAt)
+	}
+	if s, ok := api.Session(testMachine, agentA); !ok || s.LastActivityAt == nil || !s.LastActivityAt.Equal(updated) {
+		t.Fatalf("server activity = %+v, want %s", s, updated)
+	}
+	now = now.Add(15 * time.Minute)
+	if res := p.Poll(context.Background()); res.Err != nil || res.Events != 0 {
+		t.Fatalf("repeat pass = %+v", res)
+	}
+	if own, _, _ := api.Tokens(testMachine, agentA); own != 107 {
+		t.Fatalf("repeat upload tokens = %d, want 107", own)
+	}
+}
+
+func TestEnumerateKeepsCorrectedSessionsPastLookback(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	a := agent(agentA, finished("run-1", 0, ""))
+	_, c := newFake(t, a)
+	dir := t.TempDir()
+	syncAt(t, c, dir, now)
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`
+	syncAt(t, c, dir, now)
+	metas, err := (&Source{Dir: dir}).Enumerate(context.Background(), reader.EnumerateOptions{ModifiedAfter: a.updated.Add(time.Minute)})
+	if err != nil || len(metas) != 1 || metas[0].ID != agentA {
+		t.Fatalf("corrected session dropped by lookback: %+v, %v", metas, err)
+	}
+	if !metas[0].UpdatedAt.Equal(a.updated) {
+		t.Fatalf("UpdatedAt = %s, want the agent's time %s", metas[0].UpdatedAt, a.updated)
+	}
+}
+
+func TestSyncCapsUsageRetries(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	var agents []*fakeAgent
+	for i := 1; i <= 30; i++ {
+		id := fmt.Sprintf("bc-00000000-0000-4000-8000-%012d", i)
+		agents = append(agents, agent(id, finished("run-1", 0, "")))
+	}
+	f, c := newFake(t, agents...)
+	dir := t.TempDir()
+	if res := mustSync(t, c, SyncOptions{Dir: dir, Now: now}); res.Fetched != 30 {
+		t.Fatalf("import: %+v", res)
+	}
+	before := f.usageCalls()
+	res := mustSync(t, c, SyncOptions{Dir: dir, Now: now, MaxFetch: 25})
+	if got := f.usageCalls() - before; got != 25 {
+		t.Fatalf("usage calls = %d, want 25", got)
+	}
+	if res.Remaining != 5 {
+		t.Fatalf("remaining = %d, want 5: %+v", res.Remaining, res)
+	}
+}
+
+func TestSyncRetriesUsageWhileALaterRunIsOpen(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	a := agent(agentA, finished("run-1", 0, ""), fakeRun{id: "run-2", status: "RUNNING", at: base.Add(20 * time.Minute)})
+	_, c := newFake(t, a)
+	dir := t.TempDir()
+	syncAt(t, c, dir, now)
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`
+	res := mustSync(t, c, SyncOptions{Dir: dir, Now: now, After: a.updated.Add(time.Minute)})
+	if res.Skipped != 0 {
+		t.Fatalf("pending agent skipped: %+v", res)
+	}
+	want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("tokens = %+v, want %+v", got, want)
+	}
+}
+
+func TestSyncAppliesUsageWhenANewRunFails(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	a := agent(agentA, finished("run-1", 0, ""))
+	_, c := newFake(t, a)
+	dir := t.TempDir()
+	syncAt(t, c, dir, now)
+	a.updated = now
+	a.runs = append(a.runs, finished("run-2", 20, sse(1, "assistant", `{"text":"half"}`)))
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`
+	res := syncAt(t, c, dir, now)
+	if len(res.Failed) != 1 {
+		t.Fatalf("result = %+v", res)
+	}
+	want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("tokens = %+v, want run-1 corrected despite run-2 failing", got)
+	}
+}
+
+func TestSyncDoesNotExceedRecordedUsage(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	stream := sse(8, "interaction_update", `{"type":"turn-ended","usage":{"inputTokens":100,"outputTokens":7}}`) +
+		"event: done\ndata: {}\n\n"
+	a := agent(agentA, finished("run-1", 0, stream))
+	_, c := newFake(t, a)
+	dir := t.TempDir()
+	syncAt(t, c, dir, now)
+	if got := tokenSum(read(t, dir, agentA)); got.Input+got.Cache+got.Output != 107 {
+		t.Fatalf("stream tokens = %+v", got)
+	}
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60,"totalTokens":107}}`
+	res := syncAt(t, c, dir, now)
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "usage:") {
+		t.Fatalf("warnings = %v", res.Warnings)
+	}
+	if got := tokenSum(read(t, dir, agentA)); got.Input+got.Cache+got.Output != 107 {
+		t.Fatalf("corrected tokens = %+v, want the recorded total 107", got)
+	}
+	again := syncAt(t, c, dir, now)
+	if len(again.Warnings) != 0 {
+		t.Fatalf("warning repeated: %v", again.Warnings)
+	}
+}
+
+func TestSyncPersistsExpiredUsageSettled(t *testing.T) {
+	a := agent(agentA, finished("run-1", 0, ""))
+	_, c := newFake(t, a)
+	dir := t.TempDir()
+	young := base.Add(2 * time.Hour)
+	syncAt(t, c, dir, young)
+	info, ok := readCached(dir, agentA)
+	if !ok || info.UsageSettled {
+		t.Fatalf("young cache = %+v", info)
+	}
+	old := base.Add(8 * 24 * time.Hour)
+	if res := syncAt(t, c, dir, old); res.Current != 1 {
+		t.Fatalf("expired pass: %+v", res)
+	}
+	info, ok = readCached(dir, agentA)
+	if !ok || !info.UsageSettled {
+		t.Fatalf("expired cache = %+v, want usage_settled", info)
+	}
+}
+
 func TestSyncConcurrentWritersKeepOneCopy(t *testing.T) {
 	a := agent(agentA, finished("run-1", 0, fullStream()))
 	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`

@@ -63,7 +63,10 @@ arrive, a `turn_completed` correction is appended with only the missing tokens,
 so a reporter that already uploaded the original line adds the rest and a full
 re-read sums to the recorded total. A usage reply that is not 2xx or not the
 documented shape is recorded as a warning; the run is still imported, with
-stream tokens if the stream had any.
+stream tokens if the stream had any. A correction does not change the agent's
+update time. The cache marks the session corrected so the daemon still uploads
+it after its lookback, including after a restart. Usage retries count toward
+the per-pass fetch cap.
 
 An event id looks like `<Unix ms>-<n>`. The API calls ids opaque, so one is used
 as a time only when it falls inside its run.
@@ -73,9 +76,11 @@ as a time only when it falls inside its run.
 Lines have the shape of a 1.x `updates.jsonl` (see `../grok/NOTES.md`), so the
 Grok parser reads them. Each run ends in a `turn_completed` line whose
 `cloud_run_done` is the run id. A later usage correction is another
-`turn_completed` line whose `cloud_run_usage` is that run id. Files are
-append-only. Each agent is locked while its cache files are read and replaced,
-so a backfill and the daemon cannot overwrite each other's append.
+`turn_completed` line whose `cloud_run_usage` is that run id. A settle marker
+is the same kind of line with no usage, written when the recorded counts
+cannot raise the cached total. Files are append-only. Each agent is locked
+while its cache files are read and replaced, so a backfill and the daemon
+cannot overwrite each other's append.
 
 ## Known gaps
 

@@ -62,7 +62,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 			bad++
 			continue
 		}
-		if info.Events == 0 || !opts.ModifiedAfter.IsZero() && !info.UpdatedAt.After(opts.ModifiedAfter) {
+		if info.Events == 0 || !opts.ModifiedAfter.IsZero() && !info.UpdatedAt.After(opts.ModifiedAfter) && !info.Corrected {
 			continue
 		}
 		meta := metaFor(s.Dir, info)
