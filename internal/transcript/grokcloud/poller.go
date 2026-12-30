@@ -41,7 +41,7 @@ func NewPoller(cfg PollerConfig) (*cloudsync.Poller, error) {
 	return cloudsync.NewPoller(cloudsync.Config{
 		Name:     "grok cloud",
 		Provider: transcript.ProviderGrok,
-		Source:   &Source{Dir: dir},
+		Source:   &Source{Dir: dir, StatePath: filepath.Join(cfg.Dir, "state.json")},
 		Sync: func(ctx context.Context, req cloudsync.Request) (cloudsync.Result, error) {
 			return Sync(ctx, cfg.Client, SyncOptions{Dir: dir, After: req.After, MaxFetch: req.MaxFetch, Now: req.Now})
 		},

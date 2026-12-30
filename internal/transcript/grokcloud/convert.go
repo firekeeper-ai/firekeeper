@@ -23,6 +23,8 @@ type transcriptFile struct {
 	// usage is the tokens already written for each finished run, including
 	// later corrections.
 	usage map[string]cachedRun
+	// corrected is true when a later usage line has been appended.
+	corrected bool
 }
 
 // cachedRun is what the transcript already records for one finished run.
@@ -159,6 +161,35 @@ func (t *transcriptFile) correct(agent, run string, at time.Time, delta session.
 	prev.tokens.CacheWrite += delta.CacheWrite
 	prev.fromAPI = true
 	t.usage[run] = prev
+	t.corrected = true
+	return nil
+}
+
+// settle marks a run as having usage-endpoint tokens without changing the
+// counts already cached. The marker is a correction line with no usage, so a
+// later read does not ask again and a shrink warning is not repeated.
+func (t *transcriptFile) settle(agent, run string, at time.Time) error {
+	if t.usage[run].fromAPI {
+		return nil
+	}
+	l := line{
+		RunUsage: run,
+		FromAPI:  true,
+		Params: params{
+			SessionID: agent,
+			Update:    update{Type: "turn_completed"},
+		},
+	}
+	if !at.IsZero() {
+		l.TimestampUS = at.UnixMicro()
+	}
+	if err := t.appendLines([]line{l}); err != nil {
+		return err
+	}
+	prev := t.usage[run]
+	prev.fromAPI = true
+	t.usage[run] = prev
+	t.corrected = true
 	return nil
 }
 
@@ -196,30 +227,40 @@ func (t *transcriptFile) needsUsage(now time.Time, fallback time.Time) bool {
 	return false
 }
 
-// usageDelta is the non-negative counts still missing from have. A component
-// the endpoint reports as smaller is left as it is: token counts on an
-// uploaded event cannot be reduced.
-func usageDelta(have, want session.GrokTokens) (session.GrokTokens, bool) {
+func tokenTotal(t session.GrokTokens) int64 {
+	b := t.Breakdown()
+	return b.Total()
+}
+
+// correctionTokens is what to append so a parser summing events reaches want
+// without raising the sum above the usage endpoint's total. Grok input
+// includes cache tokens, so a per-field difference can add cache on top of
+// an input count that already included it. When the cached total is already
+// at least the recorded total, nothing is appended.
+func correctionTokens(have, want session.GrokTokens) (session.GrokTokens, bool) {
+	if tokenTotal(have) >= tokenTotal(want) {
+		return session.GrokTokens{}, tokenTotal(have) != tokenTotal(want)
+	}
+	if tokensZero(have) {
+		return want, false
+	}
+	hb, wb := have.Breakdown(), want.Breakdown()
+	missing := tokenTotal(want) - tokenTotal(have)
 	delta := session.GrokTokens{
-		Input:      want.Input - have.Input,
-		Output:     want.Output - have.Output,
-		CacheRead:  want.CacheRead - have.CacheRead,
-		CacheWrite: want.CacheWrite - have.CacheWrite,
+		Output:     max(wb.Output-hb.Output, 0),
+		CacheRead:  max(wb.CacheRead-hb.CacheRead, 0),
+		CacheWrite: max(wb.CacheWrite-hb.CacheWrite, 0),
 	}
-	shrunk := delta.Input < 0 || delta.Output < 0 || delta.CacheRead < 0 || delta.CacheWrite < 0
-	if delta.Input < 0 {
-		delta.Input = 0
+	delta.Input = max(wb.Input-hb.Input, 0) + delta.CacheRead + delta.CacheWrite
+	if tokenTotal(delta) > missing {
+		// The splits disagree. Add only the missing total, as input, so the
+		// uploaded sum cannot pass the recorded total.
+		return session.GrokTokens{Input: missing}, true
 	}
-	if delta.Output < 0 {
-		delta.Output = 0
+	if tokenTotal(delta) < missing {
+		delta.Input += missing - tokenTotal(delta)
 	}
-	if delta.CacheRead < 0 {
-		delta.CacheRead = 0
-	}
-	if delta.CacheWrite < 0 {
-		delta.CacheWrite = 0
-	}
-	return delta, shrunk
+	return delta, tokenTotal(have)+tokenTotal(delta) != tokenTotal(want)
 }
 
 // recorder turns the events of one run into transcript lines.

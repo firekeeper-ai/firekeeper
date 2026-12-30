@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/firekeeper-ai/firekeeper/internal/reporter"
 	"github.com/firekeeper-ai/firekeeper/internal/session"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
@@ -22,6 +23,9 @@ import (
 type Source struct {
 	// Dir is the cache directory Sync wrote.
 	Dir string
+	// StatePath is the reporter's state.json. Empty uses the file beside
+	// the Firekeeper directory that holds Dir.
+	StatePath string
 }
 
 var _ cloudsync.Source = (*Source)(nil)
@@ -53,6 +57,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 	}
 	var metas []session.Meta
 	bad := 0
+	offsets := s.uploadOffsets()
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -62,7 +67,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 			bad++
 			continue
 		}
-		if info.Events == 0 || !opts.ModifiedAfter.IsZero() && !info.UpdatedAt.After(opts.ModifiedAfter) {
+		if info.Events == 0 || !opts.ModifiedAfter.IsZero() && !info.UpdatedAt.After(opts.ModifiedAfter) && !s.unsent(info.ID, offsets) {
 			continue
 		}
 		meta := metaFor(s.Dir, info)
@@ -76,6 +81,49 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 		return metas, &session.Warning{Message: "grokcloud: skipped unreadable cache entries"}
 	}
 	return metas, nil
+}
+
+func (s *Source) stateFile() string {
+	if s.StatePath != "" {
+		return s.StatePath
+	}
+	return filepath.Join(filepath.Dir(filepath.Dir(s.Dir)), "state.json")
+}
+
+func (s *Source) uploadOffsets() map[string]int64 {
+	state, err := reporter.LoadState(s.stateFile())
+	if err != nil || state == nil {
+		return nil
+	}
+	out := make(map[string]int64, len(state.Files))
+	for path, pos := range state.Files {
+		out[path] = pos.Offset
+		if abs, err := filepath.Abs(path); err == nil {
+			out[abs] = pos.Offset
+		}
+	}
+	return out
+}
+
+// unsent reports whether a cached transcript has grown past the reporter's
+// saved offset. A session that was never uploaded is left to the lookback
+// and to backfill. A #201 cache with a correction line and no flag is
+// eligible the same way, because the file is larger than the offset.
+func (s *Source) unsent(id string, offsets map[string]int64) bool {
+	path := transcriptPath(s.Dir, id)
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	offset, ok := offsets[abs]
+	if !ok {
+		offset, ok = offsets[path]
+	}
+	return ok && info.Size() > offset
 }
 
 // cloudRoot is the directory shown for a cloud agent, followed by its
