@@ -45,8 +45,13 @@ const (
 	streamsPerMinute = 50
 )
 
-// ErrNoKey means no API key is configured.
-var ErrNoKey = errors.New("grokcloud: no API key; create one in the Grok dashboard under API Keys and set api_key under [grok_cloud] in config.toml")
+var (
+	// ErrNoKey means no API key is configured.
+	ErrNoKey = errors.New("grokcloud: no API key; create one of type Grok Build at grok.com/dashboard/api-keys and set api_key under [grok_cloud] in config.toml")
+	// ErrModelKey means the key is for xAI's model API, the dashboard's
+	// default type.
+	ErrModelKey = errors.New("grokcloud: this is a Grok API key, which cannot read cloud agents; create one of type Grok Build at grok.com/dashboard/api-keys")
+)
 
 var (
 	errShape = errors.New("grokcloud: unexpected reply; the API may have changed")
@@ -65,8 +70,10 @@ type callError struct {
 
 func (e *callError) Error() string {
 	switch e.status {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return "grokcloud: the API refused the key; check api_key under [grok_cloud]"
+	case http.StatusUnauthorized:
+		return "grokcloud: the API does not accept the key; it must be of type Grok Build, not Grok API, and not expired (grok.com/dashboard/api-keys). FIREKEEPER_GROK_API_KEY overrides api_key under [grok_cloud]"
+	case http.StatusForbidden:
+		return "grokcloud: the key may not read cloud agents; it needs the permission to run agents, and the account a plan with API access"
 	case http.StatusTooManyRequests:
 		return "grokcloud: the API is rate limiting requests"
 	}
@@ -135,6 +142,9 @@ func NewClient(key string) (*Client, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return nil, ErrNoKey
+	}
+	if strings.HasPrefix(key, "xai-") {
+		return nil, ErrModelKey
 	}
 	if strings.ContainsFunc(key, func(r rune) bool { return r <= ' ' || r > '~' }) {
 		return nil, errors.New("grokcloud: the API key contains characters a key never has")

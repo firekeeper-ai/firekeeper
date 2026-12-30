@@ -261,7 +261,7 @@ Provider names are `codex`, `copilot`, `kimi`, `claude`, `opencode`,
   -dry-run
     	print the plan without uploading
   -grok-cloud
-    	import Grok Build cloud agents instead of local sessions (needs an API key from the Grok dashboard)
+    	import Grok Build cloud agents instead of local sessions (needs an API key of type Grok Build)
   -limit int
     	import at most this many sessions, newest first
   -provider value

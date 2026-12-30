@@ -106,7 +106,7 @@ interval = &quot;15m&quot;
 [grok_cloud]
 enabled = false                  # daemon: import Grok Build cloud agents (off by default)
 interval = &quot;15m&quot;
-api_key = &quot;...&quot;                  # from the Grok dashboard, under API Keys</code></pre>
+api_key = &quot;...&quot;                  # type Grok Build, from grok.com/dashboard/api-keys</code></pre>
 <h2 id="excluding-directories-and-repositories">Excluding directories and repositories</h2>
 <p><code>exclude</code> entries that start with <code>/</code> or <code>~</code> are directory globs, matched against a session's working directory and its Git root and their parents. Anything else is a Git remote pattern, matched against every <code>url</code> in the repository's <code>.git/config</code> after both are reduced to <code>host/owner/repo</code>, so <code>git@github.com:acme/api.git</code> and <code>https://github.com/acme/api</code> both read as <code>github.com/acme/api</code>. <code>.firekeeper-ignore</code> still works as before. Keys that only the separate dashboard server reads (<code>prices</code>, <code>repo_url_template</code>, <code>trusted_proxies</code>, and the <code>[github]</code> table) are accepted and ignored here, so one file can serve both programs.</p>
 <h2 id="check-the-merged-configuration">Check the merged configuration</h2>

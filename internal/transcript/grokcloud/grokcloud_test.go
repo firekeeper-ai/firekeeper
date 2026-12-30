@@ -335,6 +335,7 @@ func TestSyncErrors(t *testing.T) {
 		accountWide bool
 	}{
 		"bad key":        {"/v1/agents", 401, true},
+		"no permission":  {"/v1/agents", 403, true},
 		"rate limited":   {path + "/runs/run-1/stream", 429, true},
 		"server error":   {path, 503, true},
 		"agent deleted":  {path, 404, false},
@@ -359,6 +360,9 @@ func TestSyncErrors(t *testing.T) {
 
 func TestClientKeepsTheKey(t *testing.T) {
 	if _, err := NewClient(" "); !errors.Is(err, ErrNoKey) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := NewClient("xai-synthetic"); !errors.Is(err, ErrModelKey) {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := NewClient("a\r\nb"); err == nil || strings.Contains(err.Error(), "a\r") {
@@ -452,7 +456,7 @@ func TestPollerUploadsIncrementally(t *testing.T) {
 	f.fail["/v1/agents"] = http.StatusUnauthorized
 	res := p.Poll(context.Background())
 	status, _ := cloudsync.ReadStatus(filepath.Join(dir, StatusFile))
-	if res.Err == nil || !strings.Contains(status.Warning, "refused the key") {
+	if res.Err == nil || !strings.Contains(status.Warning, "must be of type Grok Build") {
 		t.Fatalf("bad key: %+v, status %+v", res, status)
 	}
 	delete(f.fail, "/v1/agents")

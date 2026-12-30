@@ -1154,8 +1154,10 @@ interval = "15m"    # default 15m, minimum 10m
 #### Grok Build cloud agents
 
 Cloud agents, which were Cursor's before Cursor became part of Grok Build, run
-on xAI's servers. To import them, create an API key in the Grok dashboard under
-API Keys and put it in `~/.firekeeper/config.toml`:
+on xAI's servers. To import them, create an API key at
+[grok.com/dashboard/api-keys](https://grok.com/dashboard/api-keys) and put it in
+`~/.firekeeper/config.toml`. Choose the type **Grok Build**; the default, Grok
+API, does not work. Make it a personal key that may run agents:
 
 ```toml
 providers = ["grok"]
