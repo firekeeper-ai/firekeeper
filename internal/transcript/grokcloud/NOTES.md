@@ -55,6 +55,16 @@ Tokens: the usage endpoint counts no token twice, so its `inputTokens` leave out
 the cache. In `turn-ended` and in Grok's own files, input includes it. The cache
 file uses the latter.
 
+The usage endpoint reports zeros, and omits `usageUuid`, until a run's tokens
+are recorded. A finished run whose cache line is not marked as coming from that
+endpoint is asked about again on later syncs, even when the agent's update time
+has not moved, for up to seven days after the run ended. When the counts
+arrive, a `turn_completed` correction is appended with only the missing tokens,
+so a reporter that already uploaded the original line adds the rest and a full
+re-read sums to the recorded total. A usage reply that is not 2xx or not the
+documented shape is recorded as a warning; the run is still imported, with
+stream tokens if the stream had any.
+
 An event id looks like `<Unix ms>-<n>`. The API calls ids opaque, so one is used
 as a time only when it falls inside its run.
 
@@ -62,7 +72,10 @@ as a time only when it falls inside its run.
 
 Lines have the shape of a 1.x `updates.jsonl` (see `../grok/NOTES.md`), so the
 Grok parser reads them. Each run ends in a `turn_completed` line whose
-`cloud_run_done` is the run id. Files are append-only.
+`cloud_run_done` is the run id. A later usage correction is another
+`turn_completed` line whose `cloud_run_usage` is that run id. Files are
+append-only. Each agent is locked while its cache files are read and replaced,
+so a backfill and the daemon cannot overwrite each other's append.
 
 ## Known gaps
 

@@ -43,7 +43,7 @@ func NewPoller(cfg PollerConfig) (*cloudsync.Poller, error) {
 		Provider: transcript.ProviderGrok,
 		Source:   &Source{Dir: dir},
 		Sync: func(ctx context.Context, req cloudsync.Request) (cloudsync.Result, error) {
-			return Sync(ctx, cfg.Client, SyncOptions{Dir: dir, After: req.After, MaxFetch: req.MaxFetch})
+			return Sync(ctx, cfg.Client, SyncOptions{Dir: dir, After: req.After, MaxFetch: req.MaxFetch, Now: req.Now})
 		},
 		RetryAfter: RetryAfter,
 		Reporter:   cfg.Reporter,

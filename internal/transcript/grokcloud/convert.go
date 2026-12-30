@@ -17,8 +17,19 @@ import (
 type transcriptFile struct {
 	body  []byte
 	lines int
+	dirty bool
 	// runs holds the ids of the runs the transcript has in full.
 	runs map[string]bool
+	// usage is the tokens already written for each finished run, including
+	// later corrections.
+	usage map[string]cachedRun
+}
+
+// cachedRun is what the transcript already records for one finished run.
+type cachedRun struct {
+	tokens  session.GrokTokens
+	fromAPI bool
+	ended   time.Time
 }
 
 // line is one record of the transcript.
@@ -26,6 +37,12 @@ type line struct {
 	TimestampUS int64 `json:"timestamp_us,omitempty"`
 	// RunDone is on the last line of a run.
 	RunDone string `json:"cloud_run_done,omitempty"`
+	// RunUsage is on a later correction that adds tokens the usage endpoint
+	// recorded after the run was first cached.
+	RunUsage string `json:"cloud_run_usage,omitempty"`
+	// FromAPI is true when the tokens on this line came from the usage
+	// endpoint, not from the stream.
+	FromAPI bool   `json:"cloud_usage,omitempty"`
 	Params  params `json:"params"`
 }
 
@@ -56,9 +73,21 @@ type turnUsage struct {
 	Turns int `json:"numTurns,omitempty"`
 }
 
+// grokTokens converts usage-endpoint counts, which leave cached tokens out of
+// input, into the counts Grok's own files use.
+func grokTokens(u apiTokens) session.GrokTokens {
+	return session.GrokTokens{
+		Input: u.Input + u.CacheRead + u.CacheWrite, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
+	}
+}
+
+func tokensZero(t session.GrokTokens) bool {
+	return t == (session.GrokTokens{})
+}
+
 // add downloads run r and appends it. On an error the transcript is as it was
 // before.
-func (t *transcriptFile) add(ctx context.Context, c *Client, agent string, r apiRun, usage map[string]apiTokens) error {
+func (t *transcriptFile) add(ctx context.Context, c *Client, agent string, r apiRun, usage map[string]runUsage) error {
 	rec := recorder{agent: agent, run: r, at: r.CreatedAt}
 	err := c.stream(ctx, agent, r, rec.handle)
 	if errors.Is(err, errExpired) {
@@ -79,18 +108,63 @@ func (t *transcriptFile) add(ctx context.Context, c *Client, agent string, r api
 		}
 	}
 	counts := turnUsage{GrokTokens: rec.tokens, Turns: rec.turns}
-	if u, ok := usage[r.ID]; ok && u != (apiTokens{}) {
+	fromAPI := false
+	if u, ok := usage[r.ID]; ok && u.recorded {
+		fromAPI = true
 		// Grok's own files count cached tokens as input too.
-		counts.GrokTokens = session.GrokTokens{
-			Input: u.Input + u.CacheRead + u.CacheWrite, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
-		}
+		counts.GrokTokens = grokTokens(u.tokens)
 	}
 	rec.at = r.UpdatedAt
 	rec.emit(update{Type: "turn_completed", StopReason: strings.ToLower(r.Status), Usage: &counts})
 	rec.lines[len(rec.lines)-1].RunDone = r.ID
+	rec.lines[len(rec.lines)-1].FromAPI = fromAPI
 
+	if err := t.appendLines(rec.lines); err != nil {
+		return err
+	}
+	t.runs[r.ID] = true
+	if t.usage == nil {
+		t.usage = map[string]cachedRun{}
+	}
+	t.usage[r.ID] = cachedRun{tokens: counts.GrokTokens, fromAPI: fromAPI, ended: r.UpdatedAt}
+	return nil
+}
+
+// correct appends a turn_completed line whose tokens are the difference
+// between what the transcript already has for run and the usage endpoint.
+// Ingest never overwrites a stored seq, so the original line stays and the
+// new line carries only the missing counts.
+func (t *transcriptFile) correct(agent, run string, at time.Time, delta session.GrokTokens) error {
+	if tokensZero(delta) {
+		return nil
+	}
+	l := line{
+		RunUsage: run,
+		FromAPI:  true,
+		Params: params{
+			SessionID: agent,
+			Update:    update{Type: "turn_completed", Usage: &turnUsage{GrokTokens: delta}},
+		},
+	}
+	if !at.IsZero() {
+		l.TimestampUS = at.UnixMicro()
+	}
+	if err := t.appendLines([]line{l}); err != nil {
+		return err
+	}
+	prev := t.usage[run]
+	prev.tokens.Input += delta.Input
+	prev.tokens.Output += delta.Output
+	prev.tokens.CacheRead += delta.CacheRead
+	prev.tokens.CacheWrite += delta.CacheWrite
+	prev.fromAPI = true
+	t.usage[run] = prev
+	return nil
+}
+
+func (t *transcriptFile) appendLines(lines []line) error {
 	var body []byte
-	for _, l := range rec.lines {
+	for _, l := range lines {
 		data, err := json.Marshal(l)
 		if err != nil {
 			return errors.New("grokcloud: encode transcript")
@@ -98,9 +172,54 @@ func (t *transcriptFile) add(ctx context.Context, c *Client, agent string, r api
 		body = append(append(body, data...), '\n')
 	}
 	t.body = append(t.body, body...)
-	t.lines += len(rec.lines)
-	t.runs[r.ID] = true
+	t.lines += len(lines)
+	t.dirty = true
 	return nil
+}
+
+// needsUsage reports whether a finished run still lacks usage-endpoint
+// tokens and is young enough to ask again.
+func (t *transcriptFile) needsUsage(now time.Time, fallback time.Time) bool {
+	for id := range t.runs {
+		u := t.usage[id]
+		if u.fromAPI {
+			continue
+		}
+		ended := u.ended
+		if ended.IsZero() {
+			ended = fallback
+		}
+		if ended.IsZero() || now.Sub(ended) <= usageRetryFor {
+			return true
+		}
+	}
+	return false
+}
+
+// usageDelta is the non-negative counts still missing from have. A component
+// the endpoint reports as smaller is left as it is: token counts on an
+// uploaded event cannot be reduced.
+func usageDelta(have, want session.GrokTokens) (session.GrokTokens, bool) {
+	delta := session.GrokTokens{
+		Input:      want.Input - have.Input,
+		Output:     want.Output - have.Output,
+		CacheRead:  want.CacheRead - have.CacheRead,
+		CacheWrite: want.CacheWrite - have.CacheWrite,
+	}
+	shrunk := delta.Input < 0 || delta.Output < 0 || delta.CacheRead < 0 || delta.CacheWrite < 0
+	if delta.Input < 0 {
+		delta.Input = 0
+	}
+	if delta.Output < 0 {
+		delta.Output = 0
+	}
+	if delta.CacheRead < 0 {
+		delta.CacheRead = 0
+	}
+	if delta.CacheWrite < 0 {
+		delta.CacheWrite = 0
+	}
+	return delta, shrunk
 }
 
 // recorder turns the events of one run into transcript lines.

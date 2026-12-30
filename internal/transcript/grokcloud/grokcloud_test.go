@@ -2,6 +2,7 @@ package grokcloud
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -44,10 +46,13 @@ type fakeAgent struct {
 
 type fakeGrok struct {
 	t      *testing.T
+	mu     sync.Mutex
 	agents []*fakeAgent
 	calls  []string
 	// fail answers a path with a status.
 	fail map[string]int
+	// usageBody, when set, is written as the usage reply.
+	usageBody string
 }
 
 func newFake(t *testing.T, agents ...*fakeAgent) (*fakeGrok, *Client) {
@@ -77,8 +82,12 @@ func (f *fakeGrok) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer "+testKey {
 		f.t.Errorf("unexpected %s with authorization %q", r.Method, r.Header.Get("Authorization"))
 	}
+	f.mu.Lock()
 	f.calls = append(f.calls, r.URL.Path)
-	if status := f.fail[r.URL.Path]; status != 0 {
+	status := f.fail[r.URL.Path]
+	usageBody := f.usageBody
+	f.mu.Unlock()
+	if status != 0 {
 		w.Header().Set("Retry-After", "1800")
 		http.Error(w, "echoes "+testKey, status)
 		return
@@ -107,6 +116,10 @@ func (f *fakeGrok) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case len(parts) == 1:
 			fmt.Fprint(w, a.json(`,"repos":[{"url":"https://github.com/acme/demo.git","startingRef":"main"}]`))
 		case parts[1] == "usage":
+			if usageBody != "" {
+				fmt.Fprint(w, usageBody)
+				return
+			}
 			fmt.Fprintf(w, `{"totalUsage":{},"runs":[%s]}`, a.usage)
 		case len(parts) == 2:
 			var items []string
@@ -138,12 +151,42 @@ func (a *fakeAgent) json(extra string) string {
 }
 
 func (f *fakeGrok) streams() (n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, call := range f.calls {
 		if strings.HasSuffix(call, "/stream") {
 			n++
 		}
 	}
 	return n
+}
+
+func (f *fakeGrok) usageCalls() (n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, call := range f.calls {
+		if strings.HasSuffix(call, "/usage") {
+			n++
+		}
+	}
+	return n
+}
+
+func tokenSum(events []transcript.Event) transcript.Tokens {
+	var total transcript.Tokens
+	for _, e := range events {
+		total.Input += e.Tokens.Input
+		total.Output += e.Tokens.Output
+		total.Cache += e.Tokens.Cache
+		total.CacheRead += e.Tokens.CacheRead
+		total.CacheWrite += e.Tokens.CacheWrite
+	}
+	return total
+}
+
+func syncAt(t *testing.T, c *Client, dir string, now time.Time) cloudsync.Result {
+	t.Helper()
+	return mustSync(t, c, SyncOptions{Dir: dir, Now: now})
 }
 
 func sse(second int, name, data string) string {
@@ -473,6 +516,267 @@ func TestPollerUploadsIncrementally(t *testing.T) {
 	if res = p.Poll(context.Background()); res.Err != nil || res.Events != 2 || len(api.Events(testMachine, agentA)) != 9 {
 		t.Fatalf("second pass = %+v, want two new events", res)
 	}
+}
+
+func TestSyncLateUsageIsAppendedOnce(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	a := agent(agentA, finished("run-1", 0, ""))
+	f, c := newFake(t, a)
+	dir := t.TempDir()
+	if res := syncAt(t, c, dir, now); res.Fetched != 1 || len(res.Failed) != 0 {
+		t.Fatalf("first import: %+v", res)
+	}
+	if got := tokenSum(read(t, dir, agentA)); got != (transcript.Tokens{}) {
+		t.Fatalf("first import tokens = %+v, want none yet", got)
+	}
+	first, err := os.ReadFile(transcriptPath(dir, agentA))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60,"totalTokens":107}}`
+	if res := syncAt(t, c, dir, now); res.Fetched != 1 || len(res.Failed) != 0 {
+		t.Fatalf("late usage: %+v", res)
+	}
+	second, err := os.ReadFile(transcriptPath(dir, agentA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(second), string(first)) || len(second) == len(first) {
+		t.Fatal("late usage rewrote the cache instead of appending")
+	}
+	want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("late tokens = %+v, want %+v", got, want)
+	}
+	events := read(t, dir, agentA)
+	if events[len(events)-1].Tokens != want {
+		t.Fatalf("correction event tokens = %+v", events[len(events)-1].Tokens)
+	}
+
+	calls := f.usageCalls()
+	if res := syncAt(t, c, dir, now); res.Current != 1 || res.Fetched != 0 {
+		t.Fatalf("repeat sync: %+v", res)
+	}
+	if f.usageCalls() != calls {
+		t.Fatal("usage was fetched again after it had been recorded")
+	}
+	third, _ := os.ReadFile(transcriptPath(dir, agentA))
+	if string(third) != string(second) {
+		t.Fatal("repeat sync changed the transcript")
+	}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("repeat tokens = %+v, want %+v", got, want)
+	}
+}
+
+func TestSyncFirstImportKeepsUsageEndpointTokens(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	a := agent(agentA, finished("run-1", 0, fullStream()))
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60,"totalTokens":107}}`
+	f, c := newFake(t, a)
+	dir := t.TempDir()
+	if res := syncAt(t, c, dir, now); res.Fetched != 1 {
+		t.Fatalf("first import: %+v", res)
+	}
+	want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("tokens = %+v, want %+v", got, want)
+	}
+	body, _ := os.ReadFile(transcriptPath(dir, agentA))
+	if res := syncAt(t, c, dir, now); res.Current != 1 || f.streams() != 1 {
+		t.Fatalf("repeat: %+v, streams %d", res, f.streams())
+	}
+	again, _ := os.ReadFile(transcriptPath(dir, agentA))
+	if string(again) != string(body) {
+		t.Fatal("repeat sync appended another copy of the tokens")
+	}
+}
+
+func TestSyncUsageFailuresAreLogged(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	path := "/v1/agents/" + agentA + "/usage"
+	for name, setup := range map[string]func(*fakeGrok){
+		"not found": func(f *fakeGrok) { f.fail[path] = http.StatusNotFound },
+		"garbage":   func(f *fakeGrok) { f.usageBody = `{"runs":` },
+		"shape":     func(f *fakeGrok) { f.usageBody = `{"totalUsage":{}}` },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := agent(agentA, finished("run-1", 0, ""))
+			f, c := newFake(t, a)
+			setup(f)
+			dir := t.TempDir()
+			res := syncAt(t, c, dir, now)
+			if len(res.Failed) != 0 || res.Fetched != 1 {
+				t.Fatalf("result = %+v", res)
+			}
+			if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], agentA) || !strings.Contains(res.Warnings[0], "usage:") {
+				t.Fatalf("warnings = %v", res.Warnings)
+			}
+			if text := strings.Join(res.Warnings, " "); strings.Contains(text, testKey) || strings.Contains(text, "echoes") {
+				t.Fatalf("warning leaks the reply: %s", text)
+			}
+			if got := tokenSum(read(t, dir, agentA)); got != (transcript.Tokens{}) {
+				t.Fatalf("fallback tokens = %+v", got)
+			}
+			delete(f.fail, path)
+			f.mu.Lock()
+			f.usageBody = ""
+			f.mu.Unlock()
+			a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60,"totalTokens":107}}`
+			if res := syncAt(t, c, dir, now); len(res.Warnings) != 0 {
+				t.Fatalf("retry: %+v", res)
+			}
+			want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+			if got := tokenSum(read(t, dir, agentA)); got != want {
+				t.Fatalf("after retry tokens = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestSyncRetriesUsagePastTheCutoff(t *testing.T) {
+	now := base.Add(2 * time.Hour)
+	a := agent(agentA, finished("run-1", 0, ""))
+	_, c := newFake(t, a)
+	dir := t.TempDir()
+	if res := syncAt(t, c, dir, now); res.Fetched != 1 {
+		t.Fatalf("first import: %+v", res)
+	}
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`
+	res := mustSync(t, c, SyncOptions{Dir: dir, Now: now, After: a.updated.Add(time.Minute)})
+	if res.Fetched != 1 || res.Skipped != 0 {
+		t.Fatalf("cutoff skipped an agent still waiting for usage: %+v", res)
+	}
+	want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("tokens = %+v, want %+v", got, want)
+	}
+}
+
+func TestSyncStopsAskingForOldUsage(t *testing.T) {
+	a := agent(agentA, finished("run-1", 0, ""))
+	f, c := newFake(t, a)
+	dir := t.TempDir()
+	now := base.Add(8 * 24 * time.Hour)
+	if res := syncAt(t, c, dir, now); res.Fetched != 1 {
+		t.Fatalf("first import: %+v", res)
+	}
+	calls := f.usageCalls()
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`
+	if res := syncAt(t, c, dir, now); res.Current != 1 || f.usageCalls() != calls {
+		t.Fatalf("aged out: %+v, usage calls %d want %d", res, f.usageCalls(), calls)
+	}
+	if got := tokenSum(read(t, dir, agentA)); got != (transcript.Tokens{}) {
+		t.Fatalf("aged-out tokens = %+v", got)
+	}
+}
+
+func TestPollerUploadsLateUsageWithoutDoubleCounting(t *testing.T) {
+	a := agent(agentA, finished("run-1", 0, ""))
+	_, c := newFake(t, a)
+	api := fakeapi.New()
+	dashboard := httptest.NewServer(api.Handler())
+	defer dashboard.Close()
+	home, now := t.TempDir(), base.Add(2*time.Hour)
+	dir := filepath.Join(home, ".firekeeper")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "machine-id"), []byte(testMachine+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := NewPoller(PollerConfig{
+		Reporter: reporter.Config{Server: dashboard.URL, Home: home, Providers: []transcript.Provider{transcript.ProviderGrok}},
+		Dir:      dir, Now: func() time.Time { return now }, Client: c,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := p.Poll(context.Background()); res.Err != nil || res.Events != 2 {
+		t.Fatalf("first pass = %+v", res)
+	}
+	if own, _, _ := api.Tokens(testMachine, agentA); own != 0 {
+		t.Fatalf("first upload tokens = %d", own)
+	}
+	now = base.Add(2*time.Hour + 15*time.Minute)
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60,"totalTokens":107}}`
+	if res := p.Poll(context.Background()); res.Err != nil || res.Events != 1 {
+		t.Fatalf("late usage pass = %+v", res)
+	}
+	if own, _, _ := api.Tokens(testMachine, agentA); own != 107 {
+		t.Fatalf("late upload tokens = %d, want 107", own)
+	}
+	now = now.Add(15 * time.Minute)
+	if res := p.Poll(context.Background()); res.Err != nil || res.Events != 0 {
+		t.Fatalf("repeat pass = %+v", res)
+	}
+	if own, _, _ := api.Tokens(testMachine, agentA); own != 107 {
+		t.Fatalf("repeat upload tokens = %d, want 107", own)
+	}
+	if n := len(api.Events(testMachine, agentA)); n != 3 {
+		t.Fatalf("stored events = %d, want 3", n)
+	}
+}
+
+func TestSyncConcurrentWritersKeepOneCopy(t *testing.T) {
+	a := agent(agentA, finished("run-1", 0, fullStream()))
+	a.usage = `{"id":"run-1","usageUuid":"u1","usage":{"inputTokens":30,"outputTokens":7,"cacheWriteTokens":10,"cacheReadTokens":60}}`
+	f, c1 := newFake(t, a)
+	c2, err := NewClient(testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2.BaseURL = c1.BaseURL
+	dir := t.TempDir()
+	now := base.Add(2 * time.Hour)
+	errc := make(chan error, 2)
+	for _, c := range []*Client{c1, c2} {
+		go func() {
+			_, err := Sync(context.Background(), c, SyncOptions{Dir: dir, Now: now})
+			errc <- err
+		}()
+	}
+	for range 2 {
+		if err := <-errc; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.streams() != 1 {
+		t.Fatalf("%d streams opened, want the second writer to see the first write", f.streams())
+	}
+	body, err := os.ReadFile(transcriptPath(dir, agentA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(body), `"cloud_run_done":"run-1"`); n != 1 {
+		t.Fatalf("run closing lines = %d, want 1\n%s", n, body)
+	}
+	want := transcript.Tokens{Input: 30, Output: 7, Cache: 70, CacheRead: 60, CacheWrite: 10}
+	if got := tokenSum(read(t, dir, agentA)); got != want {
+		t.Fatalf("tokens = %+v, want %+v", got, want)
+	}
+}
+
+func FuzzUsage(f *testing.F) {
+	f.Add([]byte(`{"runs":[{"id":"run-1","usageUuid":"u","usage":{"inputTokens":1,"outputTokens":2}}]}`))
+	f.Add([]byte(`{"runs":[]}`))
+	f.Add([]byte(`{"totalUsage":{}}`))
+	f.Fuzz(func(t *testing.T, body []byte) {
+		var reply struct {
+			Runs *[]struct {
+				ID        string    `json:"id"`
+				UsageUUID string    `json:"usageUuid"`
+				Usage     apiTokens `json:"usage"`
+			} `json:"runs"`
+		}
+		if json.Unmarshal(body, &reply) != nil || reply.Runs == nil {
+			return
+		}
+		for _, r := range *reply.Runs {
+			_ = r.UsageUUID != "" || r.Usage != (apiTokens{})
+		}
+	})
 }
 
 func FuzzHandle(f *testing.F) {
