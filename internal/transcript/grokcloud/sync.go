@@ -34,7 +34,7 @@ type SyncOptions struct {
 	// Progress receives one line per agent fetched. Nil discards them.
 	Progress io.Writer
 	// MaxFetch, when positive, caps how many agents, and how many runs in
-	// all, are downloaded.
+	// all, are downloaded. Usage retries have the same cap, counted apart.
 	MaxFetch int
 	// Now is the clock used to stop asking for late usage. Zero means
 	// time.Now.
@@ -56,9 +56,11 @@ type agentInfo struct {
 	// tokens, or is older than usageRetryFor. Old caches leave it false so
 	// a later pass can still fill in missing counts.
 	UsageSettled bool `json:"usage_settled,omitempty"`
-	// Corrected is true when a usage correction has been appended. The
-	// agent's UpdatedAt does not move for that, so upload eligibility uses
-	// this flag until the new lines have been sent.
+	// UsageCheckedAt is when this agent last had a usage retry, so a later
+	// pass can start with the agents checked longest ago.
+	UsageCheckedAt time.Time `json:"usage_checked_at,omitzero"`
+	// Corrected is true when a usage correction has been appended. Upload
+	// eligibility uses unsent bytes, not this flag.
 	Corrected bool `json:"corrected,omitempty"`
 	// Events is the number of transcript lines.
 	Events int `json:"events"`
@@ -95,6 +97,7 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (cloudsync.Result, e
 	slices.SortStableFunc(agents, func(a, b apiAgent) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
 	seen := map[string]bool{}
 	runsLeft := opts.MaxFetch // of no meaning when MaxFetch is zero
+	var retries []usageRetry
 	for i, a := range agents {
 		if seen[a.ID] {
 			continue // the list moved while it was read
@@ -105,10 +108,14 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (cloudsync.Result, e
 			continue
 		}
 		cached, haveCache := readCached(opts.Dir, a.ID)
-		awaiting := haveCache && agentAwaitsUsage(opts.Dir, cached, now)
+		awaiting, awaitErr := agentAwaitsUsage(opts.Dir, cached, haveCache, now)
+		if awaitErr != nil {
+			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, awaitErr))
+			continue
+		}
 		if !opts.After.IsZero() && !a.UpdatedAt.After(opts.After) && !awaiting {
 			if haveCache && !cached.UsageSettled {
-				if err := persistUsageSettled(ctx, opts.Dir, cached); err != nil {
+				if err := persistUsageSettled(ctx, opts.Dir, cached, now); err != nil {
 					res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
 					continue
 				}
@@ -116,9 +123,14 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (cloudsync.Result, e
 			res.Skipped++
 			continue
 		}
+		usageOnly := haveCache && cached.UpdatedAt.Equal(a.UpdatedAt) && !cached.Pending && awaiting
+		if usageOnly {
+			retries = append(retries, usageRetry{agent: a, checked: cached.UsageCheckedAt})
+			continue
+		}
 		if haveCache && cached.UpdatedAt.Equal(a.UpdatedAt) && !cached.Pending && !awaiting {
 			if !cached.UsageSettled {
-				if err := persistUsageSettled(ctx, opts.Dir, cached); err != nil {
+				if err := persistUsageSettled(ctx, opts.Dir, cached, now); err != nil {
 					res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
 					continue
 				}
@@ -136,42 +148,77 @@ func Sync(ctx context.Context, c *Client, opts SyncOptions) (cloudsync.Result, e
 		}
 		got, err := syncAgent(ctx, c, opts.Dir, a, limit, now)
 		runsLeft -= got.runs
-		if got.warning != "" {
-			res.Warnings = append(res.Warnings, got.warning)
-		}
-		switch {
-		case ctx.Err() != nil:
-			return res, ctx.Err()
-		case err != nil && AccountWide(err):
-			if got.runs > 0 || got.changed {
-				res.Fetched++
-			}
-			res.Remaining += len(agents) - i
-			return res, err
-		case err != nil:
-			if got.runs > 0 || got.changed {
-				res.Fetched++
-			}
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
-			continue
-		case got.runs == 0 && !got.changed:
-			if awaiting {
-				// A usage retry is a fetch even when the transcript did not grow.
-				res.Fetched++
-			} else {
-				res.Current++
-			}
-		default:
-			res.Fetched++
-			if opts.Progress != nil {
-				fmt.Fprintf(opts.Progress, "fetched cloud agent %s (%d events)\n", a.ID, got.events)
-			}
-		}
-		if got.more {
-			res.Remaining++
+		if stop, done := finishSyncAgent(ctx, &res, agents, i, a, got, err, opts.Progress); stop {
+			return res, done
 		}
 	}
+	if err := retryUsage(ctx, c, opts, now, retries, &res); err != nil {
+		return res, err
+	}
 	return res, nil
+}
+
+type usageRetry struct {
+	agent   apiAgent
+	checked time.Time
+}
+
+// retryUsage asks the usage endpoint for agents that are otherwise unchanged.
+// It has its own cap, starts with the agents checked longest ago, and does
+// not set Remaining: leftover retries wait for the normal poll interval.
+func retryUsage(ctx context.Context, c *Client, opts SyncOptions, now time.Time, retries []usageRetry, res *cloudsync.Result) error {
+	slices.SortStableFunc(retries, func(a, b usageRetry) int {
+		if n := a.checked.Compare(b.checked); n != 0 {
+			return n
+		}
+		return a.agent.UpdatedAt.Compare(b.agent.UpdatedAt)
+	})
+	budget := opts.MaxFetch
+	for i, item := range retries {
+		if budget > 0 && i >= budget {
+			break
+		}
+		got, err := syncAgent(ctx, c, opts.Dir, item.agent, -1, now)
+		if stop, done := finishSyncAgent(ctx, res, nil, 0, item.agent, got, err, opts.Progress); stop {
+			return done
+		}
+	}
+	return nil
+}
+
+func finishSyncAgent(ctx context.Context, res *cloudsync.Result, agents []apiAgent, i int, a apiAgent, got synced, err error, progress io.Writer) (bool, error) {
+	if got.warning != "" {
+		res.Warnings = append(res.Warnings, got.warning)
+	}
+	switch {
+	case ctx.Err() != nil:
+		return true, ctx.Err()
+	case err != nil && AccountWide(err):
+		if got.runs > 0 || got.changed {
+			res.Fetched++
+		}
+		if agents != nil {
+			res.Remaining += len(agents) - i
+		}
+		return true, err
+	case err != nil:
+		if got.runs > 0 || got.changed {
+			res.Fetched++
+		}
+		res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", a.ID, err))
+		return false, nil
+	case got.runs == 0 && !got.changed:
+		res.Current++
+	default:
+		res.Fetched++
+		if progress != nil {
+			fmt.Fprintf(progress, "fetched cloud agent %s (%d events)\n", a.ID, got.events)
+		}
+	}
+	if got.more {
+		res.Remaining++
+	}
+	return false, nil
 }
 
 // synced is what syncAgent did.
@@ -185,16 +232,17 @@ type synced struct {
 // agentAwaitsUsage reports whether a cached agent still needs the usage
 // endpoint. Metadata written by this version records the answer; an older
 // cache is scanned. An unfinished later run does not hide finished runs
-// that are still waiting for tokens.
-func agentAwaitsUsage(dir string, cached agentInfo, now time.Time) bool {
-	if cached.UsageSettled {
-		return false
+// that are still waiting for tokens. A transcript that cannot be read is
+// not treated as settled.
+func agentAwaitsUsage(dir string, cached agentInfo, haveCache bool, now time.Time) (bool, error) {
+	if !haveCache || cached.UsageSettled {
+		return false, nil
 	}
 	t, err := readTranscript(dir, cached.ID)
 	if err != nil {
-		return false
+		return true, err
 	}
-	return t.needsUsage(now, cached.UpdatedAt)
+	return t.needsUsage(now, cached.UpdatedAt), nil
 }
 
 // syncAgent appends the runs of a that its cached transcript lacks, at most
@@ -234,7 +282,10 @@ func syncAgent(ctx context.Context, c *Client, dir string, a apiAgent, limit int
 	cached, _ := readCached(dir, a.ID)
 	info := agentInfo{
 		Schema: cacheSchema, ID: a.ID, Name: full.Name, Branch: cached.Branch,
-		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, UsageCheckedAt: cached.UsageCheckedAt,
+	}
+	if needUsage && len(runs) == 0 {
+		info.UsageCheckedAt = now
 	}
 	if len(full.Repos) > 0 {
 		info.Repo = repoName(full.Repos[0].URL)
@@ -296,7 +347,7 @@ func (t *transcriptFile) applyUsage(agent string, usage map[string]runUsage, now
 			continue
 		}
 		have := t.usage[id]
-		if have.fromAPI && have.tokens == grokTokens(u.tokens) {
+		if have.fromAPI {
 			continue
 		}
 		want := grokTokens(u.tokens)
@@ -322,8 +373,9 @@ func (t *transcriptFile) applyUsage(agent string, usage map[string]runUsage, now
 }
 
 // persistUsageSettled records that an agent no longer needs usage retries,
-// so later polls do not reread its transcript.
-func persistUsageSettled(ctx context.Context, dir string, cached agentInfo) error {
+// so later polls do not reread its transcript. It rechecks under the lock
+// so a concurrent import cannot be marked settled by mistake.
+func persistUsageSettled(ctx context.Context, dir string, cached agentInfo, now time.Time) error {
 	unlock, err := cloudsync.LockCache(ctx, dir, cached.ID)
 	if err != nil {
 		return err
@@ -331,6 +383,13 @@ func persistUsageSettled(ctx context.Context, dir string, cached agentInfo) erro
 	defer unlock()
 	info, ok := readCached(dir, cached.ID)
 	if !ok || info.UsageSettled {
+		return nil
+	}
+	t, err := readTranscript(dir, info.ID)
+	if err != nil {
+		return err
+	}
+	if info.Pending || t.needsUsage(now, info.UpdatedAt) {
 		return nil
 	}
 	info.UsageSettled = true

@@ -238,9 +238,8 @@ func tokenTotal(t session.GrokTokens) int64 {
 // an input count that already included it. When the cached total is already
 // at least the recorded total, nothing is appended.
 func correctionTokens(have, want session.GrokTokens) (session.GrokTokens, bool) {
-	warn := have != want && tokenTotal(have) >= tokenTotal(want)
 	if tokenTotal(have) >= tokenTotal(want) {
-		return session.GrokTokens{}, warn
+		return session.GrokTokens{}, tokenTotal(have) != tokenTotal(want)
 	}
 	if tokensZero(have) {
 		return want, false
@@ -261,7 +260,7 @@ func correctionTokens(have, want session.GrokTokens) (session.GrokTokens, bool) 
 	if tokenTotal(delta) < missing {
 		delta.Input += missing - tokenTotal(delta)
 	}
-	return delta, have.CacheRead != want.CacheRead || have.CacheWrite != want.CacheWrite || hb.Input != wb.Input
+	return delta, tokenTotal(have)+tokenTotal(delta) != tokenTotal(want)
 }
 
 // recorder turns the events of one run into transcript lines.

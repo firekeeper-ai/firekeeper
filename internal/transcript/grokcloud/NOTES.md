@@ -64,9 +64,11 @@ so a reporter that already uploaded the original line adds the rest and a full
 re-read sums to the recorded total. A usage reply that is not 2xx or not the
 documented shape is recorded as a warning; the run is still imported, with
 stream tokens if the stream had any. A correction does not change the agent's
-update time. The cache marks the session corrected so the daemon still uploads
-it after its lookback, including after a restart. Usage retries count toward
-the per-pass fetch cap.
+update time. The daemon still uploads it after its lookback, including after a
+restart, while the cache file is longer than the reporter's saved offset. That
+also covers a correction written by an older build. Usage retries have their
+own per-pass cap, start with the agents checked longest ago, and wait for the
+normal poll interval.
 
 An event id looks like `<Unix ms>-<n>`. The API calls ids opaque, so one is used
 as a time only when it falls inside its run.
