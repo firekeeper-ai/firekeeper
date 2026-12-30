@@ -261,6 +261,14 @@ function Install-FkShortcut([string]$Dir) {
     catch { Write-Host "Could not add the fk short name in ${Dir}; firekeeper works as usual." }
 }
 
+# Remove-OldBinaries deletes the copies of firekeeper.exe that earlier installs
+# moved aside in Dir, except those that are still running.
+function Remove-OldBinaries([string]$Dir) {
+    Get-ChildItem -LiteralPath $Dir -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^firekeeper\.exe(\.[0-9a-f]{32})?\.old$' } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+}
+
 function Install-Firekeeper {
     $releasesUrl = $env:FIREKEEPER_RELEASES_URL
     if (-not $releasesUrl) {
@@ -338,16 +346,27 @@ function Install-Firekeeper {
         # Windows will not overwrite a running program, but it will rename one.
         # Moving the old binary aside lets an update run from firekeeper
         # itself, and a failed install put it back.
-        if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous -Force -ErrorAction SilentlyContinue }
+        #
+        # An older copy moved aside by an earlier update cannot be deleted or
+        # overwritten while it still runs (a daemon runs for weeks), so then
+        # this one gets a name of its own.
+        Remove-OldBinaries $InstallDir
+        if (Test-Path -LiteralPath $previous) { $previous = "$target.$([guid]::NewGuid().ToString('N')).old" }
         $hadPrevious = Test-Path -LiteralPath $target
-        if ($hadPrevious) { Move-Item -LiteralPath $target -Destination $previous -Force }
+        if ($hadPrevious) {
+            try { Move-Item -LiteralPath $target -Destination $previous -Force }
+            catch {
+                Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+                Fail "could not move the old $target aside: $($_.Exception.Message)"
+            }
+        }
         try { Move-Item -LiteralPath $staged -Destination $target -Force }
         catch {
             if ($hadPrevious) { Move-Item -LiteralPath $previous -Destination $target -Force -ErrorAction SilentlyContinue }
             Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
             Fail "could not install $target"
         }
-        # Still locked while the old firekeeper.exe runs; the next install removes it.
+        # Still locked while the old firekeeper.exe runs; a later install removes it.
         if ($hadPrevious) { Remove-Item -LiteralPath $previous -Force -ErrorAction SilentlyContinue }
     }
     finally {
