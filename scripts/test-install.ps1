@@ -394,6 +394,33 @@ try {
         $r = Run-Installer @{ FIREKEEPER_RELEASES_URL = $base; FIREKEEPER_INSTALL_DIR = $dir; FIREKEEPER_NO_MODIFY_PATH = '1' } @('-Version', 'v1.2.3')
         Check (($r.Code -eq 0) -and -not (Test-Path (Join-Path $dir 'firekeeper.exe.old'))) 'leftover .old file is removed by the next install'
 
+        # 10b. Two updates in a row work while the binary from before the first
+        # one still runs (as a daemon does): firekeeper.exe.old is then locked.
+        $dir = Join-Path $work 'bin9b'
+        New-Directory $dir
+        $running = Join-Path $dir 'firekeeper.exe'
+        $ping = Join-Path $env:SystemRoot 'System32\ping.exe'
+        $processes = @()
+        try {
+            foreach ($version in @('v1.2.3', 'v1.2.4')) {
+                # Each round, the installed firekeeper.exe is a running program.
+                Copy-Item -LiteralPath $ping -Destination $running -Force
+                $processes += Start-Process -FilePath $running -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
+                $r = Run-Installer @{ FIREKEEPER_RELEASES_URL = $base; FIREKEEPER_INSTALL_DIR = $dir; FIREKEEPER_NO_MODIFY_PATH = '1' } @('-Version', $version)
+                Check (($r.Code -eq 0) -and ((Get-Content -Raw $running) -eq "firekeeper $($version.TrimStart('v'))")) "update to $version with $($processes.Count) old firekeeper.exe running ($($r.Output.Trim()))"
+            }
+            Check (@($processes | Where-Object { $_.HasExited }).Count -eq 0) 'updates leave the old processes running'
+            Check (@(Get-ChildItem -LiteralPath $dir -Filter '*.old').Count -eq 2) 'both running binaries are moved aside'
+        }
+        finally {
+            foreach ($process in $processes) {
+                if (-not $process.HasExited) { $process.Kill() }
+                $process.WaitForExit()
+            }
+        }
+        $r = Run-Installer @{ FIREKEEPER_RELEASES_URL = $base; FIREKEEPER_INSTALL_DIR = $dir; FIREKEEPER_NO_MODIFY_PATH = '1' } @('-Version', 'v1.2.3')
+        Check (($r.Code -eq 0) -and (@(Get-ChildItem -LiteralPath $dir -Filter '*.old').Count -eq 0)) 'all leftover .old files are removed once nothing runs them'
+
         # 11-13 edit the real user PATH, so they run only in CI, and put back
         # its raw value and kind afterwards, whatever happens.
         if ($env:CI) {
