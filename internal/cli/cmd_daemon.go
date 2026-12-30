@@ -103,7 +103,7 @@ func parseDaemonFlags(name string, fs *flag.FlagSet, f *daemonFlags, args []stri
 		table    string
 		on       bool
 		interval time.Duration
-	}{{"claude_cloud", c.ClaudeCloud, c.ClaudeCloudInterval}, {"codex_cloud", c.CodexCloud, c.CodexCloudInterval}} {
+	}{{"claude_cloud", c.ClaudeCloud, c.ClaudeCloudInterval}, {"codex_cloud", c.CodexCloud, c.CodexCloudInterval}, {"grok_cloud", c.GrokCloud, c.GrokCloudInterval}} {
 		if cloud.on && cloud.interval != 0 && cloud.interval < cloudsync.MinPollInterval {
 			fmt.Fprintf(stderr, "%s: %s.interval must be at least %s\n", name, cloud.table, cloudsync.MinPollInterval)
 			return 2, false
@@ -168,6 +168,11 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 			Enabled:  flags.cfg.CodexCloud,
 			Interval: flags.cfg.CodexCloudInterval,
 		},
+		GrokCloud: daemon.CloudConfig{
+			Enabled:  flags.cfg.GrokCloud,
+			Interval: flags.cfg.GrokCloudInterval,
+		},
+		GrokCloudKey: flags.cfg.GrokCloudKey,
 	}
 	if !*quiet {
 		cfg.Out = stderr

@@ -121,6 +121,7 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 			"redact_paths": append([]string{}, c.RedactPaths...), "telemetry_enabled": c.TelemetryEnabled,
 			"telemetry_port": c.TelemetryPort, "claude_limits_enabled": c.ClaudeLimits,
 			"claude_cloud_enabled": c.ClaudeCloud, "codex_cloud_enabled": c.CodexCloud,
+			"grok_cloud_enabled": c.GrokCloud, "grok_cloud_api_key": config.MaskToken(c.GrokCloudKey),
 		}
 		if err := json.NewEncoder(stdout).Encode(values); err != nil {
 			fmt.Fprintf(stderr, "%s: write JSON: %v\n", name, err)
@@ -168,6 +169,8 @@ func writeConfig(w io.Writer, c config.Config) {
 	}
 	cloud("claude_cloud", c.ClaudeCloud, c.ClaudeCloudInterval)
 	cloud("codex_cloud", c.CodexCloud, c.CodexCloudInterval)
+	cloud("grok_cloud", c.GrokCloud, c.GrokCloudInterval)
+	fmt.Fprintf(w, "api_key = %q%s\n", config.MaskToken(c.GrokCloudKey), src("grok_cloud.api_key"))
 }
 
 func tomlList(items []string) string {

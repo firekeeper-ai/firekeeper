@@ -14,7 +14,7 @@ published API, and both can change between releases.
   `internal/testenv/grokstore`.
 
 Cursor CLI's own `~/.cursor` sessions are the `cursor` provider's. Cloud agents
-run on xAI's servers and are not in these files.
+run on xAI's servers and are not in these files; `../grokcloud` imports them.
 
 ## Layout
 

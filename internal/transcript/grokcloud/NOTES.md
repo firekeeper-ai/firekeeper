@@ -1,0 +1,70 @@
+# Grok Build cloud agents
+
+Findings for `backfill --grok-cloud` and `[grok_cloud]`, December 2026, from
+xAI's documentation of the
+[Cloud Agents API](https://docs.grok.com/build/agents-window/cloud-agent/api/endpoints)
+and the type declarations of its SDK (`@cursor/sdk` 1.7.0 on npm). **No request
+has been made to the real API**: the fixtures are written from those sources.
+
+## Access
+
+- `https://api.cursor.com`, `Authorization: Bearer <key>`. Keys are made in the
+  Grok dashboard under API Keys. The API is still on Cursor's domain.
+- Only GETs are sent:
+
+| Request | Used for |
+| --- | --- |
+| `/v1/agents` | the key owner's agents, archived ones included, newest first by creation |
+| `/v1/agents/{id}` | the repository, which the list leaves out |
+| `/v1/agents/{id}/runs` | the runs, newest first |
+| `/v1/agents/{id}/runs/{run}/stream` | the events of one run (server-sent events) |
+| `/v1/agents/{id}/runs/{run}` | the final reply, when the stream has none |
+| `/v1/agents/{id}/usage` | tokens per run |
+
+- Lists give `items` and `nextCursor`, at most 100 a page.
+- A caller may open 60 streams a minute and 600 an hour. A client waits before
+  the 51st in a minute. Beyond the hourly limit the API answers 429.
+
+## Runs
+
+An agent is one session. A run is one prompt and the work on it. It is imported
+once its status is `FINISHED`, `ERROR`, `CANCELLED` or `EXPIRED`; the runs after
+an unfinished one wait, so the transcript stays in order.
+
+There is no endpoint for an agent's messages. The stream of a run is replayed
+instead, and the API keeps it for a limited time
+(`X-Cursor-Stream-Retention-Seconds`, length not documented). After that it
+answers 410, and only the final reply, the times and the tokens are left. Once
+one run's stream is gone, those of runs that ended earlier are not asked for.
+
+| Event | Cached as |
+| --- | --- |
+| `assistant`, `thinking` | text pieces, joined until another kind follows |
+| `tool_call` | the call when first seen, its result when `completed` |
+| `interaction_update`, type `user-message-appended` | the prompt |
+| the same, type `step-completed` | counts a turn |
+| the same, type `turn-ended` | tokens, if the usage endpoint has none for the run |
+| other types of it | skipped; they repeat the events above |
+| `result`, `done` | the end; a stream without either is incomplete and is retried |
+
+Tokens: the usage endpoint counts no token twice, so its `inputTokens` leave out
+the cache. In `turn-ended` and in Grok's own files, input includes it. The cache
+file uses the latter.
+
+An event id looks like `<Unix ms>-<n>`. The API calls ids opaque, so one is used
+as a time only when it falls inside its run.
+
+## Cache
+
+Lines have the shape of a 1.x `updates.jsonl` (see `../grok/NOTES.md`), so the
+Grok parser reads them. Each run ends in a `turn_completed` line whose
+`cloud_run_done` is the run id. Files are append-only.
+
+## Known gaps
+
+- The prompt is in the optional detailed events only. A run without them, or
+  whose stream has expired, has no prompt.
+- The API names no model for an agent or run, so sessions show none.
+- It names no directory either. `/grok-cloud/<owner>/<name>` stands in.
+- Arguments and results the API found too large are left out by it.
+- Whether agents of Projects are in the list is not documented.

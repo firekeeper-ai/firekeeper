@@ -33,6 +33,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/codexcloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/grokcloud"
 )
 
 const (
@@ -93,6 +94,11 @@ type Config struct {
 	// CodexCloud does the same for Codex cloud threads.
 	CodexCloud CloudConfig
 
+	// GrokCloud does the same for Grok Build cloud agents, with the API key
+	// GrokCloudKey.
+	GrokCloud    CloudConfig
+	GrokCloudKey string
+
 	// RunOnce, Heartbeat, Clock, Rand, and Listen replace the real
 	// implementations in tests. Nil means reporter.RunOnce,
 	// reporter.Heartbeat, the system clock, math/rand/v2.Float64, and
@@ -141,7 +147,7 @@ func Run(ctx context.Context, cfg Config) error {
 	for _, cloud := range []struct {
 		table string
 		CloudConfig
-	}{{"claude_cloud", cfg.ClaudeCloud}, {"codex_cloud", cfg.CodexCloud}} {
+	}{{"claude_cloud", cfg.ClaudeCloud}, {"codex_cloud", cfg.CodexCloud}, {"grok_cloud", cfg.GrokCloud}} {
 		if cloud.Enabled && cloud.Interval != 0 && cloud.Interval < cloudsync.MinPollInterval {
 			return fmt.Errorf("%s.interval must be at least %s", cloud.table, cloudsync.MinPollInterval)
 		}
@@ -303,10 +309,10 @@ func (d *daemon) newCloudPollers() []CloudPoller {
 			_ = cloudsync.WriteStatus(filepath.Join(d.cfg.Dir, statusFile), cloudsync.Status{LastAttempt: d.now(), Warning: err.Error()})
 			return
 		}
-		d.log.Printf("%s sync: on, every %s, with your %s login (read-only)", name, p.Interval(), login)
+		d.log.Printf("%s sync: on, every %s, with %s (read-only)", name, p.Interval(), login)
 		pollers = append(pollers, p)
 	}
-	add(d.cfg.ClaudeCloud, "claude cloud", "Claude Code", claudecloud.StatusFile, func() (*cloudsync.Poller, error) {
+	add(d.cfg.ClaudeCloud, "claude cloud", "your Claude Code login", claudecloud.StatusFile, func() (*cloudsync.Poller, error) {
 		return claudecloud.NewPoller(claudecloud.PollerConfig{
 			Reporter:   d.cfg.Reporter,
 			Interval:   d.cfg.ClaudeCloud.Interval,
@@ -317,7 +323,7 @@ func (d *daemon) newCloudPollers() []CloudPoller {
 			Now:        d.now,
 		})
 	})
-	add(d.cfg.CodexCloud, "codex cloud", "Codex", codexcloud.StatusFile, func() (*cloudsync.Poller, error) {
+	add(d.cfg.CodexCloud, "codex cloud", "your Codex login", codexcloud.StatusFile, func() (*cloudsync.Poller, error) {
 		home := d.cfg.Reporter.Home
 		if home == "" {
 			h, err := os.UserHomeDir()
@@ -334,6 +340,21 @@ func (d *daemon) newCloudPollers() []CloudPoller {
 			Logf:        d.log.Printf,
 			Now:         d.now,
 			Credentials: func() (codexcloud.Credentials, error) { return codexcloud.LoadCredentials(home) },
+		})
+	})
+	add(d.cfg.GrokCloud, "grok cloud", "your Grok API key", grokcloud.StatusFile, func() (*cloudsync.Poller, error) {
+		client, err := grokcloud.NewClient(d.cfg.GrokCloudKey)
+		if err != nil {
+			return nil, err
+		}
+		return grokcloud.NewPoller(grokcloud.PollerConfig{
+			Reporter: d.cfg.Reporter,
+			Interval: d.cfg.GrokCloud.Interval,
+			Lookback: d.cfg.Reporter.ScanLookback,
+			Dir:      d.cfg.Dir,
+			Logf:     d.log.Printf,
+			Client:   client,
+			Now:      d.now,
 		})
 	})
 	return pollers

@@ -128,3 +128,12 @@ func TestCodexCloudRealPollerDoesNothingWithoutLogin(t *testing.T) {
 		t.Fatalf("log = %q", log)
 	}
 }
+
+func TestGrokCloudRealPollerNeedsAKey(t *testing.T) {
+	dir := t.TempDir()
+	cfg := Config{Reporter: reporter.Config{Server: "http://127.0.0.1:1", Home: t.TempDir(),
+		Providers: []transcript.Provider{transcript.ProviderGrok}}, Dir: dir, GrokCloud: CloudConfig{Enabled: true}}
+	if log := runCycles(t, cfg, 2); strings.Count(log, "grok cloud sync is off: grokcloud: no API key") != 1 {
+		t.Fatalf("log = %q", log)
+	}
+}

@@ -597,7 +597,8 @@ linked only to sessions they hold open themselves.
   `sqlite3 -readonly` (or in-process when `sqlite3` is not installed); approval
   prompts are not recorded there, so `NEEDS INPUT` is never reported. Nothing
   is modified. Grok Build's cloud agents are not on this machine and are not
-  shown.
+  shown, but they can be [imported](#grok-build-cloud-agents) to a dashboard
+  server.
 
 Provider data folder overrides, such as `CODEX_HOME`, are described in
 [Providers and data](https://firekeeper.ai/docs/config/providers/#provider-data-folders).
@@ -961,6 +962,7 @@ that is still running keeps the state discovery reports for it.
 | `--all` | Import all supported providers found locally, for this pass only. |
 | `--claude-cloud` | Import Claude Code on the web sessions instead of local ones. See [Cloud sessions](#claude-code-on-the-web-cloud-sessions). Not with `--all` or `--provider`. |
 | `--codex-cloud` | Import Codex cloud threads instead of local sessions. See [Codex cloud threads](#codex-cloud-threads). Not with `--claude-cloud`, `--all` or `--provider`. |
+| `--grok-cloud` | Import Grok Build cloud agents instead of local sessions. See [Grok Build cloud agents](#grok-build-cloud-agents). Not with the other cloud flags, `--all` or `--provider`. |
 | `--since DURATION` | Only import transcripts modified within the duration, for example `720h`. |
 | `--after YYYY-MM-DD` | Only import transcripts modified after this local date. Use `--since` or `--after`, not both. |
 | `--limit N` | Import at most N sessions, newest first. Run again to continue. |
@@ -1148,6 +1150,51 @@ interval = "15m"    # default 15m, minimum 10m
 - **Cache.** Threads are cached, not redacted, in `~/.firekeeper/cloud/codex/`
   with the same permissions as the Claude cache. `exclude` and local Git
   metadata do not apply, since the paths are not on this machine.
+
+#### Grok Build cloud agents
+
+Cloud agents, which were Cursor's before Cursor became part of Grok Build, run
+on xAI's servers. To import them, create an API key in the Grok dashboard under
+API Keys and put it in `~/.firekeeper/config.toml`:
+
+```toml
+providers = ["grok"]
+
+[grok_cloud]
+api_key = "..."     # or $FIREKEEPER_GROK_API_KEY
+enabled = true      # daemon: keep them in sync; default false
+interval = "15m"    # default 15m, minimum 10m
+```
+
+The daemon picks this up when it restarts. To import once instead, or to fetch
+agents older than the daemon looks back:
+
+```sh
+firekeeper backfill --grok-cloud --dry-run    # download, then print the plan
+firekeeper backfill --grok-cloud              # print the plan, ask, upload
+```
+
+- **Service.** Firekeeper reads xAI's documented Cloud Agents API at
+  `api.cursor.com`. It only reads; it never starts, changes or stops an agent.
+- **Key.** The key is sent only to that API. It is never logged or uploaded, and
+  `config show` masks it. Keep the config file private (`chmod 600`). The
+  background service does not see your shell's environment, so it needs the key
+  in the file.
+- **What is imported.** Prompts, replies, tool calls with their results, and
+  token counts, for active and archived agents. The API does not say which model
+  ran, so sessions show no model and no cost.
+- **Older runs.** xAI keeps the details of a run for a limited time. After that
+  only its final reply and token counts can be imported, so turn the sync on
+  before you need the history.
+- **Running agents.** A run is uploaded once it has finished.
+- **Rate limit.** The API allows 600 runs an hour. A longer history takes
+  several backfills; each one continues where the last stopped.
+- **Schedule and failures** work as for Claude: at most 25 agents and 25 runs per
+  pass, and backoff up to 6 hours. A problem is written to the daemon log and to
+  `~/.firekeeper/grok-cloud-status.json`.
+- **Cache.** Agents are cached, not redacted, in `~/.firekeeper/cloud/grok/` with
+  the same permissions as the Claude cache. `exclude` and local Git metadata do
+  not apply.
 
 ### Linking a machine
 

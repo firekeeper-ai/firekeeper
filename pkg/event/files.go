@@ -376,7 +376,7 @@ func geminiFiles(raw json.RawMessage) []string {
 	return out
 }
 
-var grokEditTools = map[string]bool{"search_replace": true, "StrReplace": true, "Edit": true, "write": true, "Write": true}
+var grokEditTools = map[string]bool{"search_replace": true, "StrReplace": true, "Edit": true, "edit": true, "edit_file": true, "write": true, "Write": true}
 
 func grokFiles(raw json.RawMessage) []string {
 	if !bytes.Contains(raw, []byte(`"tool_call"`)) && !bytes.Contains(raw, []byte(`"tool-call"`)) {

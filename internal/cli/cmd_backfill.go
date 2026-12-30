@@ -18,6 +18,7 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/claudecloud"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/cloudsync"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/codexcloud"
+	"github.com/firekeeper-ai/firekeeper/internal/transcript/grokcloud"
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
 )
 
@@ -55,6 +56,22 @@ var codexCloudSync = func(ctx context.Context, home, dir string, after time.Time
 	return codexcloud.Sync(ctx, codexcloud.NewClient(creds), codexcloud.SyncOptions{Dir: dir, After: after, Progress: progress})
 }
 
+// grokCloudSync does the same for Grok Build cloud agents. The API allows 600
+// runs an hour, so a long history takes several backfills: what was downloaded
+// before the limit is uploaded, and the next one continues from there.
+var grokCloudSync = func(ctx context.Context, key, dir string, after time.Time, progress io.Writer) (cloudsync.Result, error) {
+	client, err := grokcloud.NewClient(key)
+	if err != nil {
+		return cloudsync.Result{}, err
+	}
+	res, err := grokcloud.Sync(ctx, client, grokcloud.SyncOptions{Dir: dir, After: after, Progress: progress})
+	if grokcloud.RateLimited(err) && res.Fetched > 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("the API's rate limit stopped the download with %d cloud agents left; run this again in an hour for the rest", res.Remaining))
+		err = nil
+	}
+	return res, err
+}
+
 // claudeCloudDir is where cloud sessions are cached: Firekeeper's own
 // directory, never the Claude Code config directory.
 func claudeCloudDir(home string) string {
@@ -81,6 +98,7 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&cfg.DryRun, "dry-run", false, "print the plan without uploading")
 	cloud := fs.Bool("claude-cloud", false, "import Claude Code on the web sessions instead of local ones (uses your Claude Code login and Anthropic's internal API)")
 	codexCloud := fs.Bool("codex-cloud", false, "import Codex cloud threads instead of local sessions (uses your Codex login and OpenAI's internal service)")
+	grokCloud := fs.Bool("grok-cloud", false, "import Grok Build cloud agents instead of local sessions (needs an API key from the Grok dashboard)")
 	yes := fs.Bool("yes", false, "upload without asking for confirmation")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -102,6 +120,10 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	}
 	if *codexCloud && (*cloud || *all || len(providers) > 0) {
 		fmt.Fprintln(stderr, "firekeeper backfill: --codex-cloud imports only Codex cloud threads; run it without --claude-cloud, --all or --provider")
+		return 2
+	}
+	if *grokCloud && (*cloud || *codexCloud || *all || len(providers) > 0) {
+		fmt.Fprintln(stderr, "firekeeper backfill: --grok-cloud imports only Grok Build cloud agents; run it without --claude-cloud, --codex-cloud, --all or --provider")
 		return 2
 	}
 	if cfg.Since < 0 {
@@ -133,7 +155,7 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	home, homeErr := configHome()
-	if (*cloud || *codexCloud) && homeErr != nil {
+	if (*cloud || *codexCloud || *grokCloud) && homeErr != nil {
 		fmt.Fprintln(stderr, "firekeeper backfill: find home directory")
 		return 1
 	}
@@ -147,6 +169,13 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Fetching Codex cloud threads from chatgpt.com with your Codex login (read-only)...")
 		dir := codexcloud.CacheDir(filepath.Join(home, ".firekeeper"))
 		code = prepareCloud(ctx, &cfg, home, dir, transcript.ProviderCodex, codexCloudSync, &codexcloud.Source{Dir: dir}, stdout, stderr)
+	case *grokCloud:
+		fmt.Fprintln(stderr, "Fetching Grok Build cloud agents from api.cursor.com with your API key (read-only)...")
+		dir := grokcloud.CacheDir(filepath.Join(home, ".firekeeper"))
+		sync := func(ctx context.Context, _, dir string, after time.Time, progress io.Writer) (cloudsync.Result, error) {
+			return grokCloudSync(ctx, c.GrokCloudKey, dir, after, progress)
+		}
+		code = prepareCloud(ctx, &cfg, home, dir, transcript.ProviderGrok, sync, &grokcloud.Source{Dir: dir}, stdout, stderr)
 	}
 	if code != 0 {
 		return code
