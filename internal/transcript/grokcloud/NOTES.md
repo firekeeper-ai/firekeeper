@@ -8,8 +8,12 @@ has been made to the real API**: the fixtures are written from those sources.
 
 ## Access
 
-- `https://api.cursor.com`, `Authorization: Bearer <key>`. Keys are made in the
-  Grok dashboard under API Keys. The API is still on Cursor's domain.
+- `https://api.cursor.com`, `Authorization: Bearer <key>`. Keys are made at
+  grok.com/dashboard/api-keys. The API is still on Cursor's domain.
+- The key's type must be **Grok Build** (`grok_`, or `crsr_` for older ones) with
+  the permission to run agents. The dialog's default type, Grok API (`xai-`), is
+  for the model API. A key that is wrong, expired or revoked gets 401, one
+  without the permission 403. A team key acts as the team, not as its maker.
 - Only GETs are sent:
 
 | Request | Used for |

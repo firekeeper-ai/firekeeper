@@ -98,7 +98,7 @@ func runBackfill(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&cfg.DryRun, "dry-run", false, "print the plan without uploading")
 	cloud := fs.Bool("claude-cloud", false, "import Claude Code on the web sessions instead of local ones (uses your Claude Code login and Anthropic's internal API)")
 	codexCloud := fs.Bool("codex-cloud", false, "import Codex cloud threads instead of local sessions (uses your Codex login and OpenAI's internal service)")
-	grokCloud := fs.Bool("grok-cloud", false, "import Grok Build cloud agents instead of local sessions (needs an API key from the Grok dashboard)")
+	grokCloud := fs.Bool("grok-cloud", false, "import Grok Build cloud agents instead of local sessions (needs an API key of type Grok Build)")
 	yes := fs.Bool("yes", false, "upload without asking for confirmation")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
