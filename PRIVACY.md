@@ -1,6 +1,6 @@
 # Firekeeper Privacy Policy
 
-Last updated: October 31, 2026
+Last updated: December 31, 2026
 
 This policy covers the Firekeeper client software in this repository ("the
 Software"), by Dan Bradbury ("**I**", "**me**"). Who handles your data depends
@@ -76,7 +76,8 @@ described in section 1.3.
 ### 1.3 Network requests the terminal dashboard makes
 
 The terminal dashboard can make the following requests that leave your machine.
-None sends session data, and none goes to me:
+None sends session data, and none goes to me. The daemon makes the Codex usage,
+Copilot plan, and Claude limits requests too, unless `upload_limits = false`:
 
 - **Update check**: when you start `firekeeper` in a terminal, it asks
   GitHub's API for the latest release on each launch and offers to
@@ -148,6 +149,12 @@ to the server you configure. For each session they send:
   command output), and each event's original record;
 - **machine details:** machine id, host name, operating system, and
   Firekeeper version.
+
+The daemon also sends the **usage limits** of the Claude, Codex, and Copilot
+plans you allow it to report: the plan name, the percentage of each window
+used, and when it resets. It gets them with the lookups in section 1.3, about
+every 10 minutes. It never sends the sign-in or token used for a lookup. Set
+`upload_limits = false` in `config.toml` to turn this off.
 
 Before anything leaves your machine, Firekeeper replaces common secret formats
 (API keys, tokens, private keys, `KEY=value` secrets) with `[REDACTED]`

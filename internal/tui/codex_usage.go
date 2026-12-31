@@ -184,7 +184,22 @@ func refreshCodexUsage() tea.Cmd {
 	}
 }
 
+// fetchCodexUsage returns the account's limits and usage, and the daily split
+// by model from local rollouts.
 func fetchCodexUsage() (codexUsageSnapshot, error) {
+	snapshot, err := fetchCodexAccount()
+	if err != nil {
+		return codexUsageSnapshot{}, err
+	}
+	if dailyByModel, err := readCodexDailyModelUsage(time.Now(), codexUsageHistoryDays); err == nil {
+		snapshot.DailyByModel = dailyByModel
+	}
+	return snapshot, nil
+}
+
+// fetchCodexAccount asks a short-lived Codex app-server for the account's
+// limits and usage. It reads no rollouts.
+func fetchCodexAccount() (codexUsageSnapshot, error) {
 	executable, err := findCodexExecutable()
 	if err != nil {
 		return codexUsageSnapshot{}, err
@@ -247,9 +262,6 @@ func fetchCodexUsage() (codexUsageSnapshot, error) {
 			return codexUsageSnapshot{}, fmt.Errorf("%w: %s", err, sanitizeProcessCommand(message))
 		}
 		return codexUsageSnapshot{}, err
-	}
-	if dailyByModel, err := readCodexDailyModelUsage(time.Now(), codexUsageHistoryDays); err == nil {
-		snapshot.DailyByModel = dailyByModel
 	}
 	return snapshot, nil
 }

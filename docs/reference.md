@@ -819,6 +819,14 @@ assistant replies, tool calls and their output, plus each event's original
 record (`raw`). Tool output over 64 KiB is cut in `text` but kept in `raw`.
 Machine details (machine id, host name, and OS) go with each request.
 
+About every 10 minutes the daemon also reads the usage limits of each allowed
+provider that has them (Claude, Codex, and Copilot), the same way as the
+[Usage](#usage) tab, and sends the plan name, the percentage used, and the
+reset time of each window, so the web dashboard can show them. The sign-ins it
+reads are never uploaded. `upload_limits = false` in the config file turns this
+off, and `firekeeper claude-limits disable` leaves out Claude. `report` and
+`backfill` never send limits.
+
 Sessions are never read when their working directory is unknown, when the
 directory or any parent up to its Git root contains a `.firekeeper-ignore`
 file, or when the directory, its Git root, or one of the repository's remotes

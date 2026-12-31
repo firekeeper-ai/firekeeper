@@ -222,7 +222,7 @@ func claudeUsageReport(limits claudelimits.Limits, enabled bool, err error) Prov
 	default:
 		r.Plan = limits.SubscriptionTag
 		for _, w := range claudeLimitWindows(limits) {
-			r.Windows = append(r.Windows, UsageWindowReport{Label: w.Label, UsedPercent: w.UsedPercent, ResetsAt: optionalUTC(w.ResetsAt)})
+			r.Windows = append(r.Windows, UsageWindowReport{Label: w.Label, UsedPercent: w.UsedPercent, WindowMinutes: w.Minutes, ResetsAt: optionalUTC(w.ResetsAt)})
 		}
 	}
 	return r

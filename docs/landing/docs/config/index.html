@@ -83,6 +83,7 @@
 token = &quot;fk_...&quot;                 # ingest token
 providers = [&quot;codex&quot;, &quot;claude&quot;]  # upload allowlist; empty uploads nothing
 interval = &quot;30s&quot;                 # daemon only
+upload_limits = true             # daemon: also send plan usage limits (percent used, reset times)
 scan_ended = true                # report and daemon: also upload ended sessions found on disk
 scan_lookback = &quot;24h&quot;            # how far back that first looks
 exclude = [

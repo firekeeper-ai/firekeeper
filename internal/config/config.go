@@ -66,6 +66,9 @@ type Config struct {
 	// does anything when a Claude Code sign-in exists; `firekeeper
 	// claude-limits disable` turns it off.
 	ClaudeLimits bool
+	// UploadLimits lets the daemon send provider usage limits (percent used and
+	// reset times) with its heartbeat, from `upload_limits`. On by default.
+	UploadLimits bool
 	// ClaudeCloud lets the daemon import Claude Code on the web sessions
 	// with the user's Claude Code login, from `[claude_cloud] enabled`.
 	// Off by default.
@@ -136,6 +139,7 @@ type file struct {
 	Interval     *string                  `toml:"interval"`
 	ScanEnded    *bool                    `toml:"scan_ended"`
 	ScanLookback *string                  `toml:"scan_lookback"`
+	UploadLimits *bool                    `toml:"upload_limits"`
 	Redact       struct{ Paths []string } `toml:"redact"`
 	Exclude      []string                 `toml:"exclude"`
 	Telemetry    *struct {
@@ -212,6 +216,7 @@ func Load(opts Options) (Config, error) {
 		c.TelemetryPort = DefaultTelemetryPort
 	}
 	c.ClaudeLimits = true
+	c.UploadLimits = true
 	c.Sources = map[string]string{}
 	for _, k := range []string{"server", "token", "providers", "interval"} {
 		c.Sources[k] = "default"
@@ -351,6 +356,9 @@ func (c *Config) readFile(path, home string) error {
 				c.Sources["telemetry"] = "file"
 			}
 		}
+	}
+	if f.UploadLimits != nil {
+		c.UploadLimits, c.Sources["upload_limits"] = *f.UploadLimits, "file"
 	}
 	if f.ClaudeLimits != nil && f.ClaudeLimits.Enabled != nil {
 		c.ClaudeLimits, c.Sources["claude_limits"] = *f.ClaudeLimits.Enabled, "file"

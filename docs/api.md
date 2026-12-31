@@ -328,12 +328,44 @@ Marks the machine online and updates session state.
 ```json
 {
   "machine": { "id": "m1" },
-  "sessions": [ { "session_id": "0199-abc", "state": "WAITING", "last_activity_at": "2026-10-07T12:06:00Z" } ]
+  "sessions": [ { "session_id": "0199-abc", "state": "WAITING", "last_activity_at": "2026-10-07T12:06:00Z" } ],
+  "usage_limits": [
+    {
+      "provider": "claude",
+      "plan": "max",
+      "windows": [
+        { "label": "5-hour", "used_percent": 12.5, "window_minutes": 300, "resets_at": "2026-10-07T15:00:00Z" },
+        { "label": "Weekly", "used_percent": 41, "window_minutes": 10080, "resets_at": "2026-10-12T09:00:00Z" }
+      ]
+    },
+    {
+      "provider": "copilot",
+      "plan": "pro",
+      "windows": [ { "label": "AI credits", "used_percent": 20, "detail": "300 / 1,500", "resets_at": null } ]
+    }
+  ]
 }
 ```
 
 `state` is required and must be a valid state. Sessions the server has never
 ingested are ignored. `last_activity_at` only moves forward.
+
+`usage_limits` (optional) is what each provider says about the user's plan on
+this machine. The client sends it only when it has just read the limits, about
+every 10 minutes, so most heartbeats leave it out.
+
+- An entry replaces the stored one for the same machine and provider. A
+  provider that is not listed, and a heartbeat without the field, keep what is
+  stored. A server shows how old an entry is by when it arrived.
+- `windows` has 1 to 16 entries (`contract.MaxUsageWindows`), each with a
+  non-blank `label` and a `used_percent` of 0 or more (it can pass 100).
+  `window_minutes` is the window's length, left out when the provider does not
+  say. `resets_at` is `null` when unknown. `detail` is optional text, such as
+  the credits behind the percentage. `plan` is optional.
+- `plan`, `label` and `detail` are untrusted text of at most 256 bytes
+  (`contract.MaxUsageTextLen`). A server MUST escape them for display.
+- An unknown `provider` or an entry that breaks a rule is rejected with 400
+  `invalid_request`. A server that does not know the field ignores it.
 
 Response `200`: `{ "ok": true }`.
 
