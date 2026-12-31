@@ -77,6 +77,11 @@ const (
 	// MaxSubagentDepth is the most parent_session_id links a server follows
 	// from a session before treating it as top level.
 	MaxSubagentDepth = 32
+	// MaxUsageWindows is the most quota windows one provider's entry in a
+	// heartbeat's usage_limits may list, and MaxUsageTextLen the most bytes
+	// of its plan, labels and details.
+	MaxUsageWindows = 16
+	MaxUsageTextLen = 256
 )
 
 //go:embed event.schema.json

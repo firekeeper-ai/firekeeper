@@ -354,6 +354,7 @@ func recentClaudeDailyUsage(buckets []claudeDailyUsage, now time.Time, count int
 // claudeLimitWindow is one named window for display.
 type claudeLimitWindow struct {
 	Label       string
+	Minutes     int64
 	UsedPercent float64
 	ResetsAt    time.Time
 }
@@ -362,16 +363,17 @@ type claudeLimitWindow struct {
 func claudeLimitWindows(limits claudelimits.Limits) []claudeLimitWindow {
 	var windows []claudeLimitWindow
 	for _, item := range []struct {
-		label  string
-		window *claudelimits.Window
+		label   string
+		minutes int64
+		window  *claudelimits.Window
 	}{
-		{"5-hour", limits.FiveHour},
-		{"Weekly", limits.SevenDay},
-		{"Weekly · Opus", limits.SevenDayOpus},
-		{"Weekly · Sonnet", limits.SevenDaySonnet},
+		{"5-hour", 5 * 60, limits.FiveHour},
+		{"Weekly", 7 * 24 * 60, limits.SevenDay},
+		{"Weekly · Opus", 7 * 24 * 60, limits.SevenDayOpus},
+		{"Weekly · Sonnet", 7 * 24 * 60, limits.SevenDaySonnet},
 	} {
 		if item.window != nil {
-			windows = append(windows, claudeLimitWindow{item.label, item.window.UsedPercent, item.window.ResetsAt})
+			windows = append(windows, claudeLimitWindow{item.label, item.minutes, item.window.UsedPercent, item.window.ResetsAt})
 		}
 	}
 	return windows

@@ -99,16 +99,52 @@ type Server struct {
 	mu       sync.Mutex
 	sessions map[string]*stored
 	machines map[string]*Machine
-	links    map[string]*link  // by device code
-	tokens   map[string]*token // by secret
-	skew     time.Duration     // added to the clock by Advance
+	links    map[string]*link      // by device code
+	tokens   map[string]*token     // by secret
+	skew     time.Duration         // added to the clock by Advance
+	limits   map[string]UsageLimit // by machine and provider
+}
+
+// UsageLimit is one provider's entry in a heartbeat's usage_limits.
+type UsageLimit struct {
+	Provider event.Provider `json:"provider"`
+	Plan     string         `json:"plan"`
+	Windows  []struct {
+		Label         string     `json:"label"`
+		UsedPercent   *float64   `json:"used_percent"`
+		WindowMinutes int64      `json:"window_minutes"`
+		Detail        string     `json:"detail"`
+		ResetsAt      *time.Time `json:"resets_at"`
+	} `json:"windows"`
+}
+
+// valid applies the usage_limits rules of docs/api.md.
+func (l UsageLimit) valid() bool {
+	if !l.Provider.Valid() || len(l.Plan) > contract.MaxUsageTextLen || len(l.Windows) == 0 || len(l.Windows) > contract.MaxUsageWindows {
+		return false
+	}
+	for _, w := range l.Windows {
+		if strings.TrimSpace(w.Label) == "" || len(w.Label) > contract.MaxUsageTextLen || len(w.Detail) > contract.MaxUsageTextLen ||
+			w.UsedPercent == nil || *w.UsedPercent < 0 || w.WindowMinutes < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// UsageLimit returns the limits a machine last reported for a provider.
+func (s *Server) UsageLimit(machine string, p event.Provider) (UsageLimit, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.limits[key(machine, string(p))]
+	return l, ok
 }
 
 // New returns an empty server.
 func New() *Server {
 	return &Server{
 		sessions: map[string]*stored{}, machines: map[string]*Machine{},
-		links: map[string]*link{}, tokens: map[string]*token{},
+		links: map[string]*link{}, tokens: map[string]*token{}, limits: map[string]UsageLimit{},
 	}
 }
 
@@ -578,6 +614,7 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {
 			State          string     `json:"state"`
 			LastActivityAt *time.Time `json:"last_activity_at"`
 		} `json:"sessions"`
+		UsageLimits []UsageLimit `json:"usage_limits"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxBodyBytes)).Decode(&req); err != nil {
 		fail(w, http.StatusBadRequest, "bad_request", "malformed JSON")
@@ -597,9 +634,18 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	for _, l := range req.UsageLimits {
+		if !l.valid() {
+			fail(w, http.StatusBadRequest, "invalid_request", "usage_limits breaks a rule")
+			return
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.touchMachine(req.Machine)
+	for _, l := range req.UsageLimits {
+		s.limits[key(req.Machine.ID, string(l.Provider))] = l
+	}
 	for _, sess := range req.Sessions {
 		st := s.sessions[key(req.Machine.ID, sess.SessionID)]
 		if st == nil {

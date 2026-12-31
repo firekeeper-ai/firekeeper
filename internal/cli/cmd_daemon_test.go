@@ -502,3 +502,26 @@ func TestDaemonClaudeCloudFromConfig(t *testing.T) {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
 	}
 }
+
+func TestDaemonUploadLimitsSetting(t *testing.T) {
+	previous := usageLimitSource
+	t.Cleanup(func() { usageLimitSource = previous })
+	SetUsageLimits(func(context.Context, transcript.Provider) (reporter.UsageLimit, bool, error) {
+		return reporter.UsageLimit{}, false, nil
+	})
+	for _, on := range []bool{true, false} {
+		cfg := stubDaemon(t, nil)
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte(fmt.Sprintf("upload_limits = %t\n", on)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("FIREKEEPER_CONFIG", path)
+		var stdout, stderr bytes.Buffer
+		if code := runDaemon([]string{"--provider", "codex"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+		}
+		if got := cfg.UsageLimits != nil; got != on {
+			t.Errorf("upload_limits = %t, but reads limits = %t", on, got)
+		}
+	}
+}

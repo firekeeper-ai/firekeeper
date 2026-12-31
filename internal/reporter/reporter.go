@@ -145,6 +145,9 @@ type Summary struct {
 	// Scan counts the sessions found in the transcript folders when
 	// Config.ScanEnded is set.
 	Scan ScanSummary
+	// UsageLimits are provider limits for Heartbeat to send. RunOnce leaves
+	// it empty; the daemon fills it when it has read new ones.
+	UsageLimits []UsageLimit
 }
 
 // Failed reports whether any session hit an error.

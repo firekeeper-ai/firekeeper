@@ -24,6 +24,14 @@ import (
 // daemonRun is replaced in tests so daemon never takes the real lock.
 var daemonRun = daemon.Run
 
+// usageLimitSource reads one provider's usage limits for the daemon. main
+// installs it with SetUsageLimits, since this package does not import the
+// dashboard. Nil sends none.
+var usageLimitSource daemon.UsageLimitSource
+
+// SetUsageLimits installs the source the daemon reads usage limits from.
+func SetUsageLimits(source daemon.UsageLimitSource) { usageLimitSource = source }
+
 // newService is replaced in tests so install and uninstall never touch the
 // real home directory or run launchctl, systemctl, or schtasks.
 var newService = daemon.NewService
@@ -173,6 +181,9 @@ func runDaemon(args []string, stdout, stderr io.Writer) int {
 			Interval: flags.cfg.GrokCloudInterval,
 		},
 		GrokCloudKey: flags.cfg.GrokCloudKey,
+	}
+	if flags.cfg.UploadLimits {
+		cfg.UsageLimits = usageLimitSource
 	}
 	if !*quiet {
 		cfg.Out = stderr

@@ -118,7 +118,8 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 			"server": c.Server, "token": config.MaskToken(c.Token), "providers": append([]transcript.Provider{}, c.Providers...),
 			"interval": c.Interval.String(), "scan_ended": c.ScanEnded,
 			"scan_lookback": c.ScanLookback.String(), "exclude": append([]string{}, c.Exclude...),
-			"redact_paths": append([]string{}, c.RedactPaths...), "telemetry_enabled": c.TelemetryEnabled,
+			"upload_limits": c.UploadLimits,
+			"redact_paths":  append([]string{}, c.RedactPaths...), "telemetry_enabled": c.TelemetryEnabled,
 			"telemetry_port": c.TelemetryPort, "claude_limits_enabled": c.ClaudeLimits,
 			"claude_cloud_enabled": c.ClaudeCloud, "codex_cloud_enabled": c.CodexCloud,
 			"grok_cloud_enabled": c.GrokCloud, "grok_cloud_api_key": config.MaskToken(c.GrokCloudKey),
@@ -157,6 +158,7 @@ func writeConfig(w io.Writer, c config.Config) {
 	fmt.Fprintf(w, "interval = %q%s\n", c.Interval.String(), src("interval"))
 	fmt.Fprintf(w, "scan_ended = %t%s\n", c.ScanEnded, src("scan_ended"))
 	fmt.Fprintf(w, "scan_lookback = %q%s\n", c.ScanLookback.String(), src("scan_lookback"))
+	fmt.Fprintf(w, "upload_limits = %t%s\n", c.UploadLimits, src("upload_limits"))
 	fmt.Fprintf(w, "exclude = %s\n", tomlList(c.Exclude))
 	fmt.Fprintf(w, "\n[redact]\npaths = %s\n", tomlList(c.RedactPaths))
 	fmt.Fprintf(w, "\n[telemetry]\nenabled = %t%s\nport = %d\n", c.TelemetryEnabled, src("telemetry"), c.TelemetryPort)

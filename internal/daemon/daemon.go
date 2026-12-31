@@ -99,6 +99,10 @@ type Config struct {
 	GrokCloud    CloudConfig
 	GrokCloudKey string
 
+	// UsageLimits, when set, reads each uploaded provider's usage limits
+	// every usageLimitsInterval, and the next heartbeat carries them.
+	UsageLimits UsageLimitSource
+
 	// RunOnce, Heartbeat, Clock, Rand, and Listen replace the real
 	// implementations in tests. Nil means reporter.RunOnce,
 	// reporter.Heartbeat, the system clock, math/rand/v2.Float64, and
@@ -200,6 +204,9 @@ func Run(ctx context.Context, cfg Config) error {
 	d := &daemon{cfg: cfg, log: log.New(w, "", log.LstdFlags)}
 	d.cfg.Reporter.Providers = d.usableProviders(cfg.Reporter.Providers)
 	d.cloud = d.newCloudPollers()
+	if cfg.UsageLimits != nil {
+		d.limits = newLimitsPoller(cfg.UsageLimits, d.cfg.Reporter.Providers, d.log.Printf, d.now)
+	}
 	listenDone := d.startTelemetry(ctx, w)
 	switch {
 	case d.cfg.Reporter.Uploading():
@@ -286,6 +293,8 @@ type daemon struct {
 	scanAfter time.Time
 	// cloud holds a poller for each cloud sync that is on.
 	cloud []CloudPoller
+	// limits reads usage limits; nil when that is off.
+	limits *limitsPoller
 }
 
 // newCloudPollers returns a poller for each cloud sync that is on and can run.
@@ -477,11 +486,17 @@ func (d *daemon) cycle(ctx context.Context) error {
 	if summary.Stopped || ctx.Err() != nil {
 		return nil
 	}
+	if d.limits != nil {
+		summary.UsageLimits = d.limits.poll(ctx)
+	}
 	if err := d.cfg.Heartbeat(ctx, cfg, summary); err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}
 		return err
+	}
+	if d.limits != nil {
+		d.limits.sent()
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d %s failed", failed, plural(failed, "session", "sessions"))
