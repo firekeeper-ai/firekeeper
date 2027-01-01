@@ -417,7 +417,7 @@ func (m model) openMenu(at cell) model {
 	case m.chat.details:
 		items = []menuItem{{"Back", tea.KeyMsg{Type: tea.KeyEsc}}, {"Open chat", keyRunes('c')}, {"Reload transcript", keyRunes('r')}}
 	case m.chat.open:
-		items = []menuItem{{"Back", tea.KeyMsg{Type: tea.KeyEsc}}, {"Reload transcript", keyRunes('r')}, {"Jump to latest", keyRunes('G')}}
+		items = []menuItem{{"Back", tea.KeyMsg{Type: tea.KeyEsc}}, {m.toolView.nextLabel(), keyRunes('t')}, {"Reload transcript", keyRunes('r')}, {"Jump to latest", keyRunes('G')}}
 	case target.kind == hitProcess:
 		m.processCursor = target.index
 		m.clampProcessSelection()

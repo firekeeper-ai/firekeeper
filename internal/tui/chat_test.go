@@ -77,11 +77,11 @@ func TestChatOpensWithUserAndAssistantMessages(t *testing.T) {
 	if m.chat.err != "" {
 		t.Fatalf("chat error: %s", m.chat.err)
 	}
-	if len(m.chat.messages) != 2 {
-		t.Fatalf("messages = %d, want the user prompt and the assistant reply", len(m.chat.messages))
+	if got := chatShape(m.chat.messages); got != "user:Please add a chat view|tool:Read|assistant:Sure, adding the chat view now." {
+		t.Fatalf("messages = %s", got)
 	}
 	view := ansi.Strip(m.View())
-	for _, expected := range []string{"Chat (demo/0199c3d4)", "You", "Please add a chat view", "Claude", "Sure, adding the chat view now."} {
+	for _, expected := range []string{"Chat (demo/0199c3d4)", "You", "Please add a chat view", "○ Read", "Claude", "Sure, adding the chat view now."} {
 		if !strings.Contains(view, expected) {
 			t.Fatalf("chat view missing %q:\n%s", expected, view)
 		}
@@ -98,8 +98,8 @@ func TestChatPicksUpNewMessagesOnPoll(t *testing.T) {
 
 	cmd := m.refreshChat()
 	m = runChatCmd(t, m, cmd)
-	if len(m.chat.messages) != 4 {
-		t.Fatalf("messages = %d, want 4 after the poll", len(m.chat.messages))
+	if len(m.chat.messages) != 5 {
+		t.Fatalf("messages = %d, want 5 after the poll", len(m.chat.messages))
 	}
 	if view := ansi.Strip(m.View()); !strings.Contains(view, "Done with the change.") {
 		t.Fatalf("followed chat does not show the newest message:\n%s", view)
@@ -186,10 +186,10 @@ func TestChatReadsKimiSession(t *testing.T) {
 	if m.chat.err != "" {
 		t.Fatalf("chat error: %s", m.chat.err)
 	}
-	// The prompt is shown once, and thinking, tool calls, and injected
-	// context are left out.
-	if len(m.chat.messages) != 2 || m.chat.messages[0].text != "Fix the build" || m.chat.messages[1].text != "The build passes now." {
-		t.Fatalf("messages = %+v", m.chat.messages)
+	// The prompt is shown once, and thinking and injected context are left
+	// out.
+	if got := chatShape(m.chat.messages); got != "user:Fix the build|tool:Bash|assistant:The build passes now." {
+		t.Fatalf("messages = %s", got)
 	}
 	view := ansi.Strip(m.View())
 	for _, expected := range []string{"You", "Fix the build", "Kimi", "The build passes now."} {
@@ -221,9 +221,9 @@ func TestChatReadsGeminiSession(t *testing.T) {
 	if m.chat.err != "" {
 		t.Fatalf("chat error: %s", m.chat.err)
 	}
-	// Thinking, tool calls, and tool results are left out.
-	if len(m.chat.messages) != 2 || m.chat.messages[0].text != "Fix the build" || m.chat.messages[1].text != "The build passes now." {
-		t.Fatalf("messages = %+v", m.chat.messages)
+	// Thinking is left out, and the result is part of its call.
+	if got := chatShape(m.chat.messages); got != "user:Fix the build|tool:run_shell_command|assistant:The build passes now." {
+		t.Fatalf("messages = %s", got)
 	}
 	view := ansi.Strip(m.View())
 	for _, expected := range []string{"You", "Fix the build", "Gemini", "The build passes now."} {
@@ -254,10 +254,9 @@ func TestChatReadsCursorSession(t *testing.T) {
 	if m.chat.err != "" {
 		t.Fatalf("chat error: %s", m.chat.err)
 	}
-	// Context Cursor adds around the prompt, thinking, tool calls, and tool
-	// results are left out.
-	if len(m.chat.messages) != 2 || m.chat.messages[0].text != "Fix the build" || m.chat.messages[1].text != "The build passes now." {
-		t.Fatalf("messages = %+v", m.chat.messages)
+	// Context Cursor adds around the prompt and thinking are left out.
+	if got := chatShape(m.chat.messages); got != "user:Fix the build|tool:Shell|assistant:The build passes now." {
+		t.Fatalf("messages = %s", got)
 	}
 	view := ansi.Strip(m.View())
 	for _, expected := range []string{"You", "Fix the build", "Cursor", "The build passes now."} {
@@ -308,15 +307,24 @@ func TestChatMessagesFilter(t *testing.T) {
 		{Role: transcript.RoleSystem, Text: "system prompt"},
 		{Role: transcript.RoleMeta, Text: "{}"},
 	}
-	messages := chatMessages(events)
-	var got []string
-	for _, message := range messages {
-		got = append(got, string(message.role)+":"+message.text)
-	}
-	want := []string{"user:real prompt", "user:<b>bold</b> is how I'd write it", "assistant:reply"}
-	if strings.Join(got, "|") != strings.Join(want, "|") {
+	got := chatShape(addChatMessages(nil, chatMessages(events), event.ProviderClaude))
+	want := "user:real prompt|user:<b>bold</b> is how I'd write it|assistant:reply|tool:"
+	if got != want {
 		t.Fatalf("messages = %q, want %q", got, want)
 	}
+}
+
+// chatShape names each entry of the chat: its role and text, or the tool.
+func chatShape(messages []chatMessage) string {
+	var out []string
+	for _, message := range messages {
+		if message.tool != nil {
+			out = append(out, "tool:"+message.tool.name)
+			continue
+		}
+		out = append(out, string(message.role)+":"+message.text)
+	}
+	return strings.Join(out, "|")
 }
 
 func TestChatWrapSanitizesAndWraps(t *testing.T) {

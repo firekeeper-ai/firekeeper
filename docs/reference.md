@@ -216,14 +216,29 @@ The agent must still be installed and able to reopen that session.
 
 Press `c` on a Claude Code, Codex, Copilot, Kimi Code, OpenCode, Gemini CLI,
 Cursor CLI, or Grok Build session to
-read its conversation: your prompts and the assistant's replies, newest at the
-bottom. Tool calls, tool output, and context the harness injects (environment blocks,
-`AGENTS.md` instructions, slash-command wrappers) are left out. The transcript
+read its conversation: your prompts, the assistant's replies, and the tools it
+ran, newest at the bottom. Context the harness injects (environment blocks,
+`AGENTS.md` instructions, slash-command wrappers) is left out. The transcript
 is read locally and read-only, nothing is uploaded, and new messages appear on
 the next two-second refresh while the view follows the latest message. Up/Down
 scroll, Page Up/Page Down move a page, `g`/`G` jump to the first or latest
 message, `r` reloads, and Esc, `c`, or `q` return to the previous view. The view keeps
-the latest 1,000 messages. An OpenCode reply appears once it finishes.
+the latest 1,000 messages and, counted apart, the latest 1,000 tool calls. An
+OpenCode reply appears once it finishes.
+
+Each tool call is one line with its tool and its command, file, or other main
+input. `✓` means a result was recorded without an error, `✗` that the call
+failed, and `○` that no result is recorded: the call is still running, or the
+provider does not save results. A failed call also shows the last six lines of
+its output. Press `t` to switch between this brief view, the full input and
+output of every call, and the conversation without tool calls; the choice holds
+until you quit. The full view keeps the start and end of an input or output
+longer than 8 KiB; the HTML export has all of it.
+
+A call counts as failed when the provider marks its result as an error or
+records a nonzero exit code, which is then shown. Some commands exit nonzero
+without anything being wrong, such as `grep` with no match. Tool calls made by
+subagents are not shown.
 
 #### Exporting a session as HTML
 

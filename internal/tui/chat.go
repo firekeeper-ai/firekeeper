@@ -24,17 +24,25 @@ import (
 )
 
 // chat.go renders the c view: the user and assistant messages of the selected
-// session, read locally through the provider's transcript reader. Tool calls,
-// tool output, and context the harness injects are left out. While open it
-// re-reads new transcript lines on every process poll and follows the latest
-// message unless the user has scrolled up.
+// session and the tools it ran (chat_tools.go), read locally through the
+// provider's transcript reader. Context the harness injects is left out. While
+// open it re-reads new transcript lines on every process poll and follows the
+// latest message unless the user has scrolled up.
 
-const chatMaxMessages = 1000
+// The view keeps this many messages, and this many tool calls. They are
+// counted apart so a long run of tool calls cannot push the conversation out.
+const (
+	chatMaxMessages = 1000
+	chatMaxTools    = 1000
+)
 
 type chatMessage struct {
 	role transcript.Role
 	text string
 	ts   *time.Time
+	// tool is set for a tool call or an unpaired tool result, and nil for a
+	// message.
+	tool *chatTool
 }
 
 // chatState is the open chat view. offsets track how far each transcript file
@@ -49,6 +57,9 @@ type chatState struct {
 	meta     session.Meta
 	title    string
 	messages []chatMessage
+	// rendered caches the chat's lines between transcript reads. It is nil
+	// until the first read, when nothing is cached.
+	rendered *chatRender
 	paths    []string
 	offsets  map[string]int64
 	loading  bool
@@ -170,14 +181,16 @@ func (c chatState) load(reset bool) tea.Cmd {
 func chatMessages(events []transcript.Event) []chatMessage {
 	var messages []chatMessage
 	for _, event := range events {
-		if event.Role != transcript.RoleUser && event.Role != transcript.RoleAssistant {
-			continue
+		tools := transcript.Tools(event)
+		role, text := event.Role, event.Text
+		if tools.Reply != "" {
+			role, text = transcript.RoleAssistant, tools.Reply
 		}
-		text := strings.TrimSpace(event.Text)
-		if text == "" || (event.Role == transcript.RoleUser && turns.InjectedContext(text)) {
-			continue
+		text = strings.TrimSpace(text)
+		if (role == transcript.RoleUser && !turns.InjectedContext(text) || role == transcript.RoleAssistant) && text != "" {
+			messages = append(messages, chatMessage{role: role, text: text, ts: event.TS})
 		}
-		messages = append(messages, chatMessage{role: event.Role, text: text, ts: event.TS})
+		messages = append(messages, toolMessages(event.TS, tools)...)
 	}
 	return messages
 }
@@ -205,9 +218,9 @@ func (m *model) applyChatResult(msg chatResultMsg) {
 	m.chat.counts = msg.counts
 	m.chat.paths = msg.paths
 	m.chat.offsets = msg.offsets
-	m.chat.messages = append(m.chat.messages, msg.messages...)
-	if extra := len(m.chat.messages) - chatMaxMessages; extra > 0 {
-		m.chat.messages = append([]chatMessage(nil), m.chat.messages[extra:]...)
+	if msg.reset || len(msg.messages) > 0 || m.chat.rendered == nil {
+		m.chat.messages = trimChat(addChatMessages(m.chat.messages, msg.messages, m.chat.provider))
+		m.chat.rendered = m.chat.rendered.stale()
 	}
 	m.clampChatScroll()
 }
@@ -257,6 +270,10 @@ func (m model) updateChat(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "end", "G":
 		m.chat.follow = true
 		m.clampChatScroll()
+	case "t":
+		if !m.chat.details {
+			m.cycleToolView()
+		}
 	case "r":
 		if !m.chat.loading {
 			m.chat.loading = true
@@ -299,31 +316,90 @@ func (m model) chatLines(width int) []string {
 	if m.chat.details {
 		return m.detailLines(width)
 	}
-	var lines []string
-	assistant := providerName(m.chat.provider)
-	if assistant == "" {
-		assistant = "Assistant"
+	lines, _ := m.renderChat(width)
+	return lines
+}
+
+// chatRender holds the rendered chat for one width and tool view.
+type chatRender struct {
+	width  int
+	tools  toolView
+	lines  []string
+	starts []int
+	// byTool keeps each call's lines across transcript reads, so new output
+	// does not wrap every earlier one again. A chatTool never changes; pairing
+	// it with a result makes a new one.
+	byTool map[*chatTool][]string
+}
+
+// stale is a cache to render again, keeping the lines of unchanged calls.
+func (r *chatRender) stale() *chatRender {
+	if r == nil {
+		return &chatRender{}
 	}
-	for index, message := range m.chat.messages {
-		if index > 0 {
+	return &chatRender{width: r.width, tools: r.tools, byTool: r.byTool}
+}
+
+// renderChat returns the chat's lines and the line each message starts on. A
+// hidden tool call starts where the next message does.
+func (m model) renderChat(width int) ([]string, []int) {
+	cache := m.chat.rendered
+	var known map[*chatTool][]string
+	if cache != nil && cache.width == width && cache.tools == m.toolView {
+		if cache.starts != nil {
+			return cache.lines, cache.starts
+		}
+		known = cache.byTool
+	}
+	byTool := map[*chatTool][]string{}
+	var lines []string
+	starts := make([]int, 0, len(m.chat.messages))
+	afterTool := false
+	for _, message := range m.chat.messages {
+		if message.tool != nil && m.toolView == toolsHidden {
+			starts = append(starts, len(lines))
+			continue
+		}
+		// Calls in a row read as one list while each is a line or two.
+		together := afterTool && message.tool != nil && m.toolView == toolsBrief
+		if len(lines) > 0 && !together {
 			lines = append(lines, "")
 		}
-		label, color := "You", dashBlue
-		if message.role == transcript.RoleAssistant {
-			label, color = assistant, providerColor(m.chat.provider)
+		starts = append(starts, len(lines))
+		if message.tool != nil {
+			rendered, ok := known[message.tool]
+			if !ok {
+				rendered = toolLines(*message.tool, message.ts, width, m.toolView)
+			}
+			byTool[message.tool] = rendered
+			lines = append(lines, rendered...)
+		} else {
+			lines = append(lines, m.messageLines(message, width)...)
 		}
-		header := dashPaint("▍", color, true) + dashPaint(label, color, true)
-		if message.ts != nil {
-			header += dashPaint("  "+message.ts.Local().Format("2006-01-02 15:04"), usageMutedColor, false)
-		}
-		lines = append(lines, header)
-		textColor := usageTextColor
-		if message.role == transcript.RoleUser {
-			textColor = usageBrightColor
-		}
-		for _, line := range chatWrap(message.text, max(width-2, 1)) {
-			lines = append(lines, dashPaint("▍ ", color, false)+dashPaint(line, textColor, false))
-		}
+		afterTool = message.tool != nil
+	}
+	if cache != nil {
+		*cache = chatRender{width: width, tools: m.toolView, lines: lines, starts: starts, byTool: byTool}
+	}
+	return lines, starts
+}
+
+func (m model) messageLines(message chatMessage, width int) []string {
+	label, color := "You", dashBlue
+	textColor := usageTextColor
+	switch message.role {
+	case transcript.RoleAssistant:
+		label, color = emptyFallback(providerName(m.chat.provider), "Assistant"), providerColor(m.chat.provider)
+	case transcript.RoleUser:
+		textColor = usageBrightColor
+	}
+	header := dashPaint("▍", color, true) + dashPaint(label, color, true)
+	if message.ts != nil {
+		header += dashPaint("  "+message.ts.Local().Format("2006-01-02 15:04"), usageMutedColor, false)
+	}
+	lines := []string{header}
+	for _, line := range chatWrap(message.text, max(width-2, 1)) {
+		lines = append(lines, dashPaint("▍ ", color, false)+dashPaint(line, textColor, false))
 	}
 	return lines
 }
@@ -353,9 +429,12 @@ func (m model) viewChat(contentRows int) string {
 	case !m.chat.details && len(m.chat.messages) == 0 && m.chat.loading:
 		body = []string{dashPaint("Reading transcript…", usageMutedColor, false)}
 	case !m.chat.details && len(m.chat.messages) == 0:
-		body = []string{dashPaint("No user or assistant messages in this session yet.", usageMutedColor, false)}
+		body = []string{dashPaint("No messages or tool calls in this session yet.", usageMutedColor, false)}
 	default:
 		lines := m.chatLines(m.chatInnerWidth())
+		if len(lines) == 0 {
+			lines = []string{dashPaint("Only tool calls so far, and they are hidden. Press t to show them.", usageMutedColor, false)}
+		}
 		start := min(m.chat.scroll, len(lines))
 		body = lines[start:min(start+m.chatPageRows(), len(lines))]
 	}
@@ -389,7 +468,7 @@ func (m model) chatFooter() string {
 		return renderFooterKeys([]footerKey{{"esc", "back"}, {"c", "chat"}, {"↑↓", "scroll"}, {"pgup/pgdn", "page"}, {"r", "reload"}}, m.width)
 	}
 	keys := []footerKey{
-		{"↑↓", "scroll"}, {"pgup/pgdn", "page"}, {"g/G", "top/latest"}, {"r", "reload"}, {"e", "export html"}, {"esc", "back"},
+		{"↑↓", "scroll"}, {"pgup/pgdn", "page"}, {"g/G", "top/latest"}, {"t", m.toolView.nextAction()}, {"r", "reload"}, {"e", "export html"}, {"esc", "back"},
 	}
 	return renderFooterKeys(keys, m.width)
 }

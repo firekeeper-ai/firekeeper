@@ -173,17 +173,19 @@ type model struct {
 	iconSetupNote           string
 	metadataMisses          map[int]int
 	chat                    chatState
-	mouse                   mouseState
-	menu                    *contextMenu
-	notice                  string
-	usageFilter             string
-	usageFilterEditing      bool
-	usageSort               usageSort
-	idleRecent, history     recentList
-	historyAll              []recentSession
-	recentFilter            string
-	recentFilterEditing     bool
-	marqueeFrame            int
+	// toolView outlives the open chat, so the choice holds for the next one.
+	toolView            toolView
+	mouse               mouseState
+	menu                *contextMenu
+	notice              string
+	usageFilter         string
+	usageFilterEditing  bool
+	usageSort           usageSort
+	idleRecent, history recentList
+	historyAll          []recentSession
+	recentFilter        string
+	recentFilterEditing bool
+	marqueeFrame        int
 }
 
 // NewModel returns the dashboard's initial Bubble Tea model.

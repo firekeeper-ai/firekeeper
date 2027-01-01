@@ -93,9 +93,10 @@
     </div>
     <p>These are hints from provider events, not guaranteed ground truth. Not every provider exposes every state: Kimi matches are shown as active, and Gemini, Cursor, and Grok Build 2.x never show needs-input. See <a href="/docs/config/providers/">provider-specific behavior</a>.</p>
     <h2 id="read">Read the latest reply without switching away</h2>
-    <p>On Processes, select a runtime and press <kbd>c</kbd>. The chat view shows the matched session's prompts and assistant replies, read-only. It leaves out tool calls, tool results, and injected harness context.</p>
+    <p>On Processes, select a runtime and press <kbd>c</kbd>. The chat view shows the matched session's prompts, assistant replies, and tool calls, read-only. It leaves out injected harness context.</p>
+    <p>Each tool call is one line, and a failed call also shows the end of its output. Press <kbd>t</kbd> for the full input and output of every call, and again to hide tool calls.</p>
     <p>New messages appear on the two-second refresh while you follow the bottom of the conversation. Scroll up to read earlier messages; press <kbd>G</kbd> to return to the latest. Press <kbd>Esc</kbd>, <kbd>c</kbd>, or <kbd>q</kbd> to return to the view you came from.</p>
-    <p>The view keeps the latest 1,000 messages. OpenCode replies appear after they finish. To reply, approve a tool call, or inspect full tool output, use the agent's own terminal.</p>
+    <p>The view keeps the latest 1,000 messages and the latest 1,000 tool calls. OpenCode replies appear after they finish. To reply, or approve a tool call, use the agent's own terminal.</p>
     <h2 id="switch">Go where your attention is needed</h2>
     <p>Back on Processes, press <kbd>s</kbd> to focus the selected runtime's terminal.</p>
     <ul>

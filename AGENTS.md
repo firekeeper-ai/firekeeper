@@ -77,6 +77,7 @@ firekeeper/
 │   │   ├── recent.go, recent_tab.go: idle history and the searchable Recent tab
 │   │   ├── resume.go: reopen a session in Rex or a supported macOS terminal
 │   │   ├── chat.go: the c view, the selected session's chat history
+│   │   ├── chat_tools.go: the tool calls in it, paired with their results
 │   │   ├── export.go: e in the chat view, the session as HTML through
 │   │   │   `firekeeper-server share` (local, never installs the server)
 │   │   ├── help.go: the ? overlay listing every keyboard shortcut
@@ -109,7 +110,8 @@ firekeeper/
 │   │   └── Open and ReadFile that, on Windows, share delete so a provider can
 │   │       rename or delete a file Firekeeper is reading
 │   ├── transcript/
-│   │   ├── Aliases of the public pkg/event types; no session import
+│   │   ├── Aliases of the public pkg/event types, and Tools, which splits an
+│   │   │   event into its tool calls and results; no session import
 │   │   ├── claude/, codex/, copilot/, cursor/, kimi/, opencode/, gemini/, grok/: per-provider
 │   │   │   transcript parsers
 │   │   ├── claudecloud/: Claude Code on the web sessions: API client, cache sync,
