@@ -1,7 +1,8 @@
 // Package fakeapi is an in-memory stand-in for a Firekeeper server, for tests
 // of the reporter, daemon and login commands. It implements the client-facing
 // part of docs/api.md: POST /v1/ingest, POST /v1/heartbeat, the device-code
-// link flow, GET /v1/account and DELETE /v1/tokens/current. It also answers
+// link flow, GET /v1/account, DELETE /v1/tokens/current and PATCH
+// /v1/sessions/{uid}/annotations. It also answers
 // the two session reads the tests use to check what was uploaded. It stores
 // nothing on disk and is not a server: it has no accounts, limits or web UI.
 //
@@ -72,6 +73,17 @@ type stored struct {
 	tools  map[string]int // changes per path from tool calls
 	git    []string
 	hasGit bool
+	labels map[string]string
+	score  *Score
+	runURL string
+}
+
+// Score is a session's stored score.
+type Score struct {
+	Passed   *bool     `json:"passed"`
+	Value    *float64  `json:"value"`
+	Note     string    `json:"note"`
+	ScoredAt time.Time `json:"scored_at"`
 }
 
 type link struct {
@@ -336,6 +348,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/link/poll", s.linkPoll)
 	mux.HandleFunc("GET /v1/account", s.account)
 	mux.HandleFunc("DELETE /v1/tokens/current", s.revokeCurrent)
+	mux.HandleFunc("PATCH /v1/sessions/{uid}/annotations", s.annotate)
 	mux.HandleFunc("GET /v1/sessions/{uid}", s.getSession)
 	mux.HandleFunc("GET /v1/sessions/{uid}/events", s.getEvents)
 	return mux
@@ -814,4 +827,82 @@ func (s *Server) getEvents(w http.ResponseWriter, r *http.Request) {
 		out = append(out, e)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"events": out, "has_more": more})
+}
+
+// annotate follows PATCH /v1/sessions/{uid}/annotations: absent keeps, null
+// clears. It checks only what the client's tests rely on.
+func (s *Server) annotate(w http.ResponseWriter, r *http.Request) {
+	bound, ok := s.auth(w, r)
+	if !ok {
+		return
+	}
+	machine, id, ok := splitUID(r)
+	if !ok {
+		fail(w, http.StatusBadRequest, "bad_request", "malformed uid")
+		return
+	}
+	if bound != "" && bound != machine {
+		fail(w, http.StatusForbidden, "forbidden", "token is bound to another machine")
+		return
+	}
+	var body struct {
+		Labels map[string]*string `json:"labels"`
+		Score  json.RawMessage    `json:"score"`
+		RunURL json.RawMessage    `json:"run_url"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxBodyBytes)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_request", "malformed JSON")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.sessions[key(machine, id)]
+	if st == nil {
+		fail(w, http.StatusNotFound, "not_found", "unknown session")
+		return
+	}
+	// Decoding over the stored values gives the merge: an absent field keeps
+	// its value and null resets a pointer. A null note must be reset by hand.
+	score, runURL := Score{}, st.runURL
+	if st.score != nil {
+		score = *st.score
+	}
+	if body.Score != nil {
+		var note struct {
+			Note json.RawMessage `json:"note"`
+		}
+		_ = json.Unmarshal(body.Score, &note)
+		if string(body.Score) == "null" {
+			score = Score{}
+		} else if string(note.Note) == "null" {
+			score.Note = ""
+		}
+		if err := json.Unmarshal(body.Score, &score); err != nil {
+			fail(w, http.StatusBadRequest, "invalid_request", "score has the wrong type")
+			return
+		}
+		score.ScoredAt = s.nowLocked().UTC()
+	}
+	if body.RunURL != nil {
+		runURL = ""
+		if err := json.Unmarshal(body.RunURL, &runURL); err != nil || runURL != "" && !strings.HasPrefix(runURL, "http") {
+			fail(w, http.StatusBadRequest, "invalid_request", "run_url must be an http or https URL")
+			return
+		}
+	}
+	if st.labels == nil {
+		st.labels = map[string]string{}
+	}
+	for k, v := range body.Labels {
+		if v == nil {
+			delete(st.labels, k)
+		} else {
+			st.labels[k] = *v
+		}
+	}
+	st.runURL, st.score = runURL, &score
+	if score.Passed == nil && score.Value == nil && score.Note == "" {
+		st.score = nil
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"labels": st.labels, "score": st.score, "run_url": st.runURL})
 }

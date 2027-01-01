@@ -2,7 +2,7 @@
 
 This is the open HTTP contract between Firekeeper's reporter and a dashboard
 server. The reporter in this repository (`firekeeper report`, `backfill`,
-`daemon`, `login`, `whoami`, `logout`) speaks exactly this API, so any server
+`daemon`, `login`, `whoami`, `logout`, `tag`, `score`) speaks exactly this API, so any server
 that implements it can receive sessions. The commercial dashboard,
 `firekeeper-server`, is one such server and is not part of this repository.
 Servers may offer more endpoints (reading sessions, search, a web UI); only
@@ -37,6 +37,7 @@ Every error is a JSON object with a standard HTTP status:
 | 401 | `unauthorized` | Missing, malformed, expired or revoked credentials. |
 | 403 | `forbidden` | The token is bound to a different machine, or its scope does not permit the request. |
 | 404 | `link_invalid` | A link code that is unknown, expired, or already used. |
+| 404 | `not_found` | `PATCH /v1/sessions/{uid}/annotations` for a session the server does not have. |
 | 409 | `accounts_required` | `POST /v1/link/start` on a server with nobody who could approve. |
 | 410 | `link_expired` | A device code polled after its 10 minutes. |
 | 413 | `payload_too_large` | Body over 5 MiB. |
@@ -368,6 +369,47 @@ every 10 minutes, so most heartbeats leave it out.
   `invalid_request`. A server that does not know the field ignores it.
 
 Response `200`: `{ "ok": true }`.
+
+### `PATCH /v1/sessions/{uid}/annotations`
+
+Attaches labels, a score and a link to an experiment tracker to a stored
+session, so that runs can be compared. Used by `firekeeper tag` and
+`firekeeper score`. `uid` is `<machine_id>:<session_id>`, percent-encoded. The
+token must be bound to that machine.
+
+```json
+{
+  "labels": { "task": "parser-fix", "trial": "3", "old": null },
+  "score": { "passed": true, "value": 0.92, "note": "12 of 13 tests" },
+  "run_url": "https://wandb.ai/me/parser/runs/abc"
+}
+```
+
+- Every field is optional. What is left out is kept, `null` clears it, and `{}`
+  changes nothing. `"score": null` clears the whole score.
+- `labels`: a key is 1 to 64 lowercase letters, digits, `.`, `-` or `_`,
+  starting with a letter or digit. A value is a string of 1 to 256 bytes with no
+  control characters or surrounding spaces. A session has at most 32 labels.
+  Any key is allowed; `task`, `variant` and `trial` are the conventional ones.
+- `score`: `passed` is the verdict, `value` any number, and `note` text of at
+  most 2,000 bytes.
+- `run_url`: an `http` or `https` URL without credentials, at most 2,048 bytes.
+  A server MUST NOT request it.
+- An ingest request never changes annotations.
+
+A value that breaks a rule is 400 `invalid_request` and stores nothing. A
+session the server does not have is 404 `not_found`; the client then waits for
+it to be uploaded and asks again. Response `200`, what is stored now:
+
+```json
+{
+  "labels": { "task": "parser-fix", "trial": "3" },
+  "score": { "passed": true, "value": 0.92, "note": "12 of 13 tests", "scored_at": "2026-12-01T10:00:00Z" },
+  "run_url": "https://wandb.ai/me/parser/runs/abc"
+}
+```
+
+`score` is `null` and `run_url` empty when there is none.
 
 ## Limits
 

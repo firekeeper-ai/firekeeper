@@ -1,0 +1,5 @@
+{
+  "labels": { "task": "parser-fix", "trial": "3" },
+  "score": { "passed": true, "value": 0.92, "note": "12 of 13 tests", "scored_at": "2026-12-01T10:00:00Z" },
+  "run_url": "https://wandb.ai/me/parser/runs/abc"
+}

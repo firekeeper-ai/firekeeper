@@ -31,6 +31,8 @@ var subcommands = []subcommand{
 	{"login", "link this machine to a dashboard server (--server URL)", runLogin},
 	{"logout", "revoke and remove this machine's stored token", runLogout},
 	{"whoami", "print the server, account and machine the stored token belongs to", runWhoami},
+	{"tag", "label a session on the dashboard server ([SESSION_ID] key=value ..., --run-url, --json)", runTag},
+	{"score", "record how a session went on the dashboard server ([SESSION_ID] --pass, --fail, --value, --note, --json)", runScore},
 	{"setup", "review machine setup and configure transcript reporting (--status for read-only)", runSetup},
 	{"config", "print the merged reporting configuration (show)", runConfig},
 	{"daemon", "upload continuously (--provider required); install, uninstall, status, logs", runDaemon},
