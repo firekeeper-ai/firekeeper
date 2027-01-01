@@ -62,7 +62,7 @@ func TestFetchGrokUsageAggregatesLocalAndCloudTokens(t *testing.T) {
 		t.Fatalf("2.x usage.json session = %#v", got)
 	}
 	cloudSession := byID[grokCloudID]
-	if !cloudSession.Cloud || cloudSession.LifetimeTokens != 165 || cloudSession.Title != "Fix the thing" {
+	if !cloudSession.Cloud || cloudSession.LifetimeTokens != 165 || cloudSession.Title != "Fix the thing" || cloudSession.Turns != 1 {
 		t.Fatalf("cloud session = %#v", cloudSession)
 	}
 	if cloudSession.LifetimeTokens == 55 || cloudSession.LifetimeTokens == 110+165 {
@@ -72,7 +72,7 @@ func TestFetchGrokUsageAggregatesLocalAndCloudTokens(t *testing.T) {
 	for _, model := range snapshot.Models {
 		models[model.Model] = model.Tokens
 	}
-	if models["mock-1"] != 10281+1020 || models["mock-2"] != 10281 || models["grok-5"] != 3040 {
+	if models["mock-1"] != 10281+1020 || models["mock-2"] != 10281 || models["grok-5"] != 3040 || models[grokUnknownModel] != 165 {
 		t.Fatalf("models = %#v", snapshot.Models)
 	}
 }
@@ -201,6 +201,107 @@ func TestGrokUsageChatPathsFindsCloudCache(t *testing.T) {
 
 func sessionMeta(id, path string) session.Meta {
 	return session.Meta{ID: id, Provider: "grok", RolloutPath: path}
+}
+
+func TestGrokDailyChartKeepsCloudTokensWhenLocalHistoryExists(t *testing.T) {
+	home := t.TempDir()
+	cloud := t.TempDir()
+	stubGrokUsageDirs(t, home, cloud)
+	now := time.Now()
+	ended := now.UTC().Format(time.RFC3339)
+	dir := writeGrokNativeSession(t, home, grokLocalID, "local", false)
+	writeFile(t, filepath.Join(dir, "usage.json"), grokUsageJSON(grokLocalID, ended, "mock-1", 90, 10, 0, 0))
+	writeFile(t, filepath.Join(cloud, grokCloudID+".json"), `{
+ "schema": 1, "id": "`+grokCloudID+`", "name": "cloud", "events": 1,
+ "updated_at": "`+ended+`"
+}`)
+	writeFile(t, filepath.Join(cloud, grokCloudID+".jsonl"),
+		`{"timestamp_us":`+strconv.FormatInt(now.UnixMicro(), 10)+`,"params":{"sessionId":"`+grokCloudID+`","update":{"sessionUpdate":"turn_completed","usage":{"inputTokens":2900,"outputTokens":100}}}}`+"\n")
+
+	snapshot, err := fetchGrokUsage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Summary.LifetimeTokens != 3100 {
+		t.Fatalf("lifetime = %d, want 3100", snapshot.Summary.LifetimeTokens)
+	}
+	today := now.Format("2006-01-02")
+	var daily, byModel int64
+	for _, day := range snapshot.Daily {
+		if day.StartDate == today {
+			daily += day.Tokens
+		}
+	}
+	models := map[string]int64{}
+	for _, entry := range snapshot.DailyByModel {
+		if entry.StartDate == today {
+			byModel += entry.Tokens
+			models[entry.Model] += entry.Tokens
+		}
+	}
+	if daily != 3100 || byModel != 3100 || models["mock-1"] != 100 || models[grokUnknownModel] != 3000 {
+		t.Fatalf("daily=%d byModel=%d models=%v, want 100 local + 3000 cloud", daily, byModel, models)
+	}
+
+	m := NewModel()
+	m.grokUsage = snapshot
+	m.usageProvider = grokProvider
+	_, lines := m.grokPage().Days(7, 80)
+	view := ansi.Strip(strings.Join(lines, "\n"))
+	if !strings.Contains(view, "3.1K") && !strings.Contains(view, "3100") {
+		t.Fatalf("daily chart dropped cloud tokens:\n%s", view)
+	}
+}
+
+func TestGrokCloudCorrectionDoesNotCountAsATurn(t *testing.T) {
+	cloud := t.TempDir()
+	stubGrokUsageDirs(t, t.TempDir(), cloud)
+	writeGrokCloudUsageFixture(t, cloud)
+	snapshot, err := fetchGrokUsage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Summary.Turns != 1 || snapshot.Summary.LifetimeTokens != 165 {
+		t.Fatalf("summary = %#v, want 1 turn and 165 tokens", snapshot.Summary)
+	}
+	if len(snapshot.History) != 1 || snapshot.History[0].Turns != 1 {
+		t.Fatalf("history = %#v", snapshot.History)
+	}
+}
+
+func TestGrokMigratedSessionKeepsOneXLogFallback(t *testing.T) {
+	home := t.TempDir()
+	stubGrokUsageDirs(t, home, "")
+	dir := writeGrokNativeSession(t, home, grokLocalID, "migrated", false)
+	writeFile(t, filepath.Join(dir, "updates.jsonl"), grokTurnCompletedLine(grokLocalID, "mock-1", 900, 100, 0, 0, 1798585098133))
+	grokstore.Write(t, home, grokLocalID, grokstore.Session{
+		Meta:  `{"createdAtMs":1798585097000,"updatedAtMs":1798585099000,"title":"migrated","workspacePaths":["/work/demo"]}`,
+		Usage: grokUsageJSON(grokLocalID, "2026-12-30T10:00:00Z", "grok-5", 180, 20, 0, 0),
+	})
+
+	snapshot, err := fetchGrokUsage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Summary.Sessions != 1 || snapshot.Summary.LifetimeTokens != 1200 {
+		t.Fatalf("summary = %#v, want the 1.x log's 1000 plus the 2.x usage.json's 200", snapshot.Summary)
+	}
+}
+
+func TestGrokUsageLogReadsPastLongLines(t *testing.T) {
+	home := t.TempDir()
+	stubGrokUsageDirs(t, home, "")
+	dir := writeGrokNativeSession(t, home, grokLogOnlyID, "long line", false)
+	long := `{"params":{"sessionId":"` + grokLogOnlyID + `","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"` + strings.Repeat("x", 5<<20) + `"}}}}`
+	writeFile(t, filepath.Join(dir, "updates.jsonl"), long+"\n"+grokTurnCompletedLine(grokLogOnlyID, "mock-1", 40, 2, 0, 0, 1798585098061)+"\n")
+
+	snapshot, err := fetchGrokUsage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Summary.LifetimeTokens != 42 {
+		t.Fatalf("lifetime = %d, want 42 after a line longer than 4 MiB", snapshot.Summary.LifetimeTokens)
+	}
 }
 
 func TestParseGrokUsageLineRejectsMalformedInput(t *testing.T) {

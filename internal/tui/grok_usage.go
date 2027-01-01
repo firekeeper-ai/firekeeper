@@ -2,8 +2,11 @@ package tui
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -20,6 +23,10 @@ import (
 
 // grokUsageHistoryLimit bounds the session browser, like the other providers.
 const grokUsageHistoryLimit = 500
+
+// grokUnknownModel is the daily-chart bucket for tokens that name no model,
+// such as Grok Build cloud agents.
+const grokUnknownModel = "unknown"
 
 // grokUsageHome and grokCloudUsageDir are variables so tests never read the
 // developer's Grok Build data or cloud cache.
@@ -92,6 +99,8 @@ type grokTurnCounts struct {
 	Model  string
 	Models map[string]session.TokenBreakdown
 	Total  session.TokenBreakdown
+	// Correction is a later cloud_run_usage line: it adds tokens, not a turn.
+	Correction bool
 }
 
 func refreshGrokUsage() tea.Cmd {
@@ -155,12 +164,17 @@ func (a *grokUsageAcc) addLocal(home string) error {
 		turns   []grokTurnCounts
 	}
 	items := make([]item, len(found))
+	errs := make([]error, len(found))
 	parallel.Bounded(len(found), func(i int) {
 		s := found[i]
 		if s.Subagent {
 			return
 		}
-		turns := localGrokTurns(s)
+		turns, err := localGrokTurns(s)
+		if err != nil {
+			errs[i] = err
+			return
+		}
 		row := grokHistoricalSession{
 			ID: s.ID, Title: s.Title, WorkDir: s.CWD, GitBranch: s.Branch,
 			Model: s.Model, UpdatedAt: s.UpdatedAt, RolloutPath: s.TranscriptPath(),
@@ -170,7 +184,10 @@ func (a *grokUsageAcc) addLocal(home string) error {
 		}
 		items[i] = item{session: row, turns: turns}
 	})
-	for _, item := range items {
+	for i, item := range items {
+		if errs[i] != nil {
+			return errs[i]
+		}
 		if item.session.ID == "" {
 			continue
 		}
@@ -189,6 +206,7 @@ func (a *grokUsageAcc) addCloud(dir string) error {
 		turns   []grokTurnCounts
 	}
 	items := make([]item, len(paths))
+	errs := make([]error, len(paths))
 	parallel.Bounded(len(paths), func(i int) {
 		id := strings.TrimSuffix(filepath.Base(paths[i]), ".json")
 		if !cloudsync.SafeID(id) {
@@ -199,7 +217,11 @@ func (a *grokUsageAcc) addCloud(dir string) error {
 			return
 		}
 		path := filepath.Join(dir, id+".jsonl")
-		turns := grokLogTurns(path, "")
+		turns, err := grokLogTurns(path, "")
+		if err != nil {
+			errs[i] = err
+			return
+		}
 		row := grokHistoricalSession{
 			ID: id, Title: meta.Name, WorkDir: grokCloudWorkDir(meta.Repo),
 			GitBranch: meta.Branch, UpdatedAt: meta.UpdatedAt, Cloud: true, RolloutPath: path,
@@ -214,7 +236,10 @@ func (a *grokUsageAcc) addCloud(dir string) error {
 		}
 		items[i] = item{session: row, turns: turns}
 	})
-	for _, item := range items {
+	for i, item := range items {
+		if errs[i] != nil {
+			return errs[i]
+		}
 		if item.session.ID == "" {
 			continue
 		}
@@ -248,31 +273,30 @@ func (a *grokUsageAcc) addTurn(turn grokTurnCounts) {
 		a.daily[day] += turn.Total.Total()
 	}
 	if len(turn.Models) == 0 {
-		if model := strings.TrimSpace(turn.Model); model != "" {
-			a.models[model] += turn.Total.Total()
-			if day != "" {
-				if a.byModel[day] == nil {
-					a.byModel[day] = map[string]int64{}
-				}
-				a.byModel[day][model] += turn.Total.Total()
-			}
-		}
+		a.addModelTokens(day, turn.Model, turn.Total.Total())
 		return
 	}
 	for model, tokens := range turn.Models {
-		model = strings.TrimSpace(model)
-		if model == "" {
-			continue
-		}
-		total := tokens.Total()
-		a.models[model] += total
-		if day != "" {
-			if a.byModel[day] == nil {
-				a.byModel[day] = map[string]int64{}
-			}
-			a.byModel[day][model] += total
-		}
+		a.addModelTokens(day, model, tokens.Total())
 	}
+}
+
+func (a *grokUsageAcc) addModelTokens(day, model string, tokens int64) {
+	if tokens == 0 {
+		return
+	}
+	model = strings.TrimSpace(model)
+	if model == "" {
+		model = grokUnknownModel
+	}
+	a.models[model] += tokens
+	if day == "" {
+		return
+	}
+	if a.byModel[day] == nil {
+		a.byModel[day] = map[string]int64{}
+	}
+	a.byModel[day][model] += tokens
 }
 
 func (a *grokUsageAcc) snapshot() grokUsageSnapshot {
@@ -332,20 +356,30 @@ func grokCloudWorkDir(repo string) string {
 	return "/grok-cloud/" + repo
 }
 
-func localGrokTurns(s session.GrokSession) []grokTurnCounts {
-	var usage session.GrokUsage
-	if s.Unified {
-		usage = session.GrokStoreUsage(s.Dir)
-	} else {
-		usage = session.ReadGrokUsage(s.Dir)
+func localGrokTurns(s session.GrokSession) ([]grokTurnCounts, error) {
+	if !s.Unified {
+		return grokNativeTurns(s.Dir, s.Model)
 	}
-	if turns := grokUsageTurns(usage); grokTurnsHaveTokens(turns) {
-		return turns
+	// Prefer usage.json over the log separately for the 1.x folder and the
+	// 2.x folder. A migrated session can have 1.x tokens only in
+	// turn_completed lines and 2.x tokens in a new usage.json.
+	var turns []grokTurnCounts
+	if old := session.GrokMigratedDir(s.Dir); old != "" {
+		native, err := grokNativeTurns(old, s.Model)
+		if err != nil {
+			return nil, err
+		}
+		turns = append(turns, native...)
 	}
-	if s.Unified {
-		return nil
+	store := grokUsageTurns(session.ReadGrokUsage(s.Dir))
+	return append(turns, store...), nil
+}
+
+func grokNativeTurns(dir, model string) ([]grokTurnCounts, error) {
+	if turns := grokUsageTurns(session.ReadGrokUsage(dir)); grokTurnsHaveTokens(turns) {
+		return turns, nil
 	}
-	return grokLogTurns(s.TranscriptPath(), s.Model)
+	return grokLogTurns(filepath.Join(dir, "updates.jsonl"), model)
 }
 
 func grokUsageTurns(usage session.GrokUsage) []grokTurnCounts {
@@ -385,7 +419,9 @@ func grokTurnsHaveTokens(turns []grokTurnCounts) bool {
 }
 
 func applyGrokTurn(row *grokHistoricalSession, turn grokTurnCounts) {
-	row.Turns++
+	if !turn.Correction {
+		row.Turns++
+	}
 	row.InputTokens += turn.Total.Input
 	row.CacheRead += turn.Total.CacheRead
 	row.CacheCreation += turn.Total.CacheWrite
@@ -400,32 +436,45 @@ func applyGrokTurn(row *grokHistoricalSession, turn grokTurnCounts) {
 }
 
 // grokLogTurns reads turn_completed usage from a 1.x log or a cloud cache
-// transcript. Malformed lines are skipped.
-func grokLogTurns(path, fallbackModel string) []grokTurnCounts {
+// transcript. Malformed lines are skipped. Lines are read with the same
+// unbounded reader as the Grok transcript parser, so a long tool result
+// cannot hide later usage.
+func grokLogTurns(path, fallbackModel string) ([]grokTurnCounts, error) {
 	file, err := fsutil.Open(path)
 	if err != nil {
-		return nil
+		if !fsutil.FileExists(path) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read Grok Build usage log: %w", err)
 	}
 	defer file.Close()
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	reader := bufio.NewReaderSize(file, 256<<10)
 	var turns []grokTurnCounts
 	model := fallbackModel
-	for scanner.Scan() {
-		turn, next, ok := parseGrokUsageLine(scanner.Bytes(), model)
-		if next != "" {
-			model = next
+	for {
+		line, err := reader.ReadBytes('\n')
+		if len(line) > 0 {
+			turn, next, ok := parseGrokUsageLine(bytes.TrimRight(line, "\r\n"), model)
+			if next != "" {
+				model = next
+			}
+			if ok {
+				turns = append(turns, turn)
+			}
 		}
-		if ok {
-			turns = append(turns, turn)
+		if errors.Is(err, io.EOF) {
+			return turns, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read Grok Build usage log: %w", err)
 		}
 	}
-	return turns
 }
 
 type grokUsageLine struct {
-	Timestamp   int64 `json:"timestamp"`
-	TimestampUS int64 `json:"timestamp_us"`
+	Timestamp   int64  `json:"timestamp"`
+	TimestampUS int64  `json:"timestamp_us"`
+	RunUsage    string `json:"cloud_run_usage"`
 	Params      struct {
 		Update struct {
 			Type  string `json:"sessionUpdate"`
@@ -458,7 +507,7 @@ func parseGrokUsageLine(line []byte, fallbackModel string) (turn grokTurnCounts,
 		return grokTurnCounts{}, next, false
 	}
 	usage := rec.Params.Update.Usage
-	turn = grokTurnCounts{At: grokUsageLineTime(rec), Model: fallbackModel, Models: map[string]session.TokenBreakdown{}}
+	turn = grokTurnCounts{At: grokUsageLineTime(rec), Model: fallbackModel, Models: map[string]session.TokenBreakdown{}, Correction: rec.RunUsage != ""}
 	if len(usage.Models) == 1 {
 		for model := range usage.Models {
 			turn.Model = model

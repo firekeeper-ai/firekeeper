@@ -380,17 +380,18 @@ account-wide quota.
 Grok Build usage reads local session folders under `GROK_HOME` (default
 `~/.grok`): `usage.json` in each 1.x session and each 2.x
 `agent-host/sessions/<id>` folder. A session that 2.x took over from 1.x
-adds the older `usage.json` turns, because 2.x starts a new file. When a
-1.x session has no `usage.json` counts, Firekeeper sums `turn_completed`
-usage in `updates.jsonl`. Subagent sessions are left out; the parent
-session's usage already includes them. Cached Grok Build cloud agents in
-`~/.firekeeper/cloud/grok/` are included when that cache exists. A late
-usage correction is an extra `turn_completed` line with only the missing
-tokens, so the original line and the correction are both counted and a run
-is not counted twice. Input totals follow Grok Build's files: input
-includes cached tokens, and the Usage tab splits cache from input the same
-way the rest of Firekeeper does. Cloud agents name no model, so they add
-to the token totals without a model row. Firekeeper does not read a Grok
+adds the older folder's usage, because 2.x starts a new file. For each
+folder, `usage.json` wins when it has counts; otherwise Firekeeper sums
+`turn_completed` usage in that folder's `updates.jsonl`. Subagent sessions
+are left out; the parent session's usage already includes them. Cached Grok
+Build cloud agents in `~/.firekeeper/cloud/grok/` are included when that
+cache exists. A late usage correction is an extra `turn_completed` line
+with only the missing tokens, so the original line and the correction are
+both counted, a run is not counted twice, and the correction is not an
+extra turn. Input totals follow Grok Build's files: input includes cached
+tokens, and the Usage tab splits cache from input the same way the rest of
+Firekeeper does. Cloud agents name no model, so their tokens appear under
+`unknown` in the daily chart and model totals. Firekeeper does not read a Grok
 Build login or call a billing endpoint. The weekly usage pool is shown at
 grok.com/dashboard/usage, not in local files, so the Usage tab shows token
 history only.
