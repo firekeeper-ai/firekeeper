@@ -63,6 +63,7 @@ const (
 	copilotProvider
 	kimiProvider
 	claudeProvider
+	grokProvider
 	usageProviderCount
 )
 
@@ -168,6 +169,11 @@ type model struct {
 	claudeUsageLoading      bool
 	claudeUsageRefreshedAt  time.Time
 	claudeHistoryCursor     int
+	grokUsage               grokUsageSnapshot
+	grokUsageErr            string
+	grokUsageLoading        bool
+	grokUsageRefreshedAt    time.Time
+	grokHistoryCursor       int
 	helpOpen                bool
 	iconSetupOpen           bool
 	iconSetupNote           string
@@ -552,6 +558,18 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.normalizeUsageProvider()
 
+	case grokUsageResultMsg:
+		m.grokUsageLoading = false
+		m.grokUsageRefreshedAt = msg.refreshed
+		if msg.err != nil {
+			m.grokUsageErr = sanitizeProcessCommand(msg.err.Error())
+		} else {
+			m.grokUsage = msg.snapshot
+			m.grokUsageErr = ""
+			m.clampUsageCursors()
+		}
+		m.normalizeUsageProvider()
+
 	}
 
 	return m, nil
@@ -589,6 +607,9 @@ func (m *model) selectUsageProvider(provider usageProvider) tea.Cmd {
 	if m.usageProvider == claudeProvider && !m.claudeUsageRefreshedAt.IsZero() && m.claudeUsageErr == "" {
 		return nil
 	}
+	if m.usageProvider == grokProvider && !m.grokUsageRefreshedAt.IsZero() && m.grokUsageErr == "" {
+		return nil
+	}
 	return m.beginUsageRefresh()
 }
 
@@ -604,6 +625,10 @@ func (m *model) beginUsageRefresh() tea.Cmd {
 	if m.usageProvider == claudeProvider {
 		m.claudeUsageLoading = true
 		return refreshClaudeUsage()
+	}
+	if m.usageProvider == grokProvider {
+		m.grokUsageLoading = true
+		return refreshGrokUsage()
 	}
 	m.codexUsageLoading = true
 	return refreshCodexUsage()

@@ -137,6 +137,9 @@ func (c chatState) load(reset bool) tea.Cmd {
 				return result
 			}
 			if len(located) == 0 {
+				located = grokUsageChatPaths(meta)
+			}
+			if len(located) == 0 {
 				result.err = fmt.Errorf("no transcript found for this session")
 				return result
 			}

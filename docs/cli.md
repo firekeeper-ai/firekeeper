@@ -123,8 +123,9 @@ totals are not billed-cost estimates.
 ```
 
 Prints quota windows with reset times for Claude, Codex, and Copilot AI
-credits, and Kimi's local totals. Gemini, Cursor, OpenCode, and Grok Build
-report no usage source.
+credits, and Kimi and Grok Build local totals. Gemini, Cursor, and OpenCode
+report no usage source. Grok Build has no quota lookup; `usage --json`
+reports its local and cached cloud token history when that history exists.
 
 ### `recent`
 

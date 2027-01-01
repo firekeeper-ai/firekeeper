@@ -7,8 +7,8 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/transcript"
 )
 
-// usage_pages.go adapts the Copilot, Kimi and Claude snapshots to the shared
-// Usage layout in usage_page.go. Codex lives in codex_usage_view.go.
+// usage_pages.go adapts the Copilot, Kimi, Claude and Grok Build snapshots to
+// the shared Usage layout in usage_page.go. Codex lives in codex_usage_view.go.
 
 // usageModels turns all-time model totals into coloured card rows.
 func usageModels(models []modelUsage, colors map[string]string) []modelUsage {
@@ -266,4 +266,78 @@ func (m model) claudePage() usagePage {
 		}},
 	}...)
 	return page
+}
+
+func (m model) grokPage() usagePage {
+	snapshot := m.grokUsage
+	summary := snapshot.Summary
+	names := make([]string, 0, len(snapshot.Models)+len(snapshot.DailyByModel))
+	models := make([]modelUsage, 0, len(snapshot.Models))
+	for _, item := range snapshot.Models {
+		names = append(names, item.Model)
+		models = append(models, modelUsage{Model: item.Model, Tokens: item.Tokens})
+	}
+	for _, entry := range snapshot.DailyByModel {
+		names = append(names, entry.Model)
+	}
+	colors := modelUsageColorAssignments(names)
+
+	sessions := make([]usageSession, 0, len(snapshot.History))
+	for _, item := range snapshot.History {
+		details := []usageField{
+			{Name: "Input", Value: formatTokenCount(item.InputTokens) + " · cache read " + formatTokenCount(item.CacheRead)},
+			{Name: "Output", Value: formatTokenCount(item.OutputTokens) + " · cache write " + formatTokenCount(item.CacheCreation)},
+		}
+		if item.Cloud {
+			details = append(details, usageField{Name: "Origin", Value: "cloud", Color: dashTeal})
+		}
+		sessions = append(sessions, usageSession{
+			ID: item.ID, Title: item.Title, WorkDir: item.WorkDir, Branch: item.GitBranch,
+			Model: item.Model, Tokens: item.LifetimeTokens, UpdatedAt: item.UpdatedAt,
+			RolloutPath: item.RolloutPath, Details: details,
+		})
+	}
+
+	return usagePage{
+		Provider:    transcript.ProviderGrok,
+		Loading:     m.grokUsageLoading,
+		LoadingText: "Reading local Grok Build sessions…",
+		HasData:     snapshot.hasData(),
+		Err:         m.grokUsageErr,
+		Cards: []usageCard{
+			{"Lifetime", dashYellow, func(rows int) []string {
+				return []string{
+					usageStat("Sessions", fmt.Sprintf("%d", summary.Sessions), ""),
+					usageStat("Turns", fmt.Sprintf("%d", summary.Turns), ""),
+					usageStat("Tokens", formatTokenCount(summary.LifetimeTokens), dashYellow),
+				}
+			}},
+			{"Tokens", dashBlue, func(rows int) []string {
+				return []string{
+					usageStat("Input", formatTokenCount(summary.InputTokens), ""),
+					usageStat("Cache read", formatTokenCount(summary.CacheRead), ""),
+					usageStat("Cache write", formatTokenCount(summary.CacheCreation), ""),
+					usageStat("Output", formatTokenCount(summary.OutputTokens), ""),
+					usageNote("Quota: grok.com/dashboard/usage"),
+				}
+			}},
+			{"Models", dashPurple, func(rows int) []string {
+				return usageModelCardLines(usageModels(models, colors), rows, "No local Grok Build token records.")
+			}},
+		},
+		Days: func(count, inner int) (string, []string) {
+			if len(snapshot.DailyByModel) > 0 {
+				days := recentGrokDailyModelUsage(snapshot.DailyByModel, time.Now(), count)
+				return " · model", usageModelDays(days, colors, inner)
+			}
+			days := recentGrokDailyUsage(snapshot.Daily, time.Now(), count)
+			dates, tokens := make([]string, len(days)), make([]int64, len(days))
+			for index, day := range days {
+				dates[index], tokens[index] = day.StartDate, day.Tokens
+			}
+			return "", usageTotalDays(dates, tokens, inner)
+		},
+		Sessions: sessions,
+		Cursor:   m.grokHistoryCursor,
+	}
 }

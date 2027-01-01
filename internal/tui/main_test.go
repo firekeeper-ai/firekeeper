@@ -28,6 +28,8 @@ func TestMain(m *testing.M) {
 	iconSetupSource = func(context.Context) string { return "" }
 	claudeCloudStatusSource = func() string { return "" }
 	codexCloudStatusSource = func() string { return "" }
+	grokUsageHome = func() (string, error) { return "", nil }
+	grokCloudUsageDir = func() string { return "" }
 	exportLookup = noServerLookup
 	openLocalFile = func(string) error { panic("a test opened a file without replacing openLocalFile") }
 	exportHome = func() (string, error) { return "", errors.New("test did not set exportHome") }

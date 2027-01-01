@@ -526,7 +526,7 @@ func TestCodexSessionListIsWidthSafeAndKeepsCursorVisible(t *testing.T) {
 // the card, chart and session panels can get wrong at odd heights.
 func TestUsagePagesFitEveryTerminalSize(t *testing.T) {
 	now := time.Now()
-	for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider} {
+	for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider, grokProvider} {
 		for _, width := range []int{24, 40, 64, 80, 96, 120, 160} {
 			for rows := 1; rows <= 60; rows++ {
 				m := testModel()
@@ -536,6 +536,7 @@ func TestUsagePagesFitEveryTerminalSize(t *testing.T) {
 				m.copilotUsage = copilotUsageSnapshot{Summary: copilotUsageSummary{Sessions: 1}, History: []copilotHistoricalSession{{ID: "a", Title: "t", WorkDir: "/x/y", UpdatedAt: now}}}
 				m.kimiUsage = kimiUsageSnapshot{Summary: kimiUsageSummary{Sessions: 1}, History: []kimiHistoricalSession{{ID: "a", Title: "t", WorkDir: "/x/y", UpdatedAt: now}}}
 				m.claudeUsage = claudeUsageSnapshot{Summary: claudeUsageSummary{Sessions: 1}, History: []claudeHistoricalSession{{ID: "a", Title: "t", WorkDir: "/x/y", UpdatedAt: now}}}
+				m.grokUsage = grokUsageSnapshot{Summary: grokUsageSummary{Sessions: 1}, History: []grokHistoricalSession{{ID: "a", Title: "t", WorkDir: "/x/y", UpdatedAt: now}}}
 				lines := strings.Split(m.viewUsagePage(rows), "\n")
 				if len(lines) != rows {
 					t.Fatalf("provider %d %dx%d: rows = %d, want %d", provider, width, rows, len(lines), rows)

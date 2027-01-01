@@ -101,18 +101,19 @@ func TestUsageProviderFailuresRemainIndependent(t *testing.T) {
 	m.width, m.height = 108, 40
 	m.activeTab = overviewTab
 	m.codexUsageLoading, m.copilotUsageLoading = true, true
-	m.kimiUsageLoading, m.claudeUsageLoading = true, true
+	m.kimiUsageLoading, m.claudeUsageLoading, m.grokUsageLoading = true, true, true
 	messages := []tea.Msg{
 		codexUsageResultMsg{err: fmt.Errorf("Codex usage request timed out"), refreshed: time.Now()},
 		refreshCopilotUsage()(),
 		refreshKimiUsage()(),
 		refreshClaudeUsage()(),
+		refreshGrokUsage()(),
 	}
 	for _, msg := range messages {
 		updated, _ := m.Update(msg)
 		m = updated.(model)
 	}
-	if m.codexUsageLoading || m.copilotUsageLoading || m.kimiUsageLoading || m.claudeUsageLoading {
+	if m.codexUsageLoading || m.copilotUsageLoading || m.kimiUsageLoading || m.claudeUsageLoading || m.grokUsageLoading {
 		t.Fatal("provider refresh left a loading flag set")
 	}
 	if !strings.Contains(m.copilotUsageErr, "SQLITE_ERROR") ||
@@ -154,7 +155,7 @@ func TestUsageProviderFailuresRemainIndependent(t *testing.T) {
 	}
 	for _, tab := range []tab{overviewTab, usageTab} {
 		m.activeTab = tab
-		for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider} {
+		for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider, grokProvider} {
 			m.usageProvider = provider
 			for _, size := range [][2]int{{40, 12}, {80, 24}, {108, 30}} {
 				m.width, m.height = size[0], size[1]

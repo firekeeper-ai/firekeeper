@@ -117,7 +117,7 @@ firekeeper --version</code></pre>
     <p>The chat view intentionally shows prompts and replies, not the full event stream. Tool output and injected context are omitted; only the latest 1,000 messages are kept. OpenCode replies appear when complete. Press <kbd>G</kbd> to follow the latest messages or <kbd>r</kbd> to reload.</p>
     <p>Read the original agent terminal when you need tool output, approvals, or context that Firekeeper does not display.</p>
     <h2 id="usage">Usage totals or limits are missing</h2>
-    <p>Live discovery and Usage have different provider coverage. Only Codex, Copilot, Kimi, and Claude have Usage pages. Token history is local and can be incomplete; it is not an authoritative billing record.</p>
+    <p>Live discovery and Usage have different provider coverage. Codex, Copilot, Kimi, Claude, and Grok Build have Usage pages. Token history is local and can be incomplete; it is not an authoritative billing record. Grok Build has no quota lookup; check grok.com/dashboard/usage for the weekly pool.</p>
     <p>For Codex limits, confirm the Codex CLI is installed and signed in. For Claude, run <code>firekeeper claude-limits status</code>; if the sign-in has expired, open Claude Code to renew it. Firekeeper does not refresh credentials. Copilot plan details are best effort and can fail independently of local history.</p>
     <p>See <a href="/docs/usage/#limits">the data-source guide</a> for missing cache counters, subagent undercount, and quota limitations.</p>
     <h2 id="layout">Panels or columns disappeared</h2>
