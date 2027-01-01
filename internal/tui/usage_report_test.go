@@ -104,9 +104,10 @@ func TestOtherProviderReports(t *testing.T) {
 	reset := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	plan := copilotPlanDetails{Available: true, Name: "pro", UsedCredits: 481, TotalCredits: 1000, ResetAt: reset}
 	kimi := kimiUsageSnapshot{Summary: kimiUsageSummary{LifetimeTokens: 2_500_000, Sessions: 42}}
+	grok := grokUsageSnapshot{Summary: grokUsageSummary{LifetimeTokens: 1_200, Sessions: 3}}
 
 	t.Run("happy", func(t *testing.T) {
-		r := buildUsageReport(time.Unix(0, 0), usageSources{copilotPlan: plan, kimi: kimi})
+		r := buildUsageReport(time.Unix(0, 0), usageSources{copilotPlan: plan, kimi: kimi, grok: grok})
 		byName := map[string]ProviderUsageReport{}
 		for _, p := range r.Providers {
 			byName[p.Provider] = p
@@ -123,20 +124,33 @@ func TestOtherProviderReports(t *testing.T) {
 		if k.Status != usageStatusOK || len(k.Windows) != 0 || len(k.Stats) != 2 || k.Stats[0].Value != "2.5M" || k.Stats[1].Value != "42" {
 			t.Fatalf("kimi = %+v", k)
 		}
+		g := byName["grok"]
+		if g.Status != usageStatusOK || len(g.Windows) != 0 || len(g.Stats) != 2 || g.Stats[0].Value != "1.2k" || g.Stats[1].Value != "3" || g.Message != "Local history, not a quota" {
+			t.Fatalf("grok = %+v", g)
+		}
 		for _, name := range []string{"gemini", "cursor", "opencode"} {
 			if p := byName[name]; p.Status != usageStatusNoQuota || p.Windows == nil || p.Stats == nil {
 				t.Fatalf("%s = %+v", name, p)
 			}
 		}
+		empty := buildUsageReport(time.Unix(0, 0), usageSources{copilotPlan: plan, kimi: kimi})
+		for _, p := range empty.Providers {
+			if p.Provider == "grok" && p.Status != usageStatusNoQuota {
+				t.Fatalf("grok without history = %+v", p)
+			}
+		}
 	})
 
 	t.Run("errors", func(t *testing.T) {
-		r := buildUsageReport(time.Unix(0, 0), usageSources{copilotErr: copilotTokenMissing, kimiErr: errors.New("find Kimi session history")})
+		r := buildUsageReport(time.Unix(0, 0), usageSources{copilotErr: copilotTokenMissing, kimiErr: errors.New("find Kimi session history"), grokErr: errors.New("GROK_HOME must be an absolute path")})
 		if got := r.Providers[2].Status; got != usageStatusNoSignIn {
 			t.Errorf("copilot without token = %s", got)
 		}
 		if got := r.Providers[3].Status; got != usageStatusUnavailable {
 			t.Errorf("kimi without history = %s", got)
+		}
+		if got := r.Providers[4]; got.Provider != "grok" || got.Status != usageStatusUnavailable {
+			t.Errorf("grok error = %+v", got)
 		}
 		r = buildUsageReport(time.Unix(0, 0), usageSources{copilotErr: "Copilot plan request returned HTTP 500"})
 		if got := r.Providers[2]; got.Status != usageStatusUnavailable || got.Message == "" || len(got.Windows) != 0 {

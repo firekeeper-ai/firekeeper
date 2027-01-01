@@ -63,6 +63,7 @@ func (m model) overviewProviders(now time.Time) []overviewProvider {
 		m.copilotOverview(now),
 		m.claudeOverview(now),
 		m.kimiOverview(now),
+		m.grokOverview(now),
 	}
 }
 
@@ -193,6 +194,27 @@ func (m model) kimiOverview(now time.Time) overviewProvider {
 	provider.Today, provider.Week = overviewRecentTokens(dates, tokens, now)
 	if provider.HasData {
 		provider.Notes = append(provider.Notes, "Quota: Kimi Code /usage")
+	}
+	return provider
+}
+
+func (m model) grokOverview(now time.Time) overviewProvider {
+	snapshot := m.grokUsage
+	provider := overviewProvider{
+		Provider: event.ProviderGrok,
+		Loading:  m.grokUsageLoading && !snapshot.hasData(),
+		Err:      m.grokUsageErr,
+		HasData:  snapshot.hasData(),
+		Sessions: snapshot.Summary.Sessions,
+		Lifetime: snapshot.Summary.LifetimeTokens,
+	}
+	dates, tokens := []string{}, []int64{}
+	for _, day := range snapshot.Daily {
+		dates, tokens = append(dates, day.StartDate), append(tokens, day.Tokens)
+	}
+	provider.Today, provider.Week = overviewRecentTokens(dates, tokens, now)
+	if provider.HasData {
+		provider.Notes = append(provider.Notes, "Quota: grok.com/dashboard/usage")
 	}
 	return provider
 }
@@ -404,6 +426,10 @@ func (m *model) beginOverviewRefresh() tea.Cmd {
 	if !m.kimiUsageLoading {
 		m.kimiUsageLoading = true
 		cmds = append(cmds, refreshKimiUsage())
+	}
+	if !m.grokUsageLoading {
+		m.grokUsageLoading = true
+		cmds = append(cmds, refreshGrokUsage())
 	}
 	return tea.Batch(cmds...)
 }

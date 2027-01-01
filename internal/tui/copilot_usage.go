@@ -474,7 +474,7 @@ func (m model) viewUsage(contentRows int) string {
 }
 
 // usageProviderNames are the selector's providers in usageProvider order.
-var usageProviderNames = []event.Provider{event.ProviderCodex, event.ProviderCopilot, event.ProviderKimi, event.ProviderClaude}
+var usageProviderNames = []event.Provider{event.ProviderCodex, event.ProviderCopilot, event.ProviderKimi, event.ProviderClaude, event.ProviderGrok}
 
 // usageProviderHasData reports whether provider has usage to show. A provider
 // that is missing, or whose refresh failed before it produced data, has none
@@ -489,6 +489,8 @@ func (m model) usageProviderHasData(provider usageProvider) bool {
 		return m.kimiUsage.hasData()
 	case claudeProvider:
 		return m.claudeUsage.hasData()
+	case grokProvider:
+		return m.grokUsage.hasData()
 	default:
 		return false
 	}
@@ -506,7 +508,7 @@ func (m model) availableUsageProviders() []usageProvider {
 }
 
 func (m model) anyUsageLoading() bool {
-	return m.codexUsageLoading || m.copilotUsageLoading || m.kimiUsageLoading || m.claudeUsageLoading
+	return m.codexUsageLoading || m.copilotUsageLoading || m.kimiUsageLoading || m.claudeUsageLoading || m.grokUsageLoading
 }
 
 // normalizeUsageProvider moves the selection to the first available provider
@@ -553,6 +555,8 @@ func (m model) usageProviderName() string {
 		return "kimi"
 	case claudeProvider:
 		return "claude"
+	case grokProvider:
+		return "grok"
 	default:
 		return "codex"
 	}

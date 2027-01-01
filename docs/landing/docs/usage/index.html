@@ -81,9 +81,9 @@
     <p>Press <kbd>r</kbd> to refresh every provider. Missing data does not mean zero usage, and a missing quota panel does not mean unlimited access.</p>
     <p>The licensed <a href="/docs/about/#web-dashboard">web dashboard</a> also charts usage, from sessions you have chosen to report.</p>
     <h2 id="history">Explore models and past sessions</h2>
-    <p>Press <kbd>3</kbd> to open <strong>Usage</strong> in the terminal dashboard. Use <kbd>Left</kbd> / <kbd>Right</kbd> or <kbd>h</kbd> / <kbd>l</kbd> to choose Codex, Copilot, Kimi, or Claude. Press <kbd>r</kbd> to refresh the selected provider.</p>
+    <p>Press <kbd>3</kbd> to open <strong>Usage</strong> in the terminal dashboard. Use <kbd>Left</kbd> / <kbd>Right</kbd> or <kbd>h</kbd> / <kbd>l</kbd> to choose Codex, Copilot, Kimi, Claude, or Grok Build. Press <kbd>r</kbd> to refresh the selected provider.</p>
     <p>Daily bars and model totals help you see where tokens went. Where sessions are available, use <kbd>Up</kbd> / <kbd>Down</kbd> to select one and <kbd>Enter</kbd> to open its chat. Press <kbd>Esc</kbd> to return to Usage.</p>
-    <p>This history is read from the provider's local files or database. It does not require reporting, a server, or a running agent process. OpenCode, Gemini CLI, Cursor CLI, and Grok Build can appear in Processes, <a href="/docs/keyboard/#recent">Recent</a>, and chat without having a Usage page.</p>
+    <p>This history is read from the provider's local files or database. It does not require reporting, a server, or a running agent process. OpenCode, Gemini CLI, and Cursor CLI can appear in Processes, <a href="/docs/keyboard/#recent">Recent</a>, and chat without having a Usage page.</p>
     <h2 id="limits">Know what each source tells you</h2>
     <div class="table-wrap" role="region" aria-label="Usage data by provider" tabindex="0">
       <table>
@@ -93,6 +93,7 @@
           <tr><td>Copilot CLI</td><td>Read-only <code>session-store.db</code> totals and model history.</td><td>Best-effort plan AI-credit allowance, remaining credits, and reset timing from GitHub.</td></tr>
           <tr><td>Claude Code</td><td>Usage recorded in local transcripts.</td><td>Five-hour and weekly limits from Anthropic when a Claude Code sign-in is available. Enabled by default; can be disabled.</td></tr>
           <tr><td>Kimi Code</td><td>Local <code>usage.record</code> events.</td><td>No quota lookup. Use Kimi Code's own <code>/usage</code>.</td></tr>
+          <tr><td>Grok Build</td><td>Local <code>usage.json</code> and 1.x <code>turn_completed</code> usage, plus cached cloud-agent transcripts.</td><td>No quota lookup. The weekly pool is at grok.com/dashboard/usage.</td></tr>
         </tbody>
       </table>
     </div>

@@ -37,8 +37,11 @@ described in section 1.3.
 
 - **Reads:** the process list (`ps`), open files (`lsof`), and your coding
   agents' local session files and databases (for example under `~/.codex`,
-  `~/.copilot`, `~/.claude`, and `~/.kimi-code`, or the directories named by
-  `CODEX_HOME`, `COPILOT_HOME`, `CLAUDE_CONFIG_DIR`, and `KIMI_CODE_HOME`).
+  `~/.copilot`, `~/.claude`, `~/.kimi-code`, and `~/.grok`, or the directories
+  named by `CODEX_HOME`, `COPILOT_HOME`, `CLAUDE_CONFIG_DIR`, `KIMI_CODE_HOME`,
+  and `GROK_HOME`). Overview, the Usage tab, and `usage --json` also read
+  cached Grok Build cloud-agent transcripts under `~/.firekeeper/cloud/grok/`
+  when that cache exists.
   These are read-only. For Claude Code, Firekeeper also checks whether a
   session has files under `subagents/`. It uses that only to warn that token
   totals may be low, and it does not read those files' contents for the warning.

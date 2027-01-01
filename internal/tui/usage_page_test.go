@@ -69,7 +69,7 @@ func TestUsageFooterMatchesProcessesFooterStyle(t *testing.T) {
 }
 
 func TestUsageShowsRefreshErrorsWithCachedData(t *testing.T) {
-	for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider} {
+	for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider, grokProvider} {
 		m := NewModel()
 		m.width, m.height = 120, 30
 		m.activeTab, m.usageProvider = usageTab, provider
@@ -77,8 +77,9 @@ func TestUsageShowsRefreshErrorsWithCachedData(t *testing.T) {
 		m.copilotUsage.Summary.Sessions = 1
 		m.kimiUsage.Summary.Sessions = 1
 		m.claudeUsage.Summary.Sessions = 1
+		m.grokUsage.Summary.Sessions = 1
 		m.codexUsageErr, m.copilotUsageErr = "temporary failure", "temporary failure"
-		m.kimiUsageErr, m.claudeUsageErr = "temporary failure", "temporary failure"
+		m.kimiUsageErr, m.claudeUsageErr, m.grokUsageErr = "temporary failure", "temporary failure", "temporary failure"
 
 		view := ansi.Strip(m.View())
 		if !strings.Contains(view, "Usage refresh failed: temporary failure") {
@@ -176,7 +177,7 @@ func TestUsageFitStatPaintsGapWithPanelBackground(t *testing.T) {
 // list it.
 func withUsageData(m *model, providers ...usageProvider) {
 	if len(providers) == 0 {
-		providers = []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider}
+		providers = []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider, grokProvider}
 	}
 	for _, provider := range providers {
 		switch provider {
@@ -189,6 +190,8 @@ func withUsageData(m *model, providers ...usageProvider) {
 			m.kimiUsage.Summary.Sessions = 1
 		case claudeProvider:
 			m.claudeUsage.Summary.Sessions = 1
+		case grokProvider:
+			m.grokUsage.Summary.Sessions = 1
 		}
 	}
 }
@@ -204,7 +207,7 @@ func TestUsageTabWithoutProvidersSaysSo(t *testing.T) {
 	if !strings.Contains(view, "No providers found.") {
 		t.Fatalf("empty state missing:\n%s", view)
 	}
-	for _, unwanted := range []string{"CODEX", "COPILOT", "KIMI", "CLAUDE", "executable", "unavailable", "no such file"} {
+	for _, unwanted := range []string{"CODEX", "COPILOT", "KIMI", "CLAUDE", "GROK", "executable", "unavailable", "no such file"} {
 		if strings.Contains(view, unwanted) {
 			t.Fatalf("view shows %q for a missing provider:\n%s", unwanted, view)
 		}
@@ -273,7 +276,7 @@ func TestEnteringUsageTabRefreshesEveryProvider(t *testing.T) {
 	m := NewModel()
 	m.activeTab = processesTab
 	cmd := m.switchTab(usageTab)
-	if cmd == nil || !m.codexUsageLoading || !m.copilotUsageLoading || !m.kimiUsageLoading || !m.claudeUsageLoading {
+	if cmd == nil || !m.codexUsageLoading || !m.copilotUsageLoading || !m.kimiUsageLoading || !m.claudeUsageLoading || !m.grokUsageLoading {
 		t.Fatalf("entering Usage did not refresh every provider: %+v", m)
 	}
 	// r with nothing listed looks for every provider again.
@@ -281,7 +284,7 @@ func TestEnteringUsageTabRefreshesEveryProvider(t *testing.T) {
 	m.activeTab = usageTab
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
 	m = updated.(model)
-	if cmd == nil || !m.codexUsageLoading || !m.copilotUsageLoading || !m.kimiUsageLoading || !m.claudeUsageLoading {
+	if cmd == nil || !m.codexUsageLoading || !m.copilotUsageLoading || !m.kimiUsageLoading || !m.claudeUsageLoading || !m.grokUsageLoading {
 		t.Fatal("r did not refresh every provider when none is listed")
 	}
 	// r with a listed provider refreshes only that one.
@@ -291,7 +294,7 @@ func TestEnteringUsageTabRefreshesEveryProvider(t *testing.T) {
 	m.usageProvider = claudeProvider
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
 	m = updated.(model)
-	if !m.claudeUsageLoading || m.codexUsageLoading || m.copilotUsageLoading || m.kimiUsageLoading {
+	if !m.claudeUsageLoading || m.codexUsageLoading || m.copilotUsageLoading || m.kimiUsageLoading || m.grokUsageLoading {
 		t.Fatal("r refreshed providers other than the selected one")
 	}
 }

@@ -78,4 +78,19 @@ func seedDemoUsage(m *model, now time.Time) {
 		},
 	}
 	m.claudeUsageRefreshedAt = now
+
+	m.grokUsage = grokUsageSnapshot{
+		Summary: grokUsageSummary{Sessions: 4, Turns: 18, InputTokens: 210_000, CacheRead: 480_000, CacheCreation: 40_000, OutputTokens: 90_000, LifetimeTokens: 820_000},
+		Daily:   []grokDailyUsage{{StartDate: today, Tokens: 28_000}, {StartDate: yesterday, Tokens: 34_000}, {StartDate: threeDaysAgo, Tokens: 41_000}},
+		DailyByModel: []grokDailyModelUsage{
+			{StartDate: today, Model: "grok-4.7", Tokens: 22_000}, {StartDate: today, Model: "grok-4.6", Tokens: 6_000},
+			{StartDate: yesterday, Model: "grok-4.7", Tokens: 34_000}, {StartDate: threeDaysAgo, Model: "grok-4.6", Tokens: 41_000},
+		},
+		Models: []grokUsageModel{{Model: "grok-4.7", Tokens: 610_000}, {Model: "grok-4.6", Tokens: 210_000}},
+		History: []grokHistoricalSession{
+			{ID: "demo-grok-atlas", Title: "Tune the retry loop", WorkDir: "/demo/atlas-studio", GitBranch: "launch", Model: "grok-4.7", UpdatedAt: now.Add(-12 * time.Minute), InputTokens: 14_000, CacheRead: 28_000, OutputTokens: 6_000, LifetimeTokens: 48_000, Turns: 3},
+			{ID: "demo-grok-cloud", Title: "Review cloud agent notes", WorkDir: "/grok-cloud/demo/atlas-studio", GitBranch: "main", Model: "grok-4.6", UpdatedAt: now.Add(-2 * time.Hour), InputTokens: 8_000, CacheRead: 11_000, OutputTokens: 3_000, LifetimeTokens: 22_000, Turns: 2, Cloud: true},
+		},
+	}
+	m.grokUsageRefreshedAt = now
 }
