@@ -654,7 +654,7 @@ Exit codes:
 ## Reporting
 
 Reporting is a set of explicit subcommands: `report`, `backfill`, `daemon`,
-`login`, `logout`, `whoami`, `config`, and `snapshot`. `report`, `backfill`,
+`login`, `logout`, `whoami`, `tag`, `score`, `config`, and `snapshot`. `report`, `backfill`,
 and `daemon` send session metadata and full transcripts to a dashboard server
 that speaks the [open API](api.md). Nothing is sent until you allow
 providers with `--provider`, `backfill --all`, the `FIREKEEPER_PROVIDERS`
@@ -687,6 +687,36 @@ anything. See [cli.md](cli.md#export). `serve` hands over to the separate
 `firekeeper-server` binary and exits with status 2 when it cannot find it
 and no install offer applies (see the
 [README](../README.md#the-dashboard-server)).
+
+### Comparing runs
+
+To compare models, prompts or settings on the same work, label each session and
+record how it went. Both are stored on the dashboard server, next to the
+uploaded session, so they need a linked machine (`firekeeper login`) and a
+server that supports them. Firekeeper Server shows the runs side by side on its
+Compare page.
+
+```sh
+firekeeper tag SESSION_ID task=parser-fix variant=baseline trial=1
+firekeeper score SESSION_ID --pass --value 0.92 --note "12 of 13 tests"
+firekeeper tag SESSION_ID --run-url https://wandb.ai/me/parser/runs/abc
+firekeeper tag SESSION_ID             # print what is stored
+```
+
+`task`, `variant` and `trial` are conventions; any lowercase key works. A test
+script can score the run it just checked. Without a session id, both commands
+use the latest session in the current directory and say which one that is, so
+pass the id when several agents run in one directory:
+
+```sh
+if go test ./...; then firekeeper score --pass; else firekeeper score --fail; fi
+```
+
+If the session has not been uploaded yet, they wait up to `--wait` (30 seconds)
+for the daemon to send it, and then exit with status 1 without saving. They
+never upload a transcript. Notes, label values and links are redacted like
+transcripts. Only sessions found on this machine can be named, and never
+excluded ones. The dashboard can label and score any uploaded session.
 
 ### Installing the server from `serve`
 

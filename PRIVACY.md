@@ -150,6 +150,11 @@ to the server you configure. For each session they send:
 - **machine details:** machine id, host name, operating system, and
   Firekeeper version.
 
+`firekeeper tag` and `firekeeper score` send the labels, score, note, and
+experiment link you type for one session, with that session's id and this
+machine's id, to the same server. They send no transcript and refuse a session
+you exclude.
+
 The daemon also sends the **usage limits** of the Claude, Codex, and Copilot
 plans you allow it to report: the plan name, the percentage of each window
 used, and when it resets. It gets them with the lookups in section 1.3, about

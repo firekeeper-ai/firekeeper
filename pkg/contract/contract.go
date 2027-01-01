@@ -29,6 +29,8 @@
 //	link_poll.request, link_poll.response.pending, link_poll.response.approved
 //	account.response                       GET /v1/account
 //	tokens_current.response                DELETE /v1/tokens/current
+//	session_annotations.request, session_annotations.response
+//	                                       PATCH /v1/sessions/{uid}/annotations
 //	error.<code>                           the error envelope for each code
 //	event.valid.*                          events every server must accept
 //	event.invalid.*                        events every server must reject with
@@ -150,6 +152,7 @@ func Endpoints() []Endpoint {
 		{"POST", "/v1/link/poll", 200, "link_poll.request", []string{"link_poll.response.pending", "link_poll.response.approved"}},
 		{"GET", "/v1/account", 200, "", []string{"account.response"}},
 		{"DELETE", "/v1/tokens/current", 200, "", []string{"tokens_current.response"}},
+		{"PATCH", "/v1/sessions/{uid}/annotations", 200, "session_annotations.request", []string{"session_annotations.response"}},
 	}
 }
 
@@ -171,6 +174,7 @@ func ErrorCases() []ErrorCase {
 		{401, "unauthorized"},
 		{403, "forbidden"},
 		{404, "link_invalid"},
+		{404, "not_found"},
 		{409, "accounts_required"},
 		{410, "link_expired"},
 		{413, "payload_too_large"},
