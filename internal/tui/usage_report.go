@@ -53,8 +53,9 @@ type ProviderUsageReport struct {
 
 // UsageReport is the output of `firekeeper usage --json`: provider quota
 // windows and when they reset. Every supported provider appears. Claude, Codex
-// and Copilot report quota; Kimi reports local history totals only; Gemini,
-// Cursor, OpenCode and Grok Build have no supported source and say so (status no_quota).
+// and Copilot report quota; Kimi and Grok Build report local history totals
+// only; Gemini, Cursor and OpenCode have no supported source and say so
+// (status no_quota).
 type UsageReport struct {
 	GeneratedAt time.Time             `json:"generated_at"`
 	Providers   []ProviderUsageReport `json:"providers"`
@@ -86,11 +87,12 @@ func RunUsage(args []string, stdout, stderr io.Writer) int {
 		wg  sync.WaitGroup
 		src usageSources
 	)
-	wg.Add(4)
+	wg.Add(5)
 	go func() { defer wg.Done(); src.codex, src.codexErr = fetchCodexUsage() }()
 	go func() { defer wg.Done(); src.limits, src.limitsOn, src.limitsErr = claudeLimitsSource() }()
 	go func() { defer wg.Done(); src.copilotPlan, src.copilotErr = fetchCopilotPlan() }()
 	go func() { defer wg.Done(); src.kimi, src.kimiErr = fetchKimiUsage() }()
+	go func() { defer wg.Done(); src.grok, src.grokErr = fetchGrokUsage() }()
 	wg.Wait()
 
 	report := buildUsageReport(time.Now(), src)
@@ -115,6 +117,8 @@ type usageSources struct {
 	copilotErr  string // fetchCopilotPlan's message; empty on success
 	kimi        kimiUsageSnapshot
 	kimiErr     error
+	grok        grokUsageSnapshot
+	grokErr     error
 }
 
 func buildUsageReport(now time.Time, src usageSources) UsageReport {
@@ -125,10 +129,10 @@ func buildUsageReport(now time.Time, src usageSources) UsageReport {
 			codexUsageReport(src.codex, src.codexErr),
 			copilotUsageReport(src.copilotPlan, src.copilotErr),
 			kimiUsageReport(src.kimi, src.kimiErr),
+			grokUsageReport(src.grok, src.grokErr),
 			noQuotaReport("gemini", "Gemini CLI"),
 			noQuotaReport("cursor", "Cursor CLI"),
 			noQuotaReport("opencode", "OpenCode"),
-			noQuotaReport("grok", "Grok Build"),
 		},
 	}
 }
@@ -172,6 +176,26 @@ func copilotUsageReport(plan copilotPlanDetails, errMessage string) ProviderUsag
 				ResetsAt:    resets,
 			})
 		}
+	}
+	return r
+}
+
+// grokUsageReport has no quota to show: Grok Build's weekly pool is only on
+// the account dashboard, and Firekeeper reads local and cached token history.
+func grokUsageReport(snapshot grokUsageSnapshot, err error) ProviderUsageReport {
+	r := newProviderReport("grok", "Grok Build")
+	if err != nil {
+		r.Status = usageStatusUnavailable
+		r.Message = sanitizeProcessCommand(err.Error())
+		return r
+	}
+	if !snapshot.hasData() {
+		return noQuotaReport("grok", "Grok Build")
+	}
+	r.Message = "Local history, not a quota"
+	r.Stats = []UsageStat{
+		{Label: "Lifetime tokens", Value: compactCount(snapshot.Summary.LifetimeTokens)},
+		{Label: "Sessions", Value: fmt.Sprint(snapshot.Summary.Sessions)},
 	}
 	return r
 }

@@ -352,6 +352,11 @@ func newestModTime(dir string, names ...string) time.Time {
 	return newest
 }
 
+// GrokMigratedDir is the 1.x folder of the 2.x session in dir, or "".
+func GrokMigratedDir(dir string) string {
+	return grokMigratedDir(dir)
+}
+
 // grokMigratedDir is the 1.x folder of the 2.x session in dir, or "".
 func grokMigratedDir(dir string) string {
 	return findGrokNativeDir(filepath.Dir(filepath.Dir(filepath.Dir(dir))), filepath.Base(dir))

@@ -123,8 +123,9 @@ totals are not billed-cost estimates.
 ```
 
 Prints quota windows with reset times for Claude, Codex, and Copilot AI
-credits, and Kimi's local totals. Gemini, Cursor, OpenCode, and Grok Build
-report no usage source.
+credits, and Kimi and Grok Build local totals. Gemini, Cursor, and OpenCode
+report no usage source. Grok Build has no quota lookup; `usage --json`
+reports its local and cached cloud token history when that history exists.
 
 ### `recent`
 
@@ -225,6 +226,8 @@ sent without opening a connection. Full workflow:
 | `login` | Link this machine to a dashboard server (`--server URL`) |
 | `logout` | Revoke and remove this machine's stored token |
 | `whoami` | Print the server, account, and machine the stored token belongs to |
+| `tag` | Label an uploaded session, such as `task=parser-fix variant=baseline trial=1` |
+| `score` | Record how an uploaded session went: pass or fail, a number, a note |
 | `config` | Print the merged reporting configuration (`show`) |
 | `serve` | Run the dashboard server (separate `firekeeper-server` binary) |
 
@@ -318,6 +321,41 @@ whoami:
 `logout` takes no flags. `config show` prints the merged configuration
 with the token masked. See
 [Linking a machine](reference.md#linking-a-machine).
+
+### `tag`, `score`
+
+```text
+Usage: firekeeper tag [SESSION_ID] [KEY=VALUE ...] [flags]
+Usage: firekeeper score [SESSION_ID] [--pass | --fail] [--value N] [--note TEXT] [flags]
+
+tag:
+  -run-url string
+        link to the run in an experiment tracker, such as W&B or MLflow ("" removes it)
+
+score:
+  -clear
+        remove the whole score
+  -fail
+        the run failed
+  -note string
+        a short note ("" removes it)
+  -pass
+        the run succeeded
+  -value float
+        a number, such as the share of tests that pass
+
+both:
+  -json
+        print the session's labels, score and link as JSON
+  -provider string
+        provider to search (codex, claude, copilot, kimi, opencode, gemini, cursor, grok)
+  -wait duration
+        how long to wait for the session to reach the server (default 30s)
+```
+
+`KEY=` removes a label. Without `SESSION_ID`, the latest session in the
+current directory is used. With nothing to change, both print what the server
+stores. See [Comparing runs](reference.md#comparing-runs).
 
 ### `serve`
 

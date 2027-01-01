@@ -49,7 +49,7 @@ func TestOverviewShowsQuotaMetersResetsAndTokenTotals(t *testing.T) {
 		"today 1.2K", "7d 2.0K", "lifetime 5.0M",
 		"╭─Copilot", "AI credits", "20%", "300 / 1,500",
 		"╭─Claude", "Limits: firekeeper claude-limits enable", "today 1.2K",
-		"1 provider(s) with no local usage data are not shown",
+		"2 provider(s) with no local usage data are not shown",
 	} {
 		if !strings.Contains(view, expected) {
 			t.Fatalf("overview missing %q:\n%s", expected, view)
@@ -148,7 +148,7 @@ func TestOverviewRefreshSkipsProvidersAlreadyLoading(t *testing.T) {
 	m.copilotUsageLoading = true
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
 	m = updated.(model)
-	if cmd == nil || !m.codexUsageLoading || !m.claudeUsageLoading || !m.kimiUsageLoading {
+	if cmd == nil || !m.codexUsageLoading || !m.claudeUsageLoading || !m.kimiUsageLoading || !m.grokUsageLoading {
 		t.Fatalf("r did not refresh the other providers: %+v", m)
 	}
 	if m.usageProvider != codexProvider {

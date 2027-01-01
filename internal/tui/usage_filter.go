@@ -66,7 +66,7 @@ func (m *model) setUsageFilter(query string) {
 		return
 	}
 	m.usageFilter = query
-	m.codexHistoryCursor, m.copilotHistoryCursor, m.kimiHistoryCursor, m.claudeHistoryCursor = 0, 0, 0, 0
+	m.codexHistoryCursor, m.copilotHistoryCursor, m.kimiHistoryCursor, m.claudeHistoryCursor, m.grokHistoryCursor = 0, 0, 0, 0, 0
 }
 
 // clearUsageFilter is Esc: it stops typing and clears the query, keeping

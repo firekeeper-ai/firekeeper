@@ -184,8 +184,8 @@ func TestUsageProviderCyclesToClaudeAndLoads(t *testing.T) {
 		t.Fatalf("result not applied: %#v", m.claudeUsage)
 	}
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
-	if updated.(model).usageProvider != codexProvider {
-		t.Fatal("Right from Claude did not wrap to Codex")
+	if updated.(model).usageProvider != grokProvider {
+		t.Fatal("Right from Claude did not move to Grok")
 	}
 }
 
@@ -216,7 +216,7 @@ func TestClaudeUsageArrowsSelectAndEnterOpensChat(t *testing.T) {
 }
 
 func TestUsageViewIsCardsAndWidthSafe(t *testing.T) {
-	for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider} {
+	for _, provider := range []usageProvider{codexProvider, copilotProvider, kimiProvider, claudeProvider, grokProvider} {
 		m := model{width: 80, height: 24, usageProvider: provider}
 		withUsageData(&m)
 		lines := strings.Split(m.viewUsage(20), "\n")
@@ -228,7 +228,7 @@ func TestUsageViewIsCardsAndWidthSafe(t *testing.T) {
 				t.Fatalf("%v: line width = %d, want 80", provider, got)
 			}
 		}
-		wantTitle := map[usageProvider]string{codexProvider: "Limits", copilotProvider: "Plan", kimiProvider: "Lifetime", claudeProvider: "Lifetime"}[provider]
+		wantTitle := map[usageProvider]string{codexProvider: "Limits", copilotProvider: "Plan", kimiProvider: "Lifetime", claudeProvider: "Lifetime", grokProvider: "Lifetime"}[provider]
 		if !strings.Contains(ansi.Strip(lines[1]), "╭─"+wantTitle) {
 			t.Fatalf("%v: missing panel border: %q", provider, ansi.Strip(lines[1]))
 		}

@@ -433,7 +433,7 @@ func TestTUIStartsOnProcessesAndCyclesOnlyTextViews(t *testing.T) {
 	} {
 		m = NewModel()
 		for _, want := range tc.order {
-			m.codexUsageLoading, m.copilotUsageLoading, m.kimiUsageLoading, m.claudeUsageLoading = false, false, false, false
+			m.codexUsageLoading, m.copilotUsageLoading, m.kimiUsageLoading, m.claudeUsageLoading, m.grokUsageLoading = false, false, false, false, false
 			updated, cmd := m.Update(tea.KeyMsg{Type: tc.key})
 			m = updated.(model)
 			if m.activeTab != want || cmd == nil {

@@ -12,7 +12,8 @@ Two tiers:
 
 - **Free and open source (Apache 2.0):** the Firekeeper CLI, including the
   terminal dashboard, the local CLI tools, and the opt-in reporting commands
-  (`login`, `report`, `backfill`, `daemon`, `whoami`, `logout`).
+  (`login`, `report`, `backfill`, `daemon`, `whoami`, `logout`,
+  `tag`, `score`).
 - **Licensed, opt-in (not Apache 2.0):**
   [Firekeeper Menu Bar](https://firekeeper.ai/docs/menu-bar/), a macOS menu
   bar app; and the web dashboard, served by

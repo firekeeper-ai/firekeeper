@@ -90,9 +90,11 @@ Firekeeper opens on Processes. Press the number shown beside a tab to open it di
   reset countdowns where a supported source exists (Codex limits, Copilot AI
   credits, and Claude limits when signed in), plus tokens today, over the last
   7 days, and lifetime. Kimi shows local token totals; use Kimi Code's `/usage`
-  for its quota. `r` refreshes every provider. It reads the same sources as Usage.
+  for its quota. Grok Build shows local and cached cloud token totals; the
+  weekly pool is at grok.com/dashboard/usage. `r` refreshes every provider. It
+  reads the same sources as Usage.
 - **Usage** — provider limits where available, plus Codex, Copilot CLI, Kimi,
-  and Claude Code token history and model usage.
+  Claude Code, and Grok Build token history and model usage.
 - **[Recent](#recent)** lists up to 100 local sessions from the last 30 days,
   newest first, across all supported agents. It works while agents are running.
 
@@ -293,7 +295,7 @@ foreground program.
 
 | Key | Action |
 | --- | --- |
-| Left / Right or `H` / `L` | Switch between Codex, Copilot, Kimi, and Claude |
+| Left / Right or `H` / `L` | Switch between Codex, Copilot, Kimi, Claude, and Grok Build |
 | Up / Down | Select a historical session |
 | Enter | Open the selected session's chat |
 | Esc | Return to Usage, or clear the filter |
@@ -303,12 +305,15 @@ foreground program.
 | `t` / `a` | Sort by tokens or age (or click the TOKENS or AGO header). Press again to reverse, a third time for newest first |
 | `r` | Refresh selected provider |
 
-Usage history is available for Codex, Copilot CLI, Claude Code, and Kimi
-Code. Local token totals can be incomplete and are not an account-wide
-bill. Codex history is
+Usage history is available for Codex, Copilot CLI, Claude Code, Kimi
+Code, and Grok Build. Local token totals can be incomplete and are not an
+account-wide bill. Codex history is
 read from local `state_5.sqlite`; Copilot history is read from local
-`session-store.db`; Claude Code history is read from its transcripts. Each
-browser is limited to the 500 most recent sessions.
+`session-store.db`; Claude Code history is read from its transcripts; Grok
+Build history is read from local `usage.json` files and, when `usage.json`
+has no counts, from 1.x `turn_completed` lines, plus cached cloud-agent
+transcripts under `~/.firekeeper/cloud/grok/`. Each browser is limited to
+the 500 most recent sessions.
 Usage overviews assign distinct, consistent colors to as many as 10 displayed
 models per provider, including model totals and stacked daily bars.
 
@@ -372,6 +377,25 @@ Local daily token bars are split and color-coded by model. Plan data is best
 effort: it comes from an internal Copilot endpoint that is not a supported
 API and may change or disappear. The local history alone is not an
 account-wide quota.
+
+Grok Build usage reads local session folders under `GROK_HOME` (default
+`~/.grok`): `usage.json` in each 1.x session and each 2.x
+`agent-host/sessions/<id>` folder. A session that 2.x took over from 1.x
+adds the older folder's usage, because 2.x starts a new file. For each
+folder, `usage.json` wins when it has counts; otherwise Firekeeper sums
+`turn_completed` usage in that folder's `updates.jsonl`. Subagent sessions
+are left out; the parent session's usage already includes them. Cached Grok
+Build cloud agents in `~/.firekeeper/cloud/grok/` are included when that
+cache exists. A late usage correction is an extra `turn_completed` line
+with only the missing tokens, so the original line and the correction are
+both counted, a run is not counted twice, and the correction is not an
+extra turn. Input totals follow Grok Build's files: input includes cached
+tokens, and the Usage tab splits cache from input the same way the rest of
+Firekeeper does. Cloud agents name no model, so their tokens appear under
+`unknown` in the daily chart and model totals. Firekeeper does not read a Grok
+Build login or call a billing endpoint. The weekly usage pool is shown at
+grok.com/dashboard/usage, not in local files, so the Usage tab shows token
+history only.
 
 ### Session activity
 
@@ -656,7 +680,7 @@ Exit codes:
 ## Reporting
 
 Reporting is a set of explicit subcommands: `report`, `backfill`, `daemon`,
-`login`, `logout`, `whoami`, `config`, and `snapshot`. `report`, `backfill`,
+`login`, `logout`, `whoami`, `tag`, `score`, `config`, and `snapshot`. `report`, `backfill`,
 and `daemon` send session metadata and full transcripts to a dashboard server
 that speaks the [open API](api.md). Nothing is sent until you allow
 providers with `--provider`, `backfill --all`, the `FIREKEEPER_PROVIDERS`
@@ -689,6 +713,36 @@ anything. See [cli.md](cli.md#export). `serve` hands over to the separate
 `firekeeper-server` binary and exits with status 2 when it cannot find it
 and no install offer applies (see the
 [README](../README.md#the-dashboard-server)).
+
+### Comparing runs
+
+To compare models, prompts or settings on the same work, label each session and
+record how it went. Both are stored on the dashboard server, next to the
+uploaded session, so they need a linked machine (`firekeeper login`) and a
+server that supports them. Firekeeper Server shows the runs side by side on its
+Compare page.
+
+```sh
+firekeeper tag SESSION_ID task=parser-fix variant=baseline trial=1
+firekeeper score SESSION_ID --pass --value 0.92 --note "12 of 13 tests"
+firekeeper tag SESSION_ID --run-url https://wandb.ai/me/parser/runs/abc
+firekeeper tag SESSION_ID             # print what is stored
+```
+
+`task`, `variant` and `trial` are conventions; any lowercase key works. A test
+script can score the run it just checked. Without a session id, both commands
+use the latest session in the current directory and say which one that is, so
+pass the id when several agents run in one directory:
+
+```sh
+if go test ./...; then firekeeper score --pass; else firekeeper score --fail; fi
+```
+
+If the session has not been uploaded yet, they wait up to `--wait` (30 seconds)
+for the daemon to send it, and then exit with status 1 without saving. They
+never upload a transcript. Notes, label values and links are redacted like
+transcripts. Only sessions found on this machine can be named, and never
+excluded ones. The dashboard can label and score any uploaded session.
 
 ### Installing the server from `serve`
 

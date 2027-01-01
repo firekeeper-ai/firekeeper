@@ -197,6 +197,7 @@ func runExport(args []string, stdout, stderr io.Writer) int {
 }
 
 func findTranscriptSession(ctx context.Context, sessionID string, providers []transcript.Provider, cutoff time.Time, exclude []string) (session.Meta, transcript.Provider, error) {
+	var partial error
 	for _, provider := range providers {
 		enumerator, ok := exportEnumerate(provider)
 		if !ok {
@@ -208,7 +209,12 @@ func findTranscriptSession(ctx context.Context, sessionID string, providers []tr
 				return exportSkipReason(meta, exclude) != ""
 			},
 		})
-		if err != nil {
+		// A warning comes with usable results: a damaged transcript elsewhere
+		// must not hide the one asked for.
+		var warning *session.Warning
+		if errors.As(err, &warning) {
+			partial = fmt.Errorf("enumerate %s: %w", provider, err)
+		} else if err != nil {
 			return session.Meta{}, "", fmt.Errorf("enumerate %s: %w", provider, err)
 		}
 		for _, meta := range metas {
@@ -220,6 +226,9 @@ func findTranscriptSession(ctx context.Context, sessionID string, providers []tr
 			}
 			return meta, provider, nil
 		}
+	}
+	if partial != nil {
+		return session.Meta{}, "", fmt.Errorf("session %q not found (%w)", sessionID, partial)
 	}
 	return session.Meta{}, "", fmt.Errorf("session %q not found", sessionID)
 }

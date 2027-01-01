@@ -50,6 +50,9 @@ type usageSession struct {
 	Tokens    int64
 	UpdatedAt time.Time
 	Details   []usageField
+	// RolloutPath is the transcript file when the provider's reader cannot
+	// find the session by id alone, such as a Grok Build cloud cache file.
+	RolloutPath string
 }
 
 // usageCard is one box in the card row. Lines receives the body rows
@@ -112,6 +115,8 @@ func (m model) providerUsagePage() usagePage {
 		return m.kimiPage()
 	case claudeProvider:
 		return m.claudePage()
+	case grokProvider:
+		return m.grokPage()
 	default:
 		return m.codexPage()
 	}
@@ -126,6 +131,8 @@ func (m *model) usageCursorRef() *int {
 		return &m.kimiHistoryCursor
 	case claudeProvider:
 		return &m.claudeHistoryCursor
+	case grokProvider:
+		return &m.grokHistoryCursor
 	default:
 		return &m.codexHistoryCursor
 	}
@@ -152,6 +159,7 @@ func (m *model) clampUsageCursors() {
 	m.copilotHistoryCursor = min(m.copilotHistoryCursor, max(len(m.copilotUsage.History)-1, 0))
 	m.kimiHistoryCursor = min(m.kimiHistoryCursor, max(len(m.kimiUsage.History)-1, 0))
 	m.claudeHistoryCursor = min(m.claudeHistoryCursor, max(len(m.claudeUsage.History)-1, 0))
+	m.grokHistoryCursor = min(m.grokHistoryCursor, max(len(m.grokUsage.History)-1, 0))
 }
 
 // openUsageSessionChat opens the chat view for the selected session. The
@@ -166,9 +174,10 @@ func (m *model) openUsageSessionChat() tea.Cmd {
 		open:     true,
 		provider: page.Provider,
 		meta: session.Meta{
-			ID:       selected.ID,
-			Provider: page.Provider,
-			CWD:      selected.WorkDir,
+			ID:          selected.ID,
+			Provider:    page.Provider,
+			CWD:         selected.WorkDir,
+			RolloutPath: selected.RolloutPath,
 		},
 		title:   usageProjectName(selected) + "/" + dashShortID(selected.ID),
 		loading: true,

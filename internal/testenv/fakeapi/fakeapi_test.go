@@ -84,6 +84,12 @@ func TestResponsesMatchFixtures(t *testing.T) {
 	wantShape(t, "account", call(t, h, acct.Method, acct.Path, token, nil), acct.Status, acct.Responses[0])
 	ing := eps["POST /v1/ingest"]
 	wantShape(t, "ingest", call(t, h, ing.Method, ing.Path, token, contract.Fixture(ing.Request)), ing.Status, ing.Responses[0])
+	ann := eps["PATCH /v1/sessions/{uid}/annotations"]
+	annPath := strings.Replace(ann.Path, "{uid}", contract.SampleMachineID+":"+contract.SampleSessionID, 1)
+	wantShape(t, "annotations", call(t, h, ann.Method, annPath, token, contract.Fixture(ann.Request)), ann.Status, ann.Responses[0])
+	wantError(t, "malformed annotations", call(t, h, ann.Method, annPath, token, []byte("{")), "bad_request")
+	wantError(t, "annotations of a missing session", call(t, h, ann.Method, "/v1/sessions/m1:nope/annotations", token, []byte("{}")), "not_found")
+	wantError(t, "annotations for another machine", call(t, h, ann.Method, "/v1/sessions/m2:nope/annotations", token, []byte("{}")), "forbidden")
 	hb := eps["POST /v1/heartbeat"]
 	wantShape(t, "heartbeat", call(t, h, hb.Method, hb.Path, token, contract.Fixture(hb.Request)), hb.Status, hb.Responses[0])
 	del := eps["DELETE /v1/tokens/current"]

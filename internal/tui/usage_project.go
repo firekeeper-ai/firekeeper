@@ -61,7 +61,7 @@ func (m *model) keepUsageSelection(change func()) {
 		selected = page.Sessions[page.Cursor].ID
 	}
 	change()
-	m.codexHistoryCursor, m.copilotHistoryCursor, m.kimiHistoryCursor, m.claudeHistoryCursor = 0, 0, 0, 0
+	m.codexHistoryCursor, m.copilotHistoryCursor, m.kimiHistoryCursor, m.claudeHistoryCursor, m.grokHistoryCursor = 0, 0, 0, 0, 0
 	for index, session := range m.usagePage().Sessions {
 		if session.ID == selected {
 			*m.usageCursorRef() = index

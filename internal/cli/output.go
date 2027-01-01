@@ -93,6 +93,11 @@ func schemaFor(command string, ndjson bool) map[string]any {
 		addString("server")
 		addString("account")
 		addString("machine")
+	case "tag", "score":
+		addString("session_id")
+		properties["labels"] = map[string]any{"type": "object"}
+		properties["score"] = map[string]any{"type": []string{"object", "null"}}
+		addString("run_url")
 	case "version":
 		addString("version")
 		addString("commit")
