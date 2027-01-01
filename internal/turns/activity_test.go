@@ -39,6 +39,9 @@ func TestActivityByProvider(t *testing.T) {
 			{meta, used, `{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"tool_use"}]}}`},
 			{meta, transcript.Tokens{}, `{"type":"user","isSidechain":true,"message":{"content":[{"type":"tool_result"}]}}`},
 		}, turns: 2, calls: 3},
+		{name: "claude: a subagent's response whose output grows line by line", provider: transcript.ProviderClaude, events: []ev{
+			{meta, used, ``}, {reply, transcript.Tokens{Output: 5}, ``}, {call, transcript.Tokens{Cache: 3, CacheRead: 3}, ``},
+		}, turns: 2, calls: 1},
 		{name: "claude without the original record", provider: transcript.ProviderClaude, events: []ev{
 			{call, used, ``}, {call, transcript.Tokens{}, `null`},
 		}, turns: 1, calls: 2},

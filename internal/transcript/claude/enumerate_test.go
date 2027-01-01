@@ -45,7 +45,7 @@ func TestEnumerateHistory(t *testing.T) {
 	writeHistorical(t, dir, fixtureID, body, old)
 	path := writeHistorical(t, filepath.Join(home, ".claude", "projects", "-duplicate"), fixtureID, body, newer)
 	writeHistorical(t, dir, otherID, body, old)
-	writeHistorical(t, filepath.Join(dir, fixtureID, "subagents"), "agent-ignored", body, newer)
+	writeHistorical(t, filepath.Join(dir, fixtureID, "subagents"), "journal", body, newer)
 	source := &Source{Home: home}
 	metas, err := source.Enumerate(context.Background(), reader.EnumerateOptions{})
 	if err != nil || len(metas) != 2 {

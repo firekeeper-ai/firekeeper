@@ -42,6 +42,8 @@ described in section 1.3.
   These are read-only. For Claude Code, Firekeeper also checks whether a
   session has files under `subagents/`. It uses that only to warn that token
   totals may be low, and it does not read those files' contents for the warning.
+  Commands that read session history, such as `stats`, `report`, and
+  `backfill`, do read them, as sessions of their own.
   The Claude limits lookup also reads Claude Code's existing OAuth sign-in
   when available, as described in section 1.3. So do `backfill
   --claude-cloud` and, only when `[claude_cloud] enabled = true`, the daemon,
@@ -139,7 +141,7 @@ to the server you configure. For each session they send:
 
 - **metadata:** provider, session id, working directory, project name, Git
   branch, model, state, title, timestamps, event count, and token totals,
-  and for a Codex subagent, the id of the session that spawned it and the
+  and for a Codex or Claude Code subagent, the id of the session that spawned it and the
   agent's name and role, and for a forked Codex thread, the id of the
   session it was forked from. The parent's and fork source's ids are sent
   even when that session itself is excluded or ignored locally and never

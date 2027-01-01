@@ -7,8 +7,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/firekeeper-ai/firekeeper/internal/session"
@@ -18,8 +16,8 @@ import (
 
 // SessionUsage is Firekeeper's view of one Claude Code session on disk.
 // Transcript totals follow the transcript parser: each assistant message id
-// counts once, across the main session file and its
-// <session>/subagents/agent-*.jsonl files. Input excludes cache. ModelUsage
+// counts once, with its highest usage, across the main session file and its
+// subagents' files. Input excludes cache. ModelUsage
 // is the latest cost-state snapshot on the main file only.
 type SessionUsage struct {
 	Found           bool
@@ -37,8 +35,11 @@ type SessionUsage struct {
 	SubagentFiles int
 	// RequestIDs are assistant-message request ids found in those files.
 	RequestIDs map[string]bool
-	// counted dedupes message ids across the main file and subagent files.
-	counted map[string]bool
+	// counted is the usage counted per message id, in the main file and the
+	// subagent files.
+	counted map[string]messageUsage
+	// file numbers the file being read.
+	file int64
 }
 
 // Total is the transcript-derived token total.
@@ -84,7 +85,7 @@ func LoadTranscript(sessionID, configDir string) (SessionUsage, error) {
 	if err != nil {
 		return SessionUsage{}, errors.New("transcript unreadable")
 	}
-	subs := subagentTranscripts(path)
+	subs := claude.SubagentTranscripts(path)
 	for _, sub := range subs {
 		if err := scanTranscriptInto(sub, &usage, false); err != nil {
 			return SessionUsage{}, errors.New("transcript unreadable")
@@ -93,27 +94,6 @@ func LoadTranscript(sessionID, configDir string) (SessionUsage, error) {
 	usage.SubagentFiles = len(subs)
 	usage.Found = true
 	return usage, nil
-}
-
-// subagentTranscripts lists <session>/subagents/agent-*.jsonl next to the
-// main transcript. It does not read file contents.
-func subagentTranscripts(main string) []string {
-	dir := strings.TrimSuffix(main, ".jsonl")
-	if dir == main {
-		return nil
-	}
-	matches, err := filepath.Glob(filepath.Join(dir, "subagents", "agent-*.jsonl"))
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, match := range matches {
-		info, err := os.Stat(match)
-		if err == nil && info.Mode().IsRegular() {
-			out = append(out, match)
-		}
-	}
-	return out
 }
 
 func scanTranscript(path string) (SessionUsage, error) {
@@ -137,8 +117,9 @@ func scanTranscriptInto(path string, usage *SessionUsage, countModel bool) error
 		usage.RequestIDs = map[string]bool{}
 	}
 	if usage.counted == nil {
-		usage.counted = map[string]bool{}
+		usage.counted = map[string]messageUsage{}
 	}
+	usage.file++
 	var modelFound bool
 	var model SessionUsage
 	for {
@@ -162,6 +143,8 @@ func scanTranscriptInto(path string, usage *SessionUsage, countModel bool) error
 	}
 	return nil
 }
+
+type messageUsage struct{ file, input, output, cacheRead, cacheWrite int64 }
 
 type transcriptLine struct {
 	Type      string `json:"type"`
@@ -197,23 +180,31 @@ func trackTranscriptLine(line []byte, usage *SessionUsage, model *SessionUsage, 
 		if rec.Message == nil || rec.Message.Usage == nil {
 			return
 		}
-		if rec.Message.ID != "" {
-			if usage.counted == nil {
-				usage.counted = map[string]bool{}
-			}
-			if usage.counted[rec.Message.ID] {
-				return
-			}
-			usage.counted[rec.Message.ID] = true
+		// A message's lines carry its usage so far, so each adds only what is
+		// above the highest before it.
+		before, seen := usage.counted[rec.Message.ID]
+		if seen && before.file != usage.file {
+			return // copied from the file that counts it
 		}
 		u := rec.Message.Usage
-		input, output := nonNeg(u.Input), nonNeg(u.Output)
-		cacheRead, cacheWrite := nonNeg(u.CacheRead), nonNeg(u.CacheCreation)
-		usage.Messages++
-		usage.Input += input
-		usage.Output += output
-		usage.CacheRead += cacheRead
-		usage.CacheWrite += cacheWrite
+		now := messageUsage{
+			file:  usage.file,
+			input: max(u.Input, before.input), output: max(u.Output, before.output),
+			cacheRead: max(u.CacheRead, before.cacheRead), cacheWrite: max(u.CacheCreation, before.cacheWrite),
+		}
+		if rec.Message.ID != "" {
+			if usage.counted == nil {
+				usage.counted = map[string]messageUsage{}
+			}
+			usage.counted[rec.Message.ID] = now
+		}
+		if !seen {
+			usage.Messages++
+		}
+		usage.Input += now.input - before.input
+		usage.Output += now.output - before.output
+		usage.CacheRead += now.cacheRead - before.cacheRead
+		usage.CacheWrite += now.cacheWrite - before.cacheWrite
 		if rec.RequestID != "" && usage.RequestIDs != nil {
 			usage.RequestIDs[rec.RequestID] = true
 		}

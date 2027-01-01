@@ -154,7 +154,7 @@ session panel shows the effort too. In Processes, Codex subagents (spawned
 threads and Guardian reviews) appear as `└─ sub` rows under the Codex
 session that owns them. Selecting a subagent row selects its runtime, so
 `s` switches to that runtime's terminal. The Recent tab, idle Processes
-list, and `firekeeper recent` omit these subagents.
+list, and `firekeeper recent` omit these subagents, and Claude Code's.
 A detail panel at the bottom shows the selected runtime's session metadata and
 process tree, without duplicating them in the table. The providers panel hides
 its comparison bar when only one provider is running. On smaller terminals
@@ -189,7 +189,8 @@ there too.
 Press `4` to open Recent. The list refreshes about every
 30 seconds while open. It uses local transcript metadata, so a session can
 appear here while it is still running. Recent, the idle Processes list, and
-`firekeeper recent` omit Codex subagents, including Guardian reviews, before
+`firekeeper recent` omit Claude Code subagents and Codex subagents, including
+Guardian reviews, before
 applying the session limit. The dashboard also skips excluded projects
 and sessions without a known working directory. On larger screens the lower
 panel shows the selected ID, title, directory, and model when available.
@@ -398,7 +399,8 @@ result. Usage logged without a model, such as Copilot CLI's run total for
 several models, is shown as not recorded. The chat title only says how many
 models there were.
 
-Subagents count only when the agent logs them in the same transcript, and
+A Codex or Claude Code subagent is a session of its own, with its own counts.
+Other subagents count only when the agent logs them in the same transcript, and
 transcripts can be incomplete, so the counts can be low. A turn here is one
 model response; `firekeeper turns`, below, prints one entry per prompt.
 
@@ -812,7 +814,7 @@ production repository), the same files are served from `B/latest` (JSON with
 For each allowed provider, per session, Firekeeper sends metadata (provider,
 session id, working directory, project name, Git repository identity when available (host/owner/repo from
 the branch tracking remote or a single fetch remote), branch, model, state, title,
-timestamps, event count, token totals; for a Codex subagent also its parent
+timestamps, event count, token totals; for a Codex or Claude Code subagent also its parent
 session id and the agent's name and role, and for a forked Codex thread the
 session id it was forked from) and every transcript event: prompts,
 assistant replies, tool calls and their output, plus each event's original
@@ -856,7 +858,7 @@ Other limits to know about:
   that, for example while the daemon was stopped for days, waits for a
   `backfill`. With `--live-only` or `scan_ended = false` they see only
   sessions running at the time of a pass.
-- Claude Code subagent transcripts, Kimi Code subagent logs, OpenCode subagent
+- Kimi Code subagent logs, OpenCode subagent
   sessions, Gemini CLI subagent logs, and Cursor CLI subagent transcripts are
   not imported. Grok Build subagent sessions are not either, but the usage of
   the session that started them includes theirs. The local undercount warning for Claude Code subagents is not
@@ -949,7 +951,10 @@ Cursor CLI, and Grok Build from their local data directories or executables on `
 overrides. It allows those providers for this pass, replacing any configured allowlist
 without changing the config file. Use either `--all` or `--provider`, not
 both. After `login`, the saved server and token are used automatically.
-Claude Code subagent transcripts, Kimi Code subagent logs, OpenCode subagent
+Each Claude Code subagent transcript is imported as a session of its own,
+linked to the session that started it, with the id
+`<session id>.agent-<agent id>`. Whatever excludes that session excludes its
+subagents too. Kimi Code subagent logs, OpenCode subagent
 sessions, Gemini CLI subagent logs, Cursor CLI subagent transcripts, and Grok
 Build subagent sessions are not imported. Cursor's editor writes its Agents window sessions to the same
 transcript folders, so `backfill` imports those too.

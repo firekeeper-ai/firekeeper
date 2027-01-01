@@ -24,7 +24,8 @@ type EnumerateOptions struct {
 	// directory. When the provider's metadata store supplies the working
 	// directory, Skip runs before the transcript is opened; otherwise it runs
 	// after the transcript head has been read for it. It is called at most
-	// once per session. Nil keeps every session.
+	// once per session, and once more for a subagent that ran outside its
+	// session's directory, with that directory. Nil keeps every session.
 	Skip func(session.Meta) bool
 }
 

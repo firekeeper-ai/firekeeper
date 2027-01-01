@@ -7,8 +7,8 @@ notice.
 
 ## Where transcripts live
 
-**One JSONL file per session is the complete record, so the source reads only
-those files.**
+**One JSONL file holds a session, and one more each of its subagents. The
+source reads only those files.**
 
 - `$CLAUDE_CONFIG_DIR/projects/<encoded cwd>/<session uuid>.jsonl`, with
   `CLAUDE_CONFIG_DIR` defaulting to `~/.claude`. The directory name is the
@@ -20,8 +20,9 @@ those files.**
   model-facing `tool_result`, which is what the source reads; the side files
   are not read.
 - `<encoded cwd>/memory/` holds the memory feature's Markdown files. Not read.
-- No `subagents/` directories and no `isSidechain: true` records appeared
-  locally. See "Known gaps".
+- `<encoded cwd>/<session uuid>/subagents/agent-<agent id>.jsonl` holds one
+  subagent. No such file and no `isSidechain: true` record appeared locally.
+  See "Sidechains and subagents".
 
 ## Envelope
 
@@ -64,7 +65,7 @@ Bookkeeping records (`mode`, `permission-mode`, `ai-title`, `last-prompt`,
 | `system` | `subtype` (`turn_duration`, `local_command`, `away_summary`), `content` (string, optional), `level`, `durationMs`, `messageCount` | `system`; text is `content` when it is a string |
 | `attachment` | `attachment{type, ...}` with types such as `date`, `environment`, `instructions`, `skill_listing`, `deferred_tools_delta`, `total_tokens_reminder`, `queued_command`, `hook_system_message`; optional `rendered`, `renderedRole` | `meta` |
 | `mode`, `permission-mode`, `atis-latch`, `ai-title`, `agent-name`, `last-prompt`, `cost-state`, `pr-link`, `queue-operation`, `continued-in`, `file-history-snapshot`, `file-history-delta` | bookkeeping | `meta` |
-| any record with `isSidechain: true` | as above | `meta`, keeping text, tool name, model, and tokens; see below |
+| any record with `isSidechain: true`, outside a subagent's own file | as above | `meta`, keeping text, tool name, model, and tokens; see below |
 | anything else, or an undecodable line | | `meta` with empty text |
 
 Every assistant record seen held exactly one content block. Claude Code writes
@@ -84,9 +85,12 @@ Events carry `input = input_tokens`, `output = output_tokens`, and
 `cache = cache_read_input_tokens + cache_creation_input_tokens`.
 
 **Usage repeats on every line of a response.** In all 276 multi-line
-responses inspected, each line carried identical usage. Tokens are therefore
-attached only to the first line of each `message.id`; later lines carry zero.
-A line without a `message.id` counts on its own.
+responses inspected, each line carried identical usage. In subagent files it
+is reported to count up instead, with the final `output_tokens` on the last
+line. Each line therefore carries only what it adds to the highest usage seen
+before it for its `message.id`, which is zero for a repeat. A line without a
+`message.id` counts on its own. A response counts as one turn by the line that
+carries its input.
 
 `cost-state` records hold cumulative per-model totals (`modelUsage{<model>:
 {inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens,
@@ -98,33 +102,64 @@ parser leaves them as `meta`; discovery uses the latest one as a best-effort
 
 ### Sidechains and subagents
 
-Records with `isSidechain: true` are subagent work. They are emitted as `meta`
+Records with `isSidechain: true` are subagent work. In a session's own file
+they are emitted as `meta`
 so that they do not read as the main conversation, but they keep their text,
 tool name, model, and tokens, and `raw` keeps the record's own `isSidechain`
 (and `agentId`, when present) as the tag. The parser does not add fields to
 `raw`, since `raw` is the original record.
 
+Newer versions write each subagent to its own file. This layout comes from
+public descriptions, not from files inspected for these notes:
+[a walkthrough of the files](https://frederick-douglas-pearce.github.io/blog/2026/inside-the-subagent-trace-file/)
+and [the SkyWalking adapter](https://skywalking.apache.org/docs/skywalking-ai-sessionizer/next/en/adapters/claude-code/),
+written against 2,697 of them.
+
+- `<session uuid>/subagents/agent-<agent id>.jsonl`, and for workflow agents
+  `subagents/workflows/<run id>/agent-<agent id>.jsonl`. A workflow's
+  `journal.jsonl` is not a transcript. Subagents of subagents are in the same
+  folder as their parent.
+- Every record has `isSidechain: true`, `agentId`, and the **parent's**
+  `sessionId`. The first record is the task the parent gave.
+- `agent-<agent id>.meta.json` beside it may hold `agentType`, `description`,
+  `toolUseId`, `spawnDepth`, and for a nested subagent `parentAgentId`. Any of
+  them, or the file, can be missing.
+
+Events are keyed by session and line, so each file is a session of its own,
+with the id `<session uuid>.agent-<agent id>`. Its parent is the session, or
+the subagent named by `parentAgentId` when that file exists. `agentType`
+becomes the agent's role and `description` the title. Its records keep their
+own roles, since here they are the conversation.
+
+A subagent that starts from a copy of its parent's conversation would repeat
+usage the parent's file already counts. When `agentType` is `fork`, or the
+agent id is not plain hex (as in `acompact-...`), message ids found in the
+parent's file carry no tokens. How such files look is unconfirmed, and the
+copied messages themselves stay in the subagent's session.
+
 ## Historical enumeration
 
-`backfill` enumerates `projects/*/*.jsonl`, including ended sessions. Duplicate
+`backfill` enumerates `projects/*/*.jsonl` and the subagent files below them,
+including ended sessions. Duplicate
 session IDs use the newest file. File modification time supplies last activity;
 at most the first 64 KiB supplies cwd, branch, model, and start time. Exclusion
 checks run after that bounded metadata read, before any full transcript read.
 Unknown working directories are excluded by the reporter. Encoded project
-names are never decoded into guessed paths. Separate subagent files remain
-unsupported.
+names are never decoded into guessed paths. A subagent can run in a worktree
+elsewhere, so the exclusion check also runs with its session's directory, and
+a subagent is left out when either is excluded.
 
 ## Reading
 
 - `Locate` returns `meta.RolloutPath` when discovery set it and its file name
-  matches the session id. Otherwise it searches `projects/*/<id>.jsonl`. It
+  matches the session id. Otherwise it searches `projects/*/<id>.jsonl`, or
+  the `subagents/` folders for a subagent's id. It
   honors `CLAUDE_CONFIG_DIR`.
 - `Read` offsets are byte positions just after a newline. A trailing line
   without a newline is still being written; it is not consumed, and the
   offset stops before it.
 - A read from a nonzero offset re-scans earlier lines to count them and to
-  rebuild the tool-name map and the set of message ids whose usage was
-  counted. Only lines containing `"assistant"` are decoded during that scan
+  rebuild the tool-name map and the usage counted per message id. Only lines containing `"assistant"` are decoded during that scan
   (plus the first lines until a `sessionId` is found, when the file name is
   not a uuid).
 - An offset past the end or in the middle of a line is an error.
@@ -163,14 +198,11 @@ unsupported.
 
 ## Known gaps
 
-- **Subagent transcripts in separate files are not imported as events.** Some
-  Claude Code versions write them beside the session, under
-  `<session>/subagents/agent-*.jsonl`, with a sibling `.meta.json`. Reading
-  them under the parent's `session_id` would collide with the parent's `seq`
-  values, so `Locate` skips them. Supporting them as events needs a seq
-  scheme or a separate session id per subagent, which is a contract decision.
-  Discovery only checks that `agent-*.jsonl` files exist, so it can warn that
-  measured token totals are likely low. It does not read those files.
+- **Subagents in the dashboard.** Discovery does not list subagents. It only
+  checks that `agent-*.jsonl` files exist, so it can warn that measured token
+  totals are likely low. It does not read those files.
+- **Cut-off subagent usage.** A subagent's response that never got its final
+  line is counted with the partial `output_tokens` it has.
 - **Long project paths.** Claude Code may shorten very long encoded directory
   names. Discovery's working-directory fallback then finds nothing; explicit
   ids and `Locate`'s search across all project directories still work.
