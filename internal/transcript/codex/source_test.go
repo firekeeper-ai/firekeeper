@@ -297,3 +297,27 @@ func TestRegistered(t *testing.T) {
 		t.Fatal("codex source not registered")
 	}
 }
+
+// TestTokens checks that every token Codex reports is counted once: its
+// input_tokens holds the cache reads and the cache writes.
+func TestTokens(t *testing.T) {
+	tests := []struct {
+		name string
+		in   usage
+		want transcript.Tokens
+	}{
+		{"no cache", usage{Input: 100, Output: 5}, transcript.Tokens{Input: 100, Output: 5}},
+		{"reads only", usage{Input: 100, Cached: 60, Output: 5}, transcript.Tokens{Input: 40, Output: 5, Cache: 60, CacheRead: 60}},
+		{"reads and writes", usage{Input: 100, Cached: 60, CacheWrite: 30, Output: 5}, transcript.Tokens{Input: 10, Output: 5, Cache: 90, CacheRead: 60, CacheWrite: 30}},
+		{"all written", usage{Input: 100, CacheWrite: 100}, transcript.Tokens{Cache: 100, CacheWrite: 100}},
+		{"more cache than input", usage{Input: 10, Cached: 8, CacheWrite: 8}, transcript.Tokens{Cache: 16, CacheRead: 8, CacheWrite: 8}},
+		{"negative cache", usage{Input: 10, Cached: -1, CacheWrite: -2}, transcript.Tokens{Input: 10}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tokens(tt.in); got != tt.want {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
