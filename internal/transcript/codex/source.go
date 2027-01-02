@@ -364,13 +364,13 @@ func truncate(text string) string {
 }
 
 // tokens maps OpenAI usage onto the event contract. Codex input_tokens
-// includes cached tokens, so input here is the uncached remainder and the
-// three counts add up to the reported total.
+// includes cache reads and cache writes, so input here is the remainder and
+// the three counts add up to the reported total.
 func tokens(u usage) transcript.Tokens {
 	cached := max(u.Cached, 0)
 	cacheWrite := max(u.CacheWrite, 0)
 	return transcript.Tokens{
-		Input:      max(u.Input-cached, 0),
+		Input:      max(u.Input-cached-cacheWrite, 0),
 		Output:     u.Output,
 		Cache:      cached + cacheWrite,
 		CacheRead:  cached,

@@ -68,9 +68,10 @@ had a matching output.
 Usage objects have `input_tokens`, `cached_input_tokens`,
 `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens`, and
 `total_tokens`, where `total = input + output` and `input` already includes
-cached tokens. Events carry `input = input_tokens - cached_input_tokens`,
-`cache = cached_input_tokens`, and `output = output_tokens`, so the three
-counts add up to `total_tokens`.
+cache reads and cache writes. Events carry `cache_read = cached_input_tokens`,
+`cache_write = cache_write_input_tokens`, `cache` as their sum,
+`input = input_tokens - cache`, and `output = output_tokens`, so input, output
+and cache add up to `total_tokens`.
 
 ## Reading
 
