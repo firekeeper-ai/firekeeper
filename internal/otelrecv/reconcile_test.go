@@ -94,6 +94,7 @@ func TestReconcileCountsSubagentsAndLeavesHiddenSources(t *testing.T) {
 	}, "\n")
 	sub := strings.Join([]string{
 		`{"type":"assistant","requestId":"req_main","message":{"id":"msg_main","model":"claude-haiku","usage":{"input_tokens":9999,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}`,
+		`{"type":"assistant","requestId":"req_sub","message":{"id":"msg_sub","model":"claude-haiku","usage":{"input_tokens":150,"output_tokens":2,"cache_read_input_tokens":20,"cache_creation_input_tokens":0}}}`,
 		`{"type":"assistant","requestId":"req_sub","message":{"id":"msg_sub","model":"claude-haiku","content":"SECRET_TRANSCRIPT","usage":{"input_tokens":150,"output_tokens":30,"cache_read_input_tokens":20,"cache_creation_input_tokens":0}}}`,
 		"",
 	}, "\n")

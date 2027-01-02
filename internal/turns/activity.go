@@ -212,7 +212,12 @@ func (a *Activity) response(e transcript.Event) {
 		}
 		a.codexTotal = total
 		a.responses++
-	case transcript.ProviderClaude, transcript.ProviderKimi, transcript.ProviderOpenCode, transcript.ProviderGemini:
+	case transcript.ProviderClaude:
+		// A subagent's later records for a response add only its output.
+		if e.Tokens.Input+e.Tokens.Cache > 0 {
+			a.responses++
+		}
+	case transcript.ProviderKimi, transcript.ProviderOpenCode, transcript.ProviderGemini:
 		if transcript.TotalTokens(e.Tokens) > 0 {
 			a.responses++
 		}

@@ -2,8 +2,8 @@
 // transcript events.
 //
 // Each session is one JSONL file under $CLAUDE_CONFIG_DIR/projects/<encoded
-// project path>/<session id>.jsonl; see NOTES.md for the record shapes and
-// known gaps.
+// project path>/<session id>.jsonl, and each subagent is one below that
+// session's folder; see NOTES.md for the record shapes and known gaps.
 package claude
 
 import (
@@ -49,13 +49,13 @@ type Source struct {
 // Locate returns the transcript for meta. Discovery already maps running
 // Claude Code processes to their transcript, so meta.RolloutPath wins when it
 // names this session. Otherwise the session id is matched against file names
-// in every project directory. Subagent transcripts are not returned; see
-// NOTES.md.
+// in every project directory. A subagent is a session of its own, so its
+// parent's transcripts do not include it; see subagents.go.
 func (s *Source) Locate(meta session.Meta) ([]string, error) {
 	if meta.Provider != "" && meta.Provider != transcript.ProviderClaude {
 		return nil, nil
 	}
-	if !session.ValidUUID(meta.ID) {
+	if !validSessionID(meta.ID) {
 		return nil, nil
 	}
 	if meta.RolloutPath != "" && strings.EqualFold(sessionIDFromPath(meta.RolloutPath), meta.ID) {
@@ -67,14 +67,20 @@ func (s *Source) Locate(meta session.Meta) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	matches, err := filepath.Glob(filepath.Join(dir, "projects", "*", "*.jsonl"))
-	if err != nil {
-		return nil, fmt.Errorf("claude: search transcripts: %w", err)
+	globs := transcriptGlobs(dir)[:1]
+	if strings.Contains(meta.ID, subagentMark) {
+		globs = transcriptGlobs(dir)[1:]
 	}
 	var paths []string
-	for _, path := range matches {
-		if strings.EqualFold(sessionIDFromPath(path), meta.ID) {
-			paths = append(paths, path)
+	for _, pattern := range globs {
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			return nil, fmt.Errorf("claude: search transcripts: %w", err)
+		}
+		for _, path := range matches {
+			if strings.EqualFold(sessionIDFromPath(path), meta.ID) {
+				paths = append(paths, path)
+			}
 		}
 	}
 	sort.Strings(paths)
@@ -129,7 +135,8 @@ func ReadAs(path string, fromOffset int64, sessionID string) ([]transcript.Event
 		return nil, fromOffset, fmt.Errorf("claude: offset %d is past end of transcript (%d bytes); file was truncated or rotated", fromOffset, info.Size())
 	}
 
-	p := parser{sessionID: sessionID, toolNames: map[string]string{}, counted: map[string]bool{}}
+	_, _, subagent := subagentPath(path)
+	p := parser{sessionID: sessionID, subagent: subagent, copied: copiedMessages(path), toolNames: map[string]string{}, counted: map[string]transcript.Tokens{}}
 	reader := bufio.NewReaderSize(file, 256<<10)
 	var offset int64
 	for offset < fromOffset {
@@ -167,8 +174,12 @@ func cause(err error) error {
 	return err
 }
 
-// sessionIDFromPath returns the uuid file name of a transcript, or "".
+// sessionIDFromPath returns the session id a transcript's path gives: its uuid
+// file name, or for a subagent <parent uuid>.agent-<agent id>. Otherwise "".
 func sessionIDFromPath(path string) string {
+	if dir, agentID, ok := subagentPath(path); ok {
+		return filepath.Base(dir) + subagentMark + agentID
+	}
 	id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
 	if !session.ValidUUID(id) {
 		return ""
@@ -217,14 +228,20 @@ type block struct {
 }
 
 // parser carries the state later records depend on: the tool name for each
-// tool_use id, and which API message ids already had their usage counted.
-// Claude Code writes one line per content block and repeats the message's
-// usage on each, so tokens are taken from the first line only.
+// tool_use id, and the usage already counted for each API message id. Claude
+// Code writes one line per content block, each with the message's usage so
+// far. A session's lines repeat the final usage, and a subagent's count up to
+// it, so each line counts only what it adds.
 type parser struct {
 	sessionID string
+	// subagent is set for a subagent's own transcript, where every record is
+	// a sidechain.
+	subagent bool
+	// copied holds the message ids whose usage another transcript counts.
+	copied    map[string]bool
 	seq       int64
 	toolNames map[string]string
-	counted   map[string]bool
+	counted   map[string]transcript.Tokens
 }
 
 // scanPrefix updates parser state from a line before fromOffset without
@@ -242,30 +259,40 @@ func (p *parser) scanPrefix(line []byte) {
 }
 
 // track records session id, tool names, and counted usage from rec and
-// reports whether rec's usage should be counted on this line.
-func (p *parser) track(rec record) bool {
+// returns the usage to count on this line.
+func (p *parser) track(rec record) transcript.Tokens {
 	if p.sessionID == "" && session.ValidUUID(rec.SessionID) {
 		p.sessionID = rec.SessionID
 	}
 	if rec.Type != "assistant" || rec.Message == nil {
-		return false
+		return transcript.Tokens{}
 	}
 	for _, b := range blocks(rec.Message.Content) {
 		if b.Type == "tool_use" && b.ID != "" {
 			p.toolNames[b.ID] = b.Name
 		}
 	}
-	if rec.Message.Usage == nil {
-		return false
+	if rec.Message.Usage == nil || p.copied[rec.Message.ID] {
+		return transcript.Tokens{}
 	}
+	u := *rec.Message.Usage
 	if rec.Message.ID == "" {
-		return true
+		return tokens(u)
 	}
-	if p.counted[rec.Message.ID] {
-		return false
-	}
-	p.counted[rec.Message.ID] = true
-	return true
+	before := p.counted[rec.Message.ID]
+	now := tokens(usage{
+		Input:         max(u.Input, before.Input),
+		Output:        max(u.Output, before.Output),
+		CacheRead:     max(u.CacheRead, before.CacheRead),
+		CacheCreation: max(u.CacheCreation, before.CacheWrite),
+	})
+	p.counted[rec.Message.ID] = now
+	return tokens(usage{
+		Input:         now.Input - before.Input,
+		Output:        now.Output - before.Output,
+		CacheRead:     now.CacheRead - before.CacheRead,
+		CacheCreation: now.CacheWrite - before.CacheWrite,
+	})
 }
 
 func (p *parser) parse(line []byte) transcript.Event {
@@ -289,21 +316,22 @@ func (p *parser) parse(line []byte) transcript.Event {
 	if ts, err := time.Parse(time.RFC3339Nano, rec.Timestamp); err == nil {
 		event.TS = &ts
 	}
-	countUsage := p.track(rec)
+	used := p.track(rec)
 	event.SessionID = p.sessionID
 
 	switch rec.Type {
 	case "user":
 		p.user(&event, rec)
 	case "assistant":
-		p.assistant(&event, rec, countUsage)
+		p.assistant(&event, rec, used)
 	case "system":
 		event.Role = transcript.RoleSystem
 		event.Text = stringValue(rec.Content)
 	}
 	// Subagent work is kept, but as meta so it does not read as part of the
-	// main conversation. Raw keeps the record's own isSidechain tag.
-	if rec.IsSidechain {
+	// main conversation. Raw keeps the record's own isSidechain tag. In a
+	// subagent's own transcript it is the conversation.
+	if rec.IsSidechain && !p.subagent {
 		event.Role = transcript.RoleMeta
 	}
 	return event
@@ -352,16 +380,14 @@ func (p *parser) user(event *transcript.Event, rec record) {
 	event.Text = strings.Join(texts, "\n")
 }
 
-func (p *parser) assistant(event *transcript.Event, rec record, countUsage bool) {
+func (p *parser) assistant(event *transcript.Event, rec record, used transcript.Tokens) {
 	if rec.Message == nil {
 		return
 	}
 	if model := rec.Message.Model; model != syntheticModel {
 		event.Model = optional(model)
 	}
-	if countUsage {
-		event.Tokens = tokens(*rec.Message.Usage)
-	}
+	event.Tokens = used
 	content := blocks(rec.Message.Content)
 	if content == nil {
 		if text, ok := stringContent(rec.Message.Content); ok {

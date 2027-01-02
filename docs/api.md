@@ -239,7 +239,7 @@ transaction.
   `pkg/event` does this the same way the client does. Re-sent events are not
   scanned again.
 - Subagents and forks (optional): a session another session spawned (a
-  Codex subagent thread, for example) carries `parent_session_id`, the
+  Codex or Claude Code subagent, for example) carries `parent_session_id`, the
   provider-native id of the session that spawned it. `agent_name` is the
   name the provider gave the agent (Codex's nickname, such as `Galileo`) and
   `agent_role` the role it was spawned with (such as `explorer`).

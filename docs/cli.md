@@ -145,7 +145,8 @@ reports its local and cached cloud token history when that history exists.
 ```
 
 Defaults to 10 sessions from the last 30 days. Historical state is
-`ENDED`, not a live process check. Codex subagents are omitted.
+`ENDED`, not a live process check. Codex and Claude Code
+subagents are omitted.
 
 ### `window`
 

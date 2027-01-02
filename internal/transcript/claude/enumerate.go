@@ -18,10 +18,10 @@ import (
 	"github.com/firekeeper-ai/firekeeper/internal/transcript/reader"
 )
 
-// Enumerate lists historical top-level session transcripts. Project directory
-// names are lossy encodings, so cwd is read from a bounded transcript head,
-// never guessed from the directory name. Separate subagent files are not
-// sessions and are not imported.
+// Enumerate lists historical session transcripts, and each subagent's as a
+// session linked to the one that started it. Project directory names are lossy
+// encodings, so cwd is read from a bounded transcript head, never guessed from
+// the directory name.
 func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([]session.Meta, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -30,9 +30,13 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 	if err != nil {
 		return nil, err
 	}
-	paths, err := filepath.Glob(filepath.Join(dir, "projects", "*", "*.jsonl"))
-	if err != nil {
-		return nil, errors.New("claude: search transcripts failed")
+	var paths []string
+	for _, pattern := range transcriptGlobs(dir) {
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			return nil, errors.New("claude: search transcripts failed")
+		}
+		paths = append(paths, matches...)
 	}
 	type candidate struct {
 		path  string
@@ -61,6 +65,7 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 	}
 	var metas []session.Meta
 	bad := 0
+	parentCWD := parentCWDs(ctx)
 	for _, c := range byID {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -73,6 +78,8 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 			bad++
 			continue
 		}
+		sessionCWD := parentCWD(c.path)
+		meta.CWD = session.FirstNonEmpty(meta.CWD, sessionCWD)
 		meta.ID = sessionIDFromPath(c.path)
 		meta.Provider = transcript.ProviderClaude
 		meta.State = session.SessionStateEnded
@@ -81,8 +88,20 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 		meta.UpdatedAt = c.mtime
 		meta.Project = reader.ProjectName(meta.CWD)
 		meta.GitBranch = meta.Branch
-		if opts.Skip != nil && opts.Skip(meta) {
-			continue
+		describeSubagent(&meta, c.path)
+		if opts.Skip != nil {
+			if opts.Skip(meta) {
+				continue
+			}
+			// A subagent may run in a worktree outside the directory that
+			// excludes its session. What excludes the session excludes it too.
+			if sessionCWD != "" && sessionCWD != meta.CWD {
+				parent := meta
+				parent.CWD = sessionCWD
+				if opts.Skip(parent) {
+					continue
+				}
+			}
 		}
 		metas = append(metas, meta)
 	}
@@ -91,6 +110,33 @@ func (s *Source) Enumerate(ctx context.Context, opts reader.EnumerateOptions) ([
 		return metas, &session.Warning{Message: fmt.Sprintf("claude: skipped %d empty, unreadable, or corrupt transcript(s)", bad)}
 	}
 	return metas, nil
+}
+
+// parentCWDs returns a lookup of the working directory of the session that the
+// subagent with the given transcript belongs to. It is "" for other
+// transcripts, and when the session's transcript is gone. Each session is read
+// once.
+func parentCWDs(ctx context.Context) func(path string) string {
+	known := map[string]string{}
+	return func(path string) string {
+		dir, _, ok := subagentPath(path)
+		if !ok {
+			return ""
+		}
+		cwd, seen := known[dir]
+		if !seen {
+			if meta, err := readSessionHead(ctx, dir+".jsonl"); err == nil {
+				cwd = meta.CWD
+			}
+			known[dir] = cwd
+		}
+		return cwd
+	}
+}
+
+// cleanMeta makes a metadata value safe to show on one line.
+func cleanMeta(value string) string {
+	return strings.TrimSpace(session.SanitizeProcessCommand(value))
 }
 
 // readSessionHead decodes metadata only, retaining no conversation text.
@@ -104,7 +150,6 @@ func readSessionHead(ctx context.Context, path string) (session.Meta, error) {
 	scanner.Buffer(make([]byte, 4096), reader.HeadBytes)
 	var meta session.Meta
 	decoded := false
-	clean := func(value string) string { return strings.TrimSpace(session.SanitizeProcessCommand(value)) }
 	for scanner.Scan() {
 		if err := ctx.Err(); err != nil {
 			return meta, err
@@ -121,15 +166,18 @@ func readSessionHead(ctx context.Context, path string) (session.Meta, error) {
 			continue
 		}
 		decoded = true
-		meta.CWD = session.FirstNonEmpty(meta.CWD, clean(r.CWD))
-		meta.Branch = session.FirstNonEmpty(meta.Branch, clean(r.Branch))
+		meta.CWD = session.FirstNonEmpty(meta.CWD, cleanMeta(r.CWD))
+		meta.Branch = session.FirstNonEmpty(meta.Branch, cleanMeta(r.Branch))
 		if r.Message != nil && r.Message.Model != syntheticModel {
-			meta.Model = session.FirstNonEmpty(meta.Model, clean(r.Message.Model))
+			meta.Model = session.FirstNonEmpty(meta.Model, cleanMeta(r.Message.Model))
 		}
 		if meta.StartedAt == nil {
 			if ts, err := time.Parse(time.RFC3339Nano, r.Timestamp); err == nil {
 				meta.StartedAt = &ts
 			}
+		}
+		if meta.CWD != "" && meta.Branch != "" && meta.Model != "" && meta.StartedAt != nil {
+			break
 		}
 	}
 	if err := scanner.Err(); err != nil && !errors.Is(err, bufio.ErrTooLong) {
@@ -138,7 +186,9 @@ func readSessionHead(ctx context.Context, path string) (session.Meta, error) {
 	if !decoded {
 		return meta, errors.New("no decodable record")
 	}
-	meta.Title = clean(tailTitle(f))
+	if _, _, subagent := subagentPath(path); !subagent {
+		meta.Title = cleanMeta(tailTitle(f))
+	}
 	return meta, nil
 }
 
