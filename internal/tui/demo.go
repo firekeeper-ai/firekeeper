@@ -195,6 +195,9 @@ func demoChatMessages() []chatMessage {
 		{role: transcript.RoleUser, text: "Can you help plan the next release?"},
 		{role: transcript.RoleAssistant, text: "I found three small tasks: update docs, check the build, and review the launch page."},
 		{role: transcript.RoleUser, text: "Start with the launch page."},
+		{role: transcript.RoleToolCall, tool: &chatTool{name: "Read", input: `{"path":"site/index.html"}`, output: "<h1>Launch</h1>", called: true, done: true}},
+		{role: transcript.RoleToolCall, tool: &chatTool{name: "Bash", input: `{"command":"npm run preview"}`, output: "Error: port 3000 is in use", called: true, done: true, failed: true, exitCode: 1}},
+		{role: transcript.RoleToolCall, tool: &chatTool{name: "Bash", input: `{"command":"npm run preview -- --port 3001"}`, output: "Preview ready on port 3001", called: true, done: true}},
 		{role: transcript.RoleAssistant, text: "On it. The preview is ready for review."},
 	}
 }

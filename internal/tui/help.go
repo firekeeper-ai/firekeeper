@@ -45,8 +45,8 @@ var helpSections = []helpSection{
 	}},
 	{"Chat", []helpKey{
 		{"↑ ↓ / j k", "Scroll a line"},
-		{"PgUp / PgDn", "Scroll a page"},
-		{"g / G", "Jump to the first or latest message"},
+		{"PgUp / PgDn / g / G", "Scroll a page / jump to first or latest"},
+		{"t", "Tool calls: brief / full input and output / hidden"},
 		{"r / e / o", "Reload / save as HTML / open the saved page"},
 		{"Esc / c / q", "Back"},
 	}},

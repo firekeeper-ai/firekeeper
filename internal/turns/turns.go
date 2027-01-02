@@ -85,7 +85,7 @@ func Parse(events []transcript.Event) []Turn {
 			current.Tools[toolName(event)]++
 		}
 		if event.Role == transcript.RoleToolResult {
-			if toolError(event.Raw) {
+			if ToolError(event.Raw) {
 				current.ToolErrors++
 				if current.ToolErrorsByTool == nil {
 					current.ToolErrorsByTool = map[string]int{}
@@ -151,7 +151,9 @@ func interrupted(event transcript.Event) bool {
 		(strings.TrimSpace(text) == "request cancelled." || strings.TrimSpace(text) == "request canceled.")
 }
 
-func toolError(raw json.RawMessage) bool {
+// ToolError reports whether a provider's record of a tool result says the call
+// failed.
+func ToolError(raw json.RawMessage) bool {
 	if len(raw) == 0 || !json.Valid(raw) {
 		return false
 	}
